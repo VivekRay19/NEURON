@@ -2,19 +2,33 @@ package setup
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/nexus/internal/process"
 	"github.com/rs/zerolog/log"
 )
 
+// ProcessManagerInterface defines the interface for process management
+type ProcessManagerInterface interface {
+	StartCoordinator(ctx context.Context, config map[string]string) (*process.ProcessStatus, error)
+	StopCoordinator(ctx context.Context) error
+	RestartCoordinator(ctx context.Context) (*process.ProcessStatus, error)
+	GetProcessStatus(name string) (*process.ProcessStatus, bool)
+}
+
 // CoordinatorSetup handles the coordinator setup wizard
 type CoordinatorSetup struct {
-	manager *SetupManager
-	config  *CoordinatorConfig
+	manager     *SetupManager
+	config      *CoordinatorConfig
+	procManager ProcessManagerInterface
 }
 
 // CoordinatorConfig holds the coordinator configuration
@@ -36,6 +50,11 @@ func NewCoordinatorSetup(manager *SetupManager) *CoordinatorSetup {
 		manager: manager,
 		config:  &CoordinatorConfig{},
 	}
+}
+
+// SetProcessManager sets the process manager for actual process operations
+func (c *CoordinatorSetup) SetProcessManager(pm ProcessManagerInterface) {
+	c.procManager = pm
 }
 
 // Run runs the coordinator setup wizard
@@ -132,7 +151,16 @@ func (c *CoordinatorSetup) checkPort8080() error {
 }
 
 func (c *CoordinatorSetup) checkDataDir() error {
-	// In real implementation, check data directory permissions
+	dataDir := "data"
+	if err := os.MkdirAll(dataDir, 0755); err != nil {
+		return fmt.Errorf("failed to create data directory: %w", err)
+	}
+	// Test write permission
+	testFile := filepath.Join(dataDir, ".write_test")
+	if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
+		return fmt.Errorf("data directory not writable: %w", err)
+	}
+	os.Remove(testFile)
 	return nil
 }
 
@@ -184,13 +212,12 @@ func (c *CoordinatorSetup) configureNetwork(ctx context.Context) error {
 
 // configureSecurity generates or loads authentication token
 func (c *CoordinatorSetup) configureSecurity(ctx context.Context) error {
-	// In real implementation, this would:
-	// 1. Check for existing token in config
-	// 2. Generate new token if needed
-	// 3. Optionally save to config file
-
+	// Check for existing token in config
 	// For now, generate a secure token
-	token := generateSecureToken()
+	token, err := generateSecureToken()
+	if err != nil {
+		return fmt.Errorf("failed to generate secure token: %w", err)
+	}
 	c.config.AuthToken = token
 	c.manager.SetData("coordinator", "auth_token", token)
 
@@ -225,15 +252,39 @@ func (c *CoordinatorSetup) launchCoordinator(ctx context.Context) error {
 		time.Sleep(100 * time.Millisecond)
 	}
 
+	// If we have a process manager, actually start the coordinator process
+	if c.procManager != nil {
+		config := map[string]string{
+			"grpc_listen":         c.config.GRPCAddress,
+			"http_listen":         c.config.HTTPAddress,
+			"database_path":       c.config.DatabasePath,
+			"auth_token":          c.config.AuthToken,
+			"heartbeat_interval":  fmt.Sprintf("%d", 5),
+			"lease_duration":      fmt.Sprintf("%d", 20),
+			"max_retries":         fmt.Sprintf("%d", 3),
+			"worker_suspect_sec":  fmt.Sprintf("%d", 10),
+			"worker_offline_sec":  fmt.Sprintf("%d", 15),
+		}
+		if _, err := c.procManager.StartCoordinator(context.Background(), config); err != nil {
+			return fmt.Errorf("failed to start coordinator process: %w", err)
+		}
+	}
+
 	return nil
 }
 
 func (c *CoordinatorSetup) initDatabase() error {
-	// In real implementation, initialize SQLite database
-	// For now, just validate path
 	if c.config.DatabasePath == "" {
 		c.config.DatabasePath = "data/nexus.db"
 	}
+	
+	// Ensure parent directory exists
+	dbDir := filepath.Dir(c.config.DatabasePath)
+	if err := os.MkdirAll(dbDir, 0755); err != nil {
+		return fmt.Errorf("failed to create database directory: %w", err)
+	}
+	
+	// Database will be initialized by the coordinator's storage layer
 	return nil
 }
 
@@ -260,8 +311,10 @@ func (c *CoordinatorSetup) GetConfig() *CoordinatorConfig {
 }
 
 // generateSecureToken generates a cryptographically secure token
-func generateSecureToken() string {
-	// In real implementation, use crypto/rand
-	// For now, return a placeholder
-	return "nexus-secure-token-" + fmt.Sprintf("%d", time.Now().UnixNano())
+func generateSecureToken() (string, error) {
+	bytes := make([]byte, 32)
+	if _, err := rand.Read(bytes); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(bytes), nil
 }

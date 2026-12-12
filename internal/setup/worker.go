@@ -4,17 +4,24 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os"
 	"runtime"
 	"strconv"
 	"time"
 
+	"github.com/nexus/api/nexus/v1"
 	"github.com/rs/zerolog/log"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 )
 
 // WorkerSetup handles the worker setup wizard
 type WorkerSetup struct {
-	manager *SetupManager
-	config  *WorkerConfig
+	manager    *SetupManager
+	config     *WorkerConfig
+	grpcClient v1.NexusClusterClient
+	grpcConn   *grpc.ClientConn
 }
 
 // WorkerConfig holds the worker configuration
@@ -37,7 +44,7 @@ func NewWorkerSetup(manager *SetupManager) *WorkerSetup {
 		config: &WorkerConfig{
 			CPUCores:       runtime.NumCPU(),
 			Slots:          max(1, runtime.NumCPU()/2),
-			SupportedTypes: []string{"monte_carlo_pi"},
+			SupportedTypes: []string{"monte_carlo_pi", "mandelbrot"},
 		},
 	}
 }
@@ -150,14 +157,47 @@ func (w *WorkerSetup) authenticate(ctx context.Context) error {
 		return fmt.Errorf("authentication token required")
 	}
 
-	// In real implementation, this would call the coordinator's RegisterWorker RPC
-	// For now, just validate token format
-	if len(w.config.AuthToken) < 16 {
-		return fmt.Errorf("authentication token too short (minimum 16 characters)")
+	// Create gRPC connection
+	conn, err := grpc.DialContext(ctx, w.config.CoordinatorAddress,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithBlock(),
+	)
+	if err != nil {
+		return fmt.Errorf("failed to dial coordinator: %w", err)
+	}
+	w.grpcConn = conn
+	w.grpcClient = v1.NewNexusClusterClient(conn)
+
+	// Call RegisterWorker RPC
+	authCtx := metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+w.config.AuthToken)
+	resp, err := w.grpcClient.RegisterWorker(authCtx, &v1.RegisterWorkerRequest{
+		WorkerId:           w.config.WorkerID,
+		Hostname:           getHostname(),
+		CpuCores:           int32(w.config.CPUCores),
+		MaxConcurrentTasks: int32(w.config.Slots),
+		AuthToken:          w.config.AuthToken,
+	})
+	if err != nil {
+		return fmt.Errorf("registration RPC failed: %w", err)
 	}
 
-	log.Info().Msg("Authentication token validated")
+	if !resp.Success {
+		return fmt.Errorf("registration rejected: %s", resp.Message)
+	}
+
+	w.config.WorkerID = resp.WorkerId
+	log.Info().
+		Str("worker_id", resp.WorkerId).
+		Msg("Successfully registered with coordinator")
 	return nil
+}
+
+func getHostname() string {
+	hostname, _ := os.Hostname()
+	if hostname == "" {
+		hostname = fmt.Sprintf("worker-%d", time.Now().UnixNano()%1000000)
+	}
+	return hostname
 }
 
 // configureResources configures worker resources
@@ -214,6 +254,11 @@ func (w *WorkerSetup) launchWorker(ctx context.Context) error {
 
 		log.Info().Str("step", step.name).Msg("Step completed")
 		time.Sleep(100 * time.Millisecond)
+	}
+
+	// Close gRPC connection used for setup
+	if w.grpcConn != nil {
+		w.grpcConn.Close()
 	}
 
 	return nil

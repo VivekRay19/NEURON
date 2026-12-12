@@ -15,6 +15,7 @@ import (
 
 	"github.com/nexus/internal/coordinator"
 	"github.com/nexus/internal/dashboard"
+	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/process"
 	"github.com/nexus/internal/setup"
 	"github.com/nexus/internal/storage"
@@ -29,15 +30,17 @@ func newDashboardTestServer(t *testing.T) (*httptest.Server, *coordinator.Server
 
 	setupManager := setup.NewSetupManager()
 	procManager := process.NewProcessManager()
+	discoverySvc := discovery.NewDiscoveryService("test-coordinator", 50051)
 
 	// Register cleanup first so it runs after the HTTP server is closed.
 	t.Cleanup(func() {
 		setupManager.Shutdown()
 		procManager.Shutdown()
+		discoverySvc.Shutdown()
 		cleanup()
 	})
 
-	handler := dashboard.NewHandler(coord, setupManager, procManager)
+	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", handler)
 	mux.Handle("/ws", handler)

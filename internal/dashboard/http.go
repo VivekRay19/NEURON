@@ -2,15 +2,21 @@ package dashboard
 
 import (
 	"encoding/json"
+	"fmt"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/nexus/internal/coordinator"
+	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/process"
 	"github.com/nexus/internal/setup"
+	"github.com/rs/zerolog/log"
 )
 
 // wsClient serializes all writes to one WebSocket connection. Gorilla
@@ -29,26 +35,34 @@ func (c *wsClient) close() {
 
 // Handler handles HTTP requests for the dashboard API.
 type Handler struct {
-	coord        *coordinator.Server
-	setupManager *setup.SetupManager
-	procManager  *process.ProcessManager
-	upgrader     websocket.Upgrader
-	clients      map[*wsClient]bool
-	clientsMu    sync.Mutex
+	coord          *coordinator.Server
+	setupManager   *setup.SetupManager
+	procManager    *process.ProcessManager
+	discoverySvc   *discovery.DiscoveryService
+	upgrader       websocket.Upgrader
+	clients        map[*wsClient]bool
+	clientsMu      sync.Mutex
+	localWorkerID  string
 }
 
 // NewHandler creates a new dashboard handler.
-func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager) *Handler {
+func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.DiscoveryService) *Handler {
 	h := &Handler{
 		coord:        coord,
 		setupManager: setupManager,
 		procManager:  procManager,
+		discoverySvc: discoverySvc,
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  1024,
 			WriteBufferSize: 8192,
 			CheckOrigin:     sameOriginOrLoopback,
 		},
 		clients: make(map[*wsClient]bool),
+	}
+	// Set local worker ID based on hostname
+	h.localWorkerID, _ = os.Hostname()
+	if h.localWorkerID == "" {
+		h.localWorkerID = "host-worker"
 	}
 
 	// Start periodic updates.
@@ -395,11 +409,7 @@ func (h *Handler) handleProcessCoordinatorRestart(w http.ResponseWriter, r *http
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	if err := h.procManager.StopCoordinator(r.Context()); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	proc, err := h.procManager.StartCoordinator(r.Context(), map[string]string{})
+	proc, err := h.procManager.RestartCoordinator(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -412,8 +422,29 @@ func (h *Handler) handleProcessWorkerStart(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	// In real implementation, parse request body
-	proc, err := h.procManager.StartWorker(r.Context(), map[string]string{"worker_id": "worker-1"})
+	// Parse request body for worker config
+	var req struct {
+		WorkerID       string `json:"worker_id"`
+		Coordinator    string `json:"coordinator"`
+		AuthToken      string `json:"auth_token"`
+		Slots          int    `json:"slots"`
+		TaskTypes      string `json:"task_types"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		// Use defaults if parsing fails
+		req.WorkerID = "worker-1"
+	}
+	if req.WorkerID == "" {
+		req.WorkerID = "worker-1"
+	}
+	
+	proc, err := h.procManager.StartWorker(r.Context(), map[string]string{
+		"worker_id":       req.WorkerID,
+		"coordinator":     req.Coordinator,
+		"auth_token":      req.AuthToken,
+		"slots":           fmt.Sprintf("%d", req.Slots),
+		"task_type":       req.TaskTypes,
+	})
 	if err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return
@@ -426,8 +457,17 @@ func (h *Handler) handleProcessWorkerStop(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	// In real implementation, parse worker ID from request
-	if err := h.procManager.StopWorker(r.Context(), "worker-1"); err != nil {
+	// Parse worker ID from request
+	var req struct {
+		WorkerID string `json:"worker_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		req.WorkerID = "worker-1"
+	}
+	if req.WorkerID == "" {
+		req.WorkerID = "worker-1"
+	}
+	if err := h.procManager.StopWorker(r.Context(), req.WorkerID); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -439,11 +479,16 @@ func (h *Handler) handleProcessWorkerRestart(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	if err := h.procManager.StopWorker(r.Context(), "worker-1"); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+	var req struct {
+		WorkerID string `json:"worker_id"`
 	}
-	proc, err := h.procManager.StartWorker(r.Context(), map[string]string{"worker_id": "worker-1"})
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		req.WorkerID = "worker-1"
+	}
+	if req.WorkerID == "" {
+		req.WorkerID = "worker-1"
+	}
+	proc, err := h.procManager.RestartWorker(r.Context(), req.WorkerID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -453,8 +498,25 @@ func (h *Handler) handleProcessWorkerRestart(w http.ResponseWriter, r *http.Requ
 
 // Network handlers
 func (h *Handler) handleNetworkDiscover(w http.ResponseWriter, r *http.Request) {
-	// In real implementation, use mDNS discovery
-	writeJSON(w, map[string]any{"coordinators": []any{}})
+	if h.discoverySvc == nil {
+		writeJSON(w, map[string]any{"coordinators": []any{}})
+		return
+	}
+	coordinators := h.discoverySvc.GetDiscoveredCoordinators()
+	
+	// Convert to JSON-serializable format
+	result := make([]map[string]any, len(coordinators))
+	for i, c := range coordinators {
+		result[i] = map[string]any{
+			"id":        c.ID,
+			"name":      c.Name,
+			"address":   c.Address,
+			"port":      c.Port,
+			"metadata":  c.Metadata,
+			"last_seen": c.LastSeen,
+		}
+	}
+	writeJSON(w, map[string]any{"coordinators": result})
 }
 
 func (h *Handler) handleNetworkTest(w http.ResponseWriter, r *http.Request) {
@@ -462,10 +524,167 @@ func (h *Handler) handleNetworkTest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	// In real implementation, test connection
+	
+	var req struct {
+		Address string `json:"address"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		req.Address = "127.0.0.1:50051"
+	}
+	if req.Address == "" {
+		req.Address = "127.0.0.1:50051"
+	}
+
+	start := time.Now()
+	conn, err := (&net.Dialer{Timeout: 5 * time.Second}).Dial("tcp", req.Address)
+	latency := time.Since(start).Milliseconds()
+	
+	if err != nil {
+		writeJSON(w, map[string]any{
+			"success": false,
+			"message": err.Error(),
+			"latency": latency,
+		})
+		return
+	}
+	conn.Close()
+	
 	writeJSON(w, map[string]any{
 		"success": true,
 		"message": "Connection successful",
-		"latency": 2,
+		"latency": latency,
 	})
+}
+
+// WebSocket handling
+func (h *Handler) handleWebSocket(w http.ResponseWriter, r *http.Request) {
+	conn, err := h.upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		log.Error().Err(err).Msg("WebSocket upgrade failed")
+		return
+	}
+
+	client := &wsClient{
+		conn: conn,
+		send: make(chan []byte, 256),
+	}
+
+	h.clientsMu.Lock()
+	h.clients[client] = true
+	h.clientsMu.Unlock()
+
+	go h.writePump(client)
+	go h.readPump(client)
+}
+
+func (h *Handler) writePump(client *wsClient) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer func() {
+		ticker.Stop()
+		client.close()
+	}()
+
+	for {
+		select {
+		case message, ok := <-client.send:
+			if !ok {
+				client.conn.WriteMessage(websocket.CloseMessage, []byte{})
+				return
+			}
+			client.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if err := client.conn.WriteMessage(websocket.TextMessage, message); err != nil {
+				return
+			}
+		case <-ticker.C:
+			// Send periodic state update
+			state := map[string]any{
+				"type": "state_update",
+				"cluster": h.coord.GetClusterStatus(),
+				"workers": h.coord.GetWorkers(),
+				"jobs":    h.coord.GetJobs(),
+				"activity": h.coord.GetActivity(50),
+			}
+			data, _ := json.Marshal(state)
+			client.send <- data
+		}
+	}
+}
+
+func (h *Handler) readPump(client *wsClient) {
+	defer func() {
+		h.clientsMu.Lock()
+		delete(h.clients, client)
+		h.clientsMu.Unlock()
+		client.close()
+	}()
+
+	client.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	client.conn.SetPongHandler(func(string) error {
+		client.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		return nil
+	})
+
+	for {
+		_, _, err := client.conn.ReadMessage()
+		if err != nil {
+			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+				log.Error().Err(err).Msg("WebSocket read error")
+			}
+			break
+		}
+	}
+}
+
+func (h *Handler) periodicUpdates() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		h.clientsMu.Lock()
+		if len(h.clients) == 0 {
+			h.clientsMu.Unlock()
+			continue
+		}
+
+		state := map[string]any{
+			"type": "state_update",
+			"cluster": h.coord.GetClusterStatus(),
+			"workers": h.coord.GetWorkers(),
+			"jobs":    h.coord.GetJobs(),
+			"activity": h.coord.GetActivity(50),
+		}
+		data, _ := json.Marshal(state)
+		h.clientsMu.Unlock()
+
+		h.clientsMu.Lock()
+		for client := range h.clients {
+			select {
+			case client.send <- data:
+			default:
+				// Client buffer full, skip
+			}
+		}
+		h.clientsMu.Unlock()
+	}
+}
+
+// Helper functions
+func writeJSON(w http.ResponseWriter, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(data)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": message})
+}
+
+func parsePositiveInt(s string) (int, error) {
+	var n int
+	_, err := fmt.Sscanf(s, "%d", &n)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("invalid positive integer: %s", s)
+	}
+	return n, nil
 }

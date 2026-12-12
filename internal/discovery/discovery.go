@@ -32,6 +32,7 @@ type DiscoveryService struct {
 	cancel       context.CancelFunc
 	announceName string
 	announcePort int
+	entries      chan *zeroconf.ServiceEntry
 }
 
 // NewDiscoveryService creates a new discovery service
@@ -43,11 +44,15 @@ func NewDiscoveryService(instanceName string, port int) *DiscoveryService {
 		cancel:       cancel,
 		announceName: instanceName,
 		announcePort: port,
+		entries:      make(chan *zeroconf.ServiceEntry, 32),
 	}
 }
 
 // StartAnnouncing starts announcing this coordinator via mDNS
 func (d *DiscoveryService) StartAnnouncing(info map[string]string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
 	if d.server != nil {
 		return fmt.Errorf("already announcing")
 	}
@@ -88,6 +93,9 @@ func (d *DiscoveryService) StartAnnouncing(info map[string]string) error {
 
 // StopAnnouncing stops announcing this coordinator
 func (d *DiscoveryService) StopAnnouncing() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
 	if d.server == nil {
 		return nil
 	}
@@ -96,11 +104,15 @@ func (d *DiscoveryService) StopAnnouncing() error {
 
 	d.server = nil
 	log.Info().Msg("Stopped mDNS announcement")
+
 	return nil
 }
 
 // StartDiscovering starts discovering coordinators
 func (d *DiscoveryService) StartDiscovering(ctx context.Context) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
 	if d.resolver != nil {
 		return fmt.Errorf("already discovering")
 	}
@@ -111,9 +123,11 @@ func (d *DiscoveryService) StartDiscovering(ctx context.Context) error {
 	}
 
 	d.resolver = resolver
+	d.ctx, d.cancel = context.WithCancel(ctx)
 
 	// Start browsing for services
 	entries := make(chan *zeroconf.ServiceEntry)
+	d.entries = entries
 	go func() {
 		for entry := range entries {
 			d.handleServiceEntry(entry)
@@ -130,11 +144,15 @@ func (d *DiscoveryService) StartDiscovering(ctx context.Context) error {
 
 // StopDiscovering stops discovering coordinators
 func (d *DiscoveryService) StopDiscovering() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
 	if d.resolver == nil {
 		return nil
 	}
 
 	d.cancel()
+	close(d.entries)
 	d.resolver = nil
 	log.Info().Msg("Stopped mDNS discovery")
 	return nil
@@ -191,7 +209,15 @@ func (d *DiscoveryService) GetDiscoveredCoordinators() []*DiscoveredCoordinator 
 
 	coordinators := make([]*DiscoveredCoordinator, 0, len(d.coordinators))
 	for _, c := range d.coordinators {
-		coordinators = append(coordinators, c)
+		// Return copies to avoid external mutation
+		coordinators = append(coordinators, &DiscoveredCoordinator{
+			ID:       c.ID,
+			Name:     c.Name,
+			Address:  c.Address,
+			Port:     c.Port,
+			Metadata: c.Metadata,
+			LastSeen: c.LastSeen,
+		})
 	}
 	return coordinators
 }
@@ -200,8 +226,33 @@ func (d *DiscoveryService) GetDiscoveredCoordinators() []*DiscoveredCoordinator 
 func (d *DiscoveryService) GetCoordinator(id string) (*DiscoveredCoordinator, bool) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
+
 	c, ok := d.coordinators[id]
-	return c, ok
+	if !ok {
+		return nil, false
+	}
+	return &DiscoveredCoordinator{
+		ID:       c.ID,
+		Name:     c.Name,
+		Address:  c.Address,
+		Port:     c.Port,
+		Metadata: c.Metadata,
+		LastSeen: c.LastSeen,
+	}, true
+}
+
+// CleanupStaleEntries removes coordinators that haven't been seen recently
+func (d *DiscoveryService) CleanupStaleEntries(maxAge time.Duration) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	now := time.Now()
+	for id, coord := range d.coordinators {
+		if now.Sub(coord.LastSeen) > maxAge {
+			delete(d.coordinators, id)
+			log.Debug().Str("id", id).Msg("Removed stale coordinator entry")
+		}
+	}
 }
 
 // Shutdown shuts down the discovery service
@@ -211,8 +262,31 @@ func (d *DiscoveryService) Shutdown() {
 	d.cancel()
 }
 
-// getLocalIP returns the local IP address
+// getLocalIP returns the local IP address by enumerating network interfaces
 func getLocalIP() (string, error) {
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return "", err
+	}
+
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			if ipnet, ok := addr.(*net.IPNet); ok && !ipnet.IP.IsLoopback() {
+				if ipnet.IP.To4() != nil {
+					return ipnet.IP.String(), nil
+				}
+			}
+		}
+	}
+
+	// Fallback: try the old method if no LAN interface found
 	conn, err := net.Dial("udp", "8.8.8.8:80")
 	if err != nil {
 		return "", err

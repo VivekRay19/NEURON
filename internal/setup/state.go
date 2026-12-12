@@ -25,10 +25,11 @@ type SetupState struct {
 
 // SetupManager manages setup wizard state
 type SetupManager struct {
-	mu     sync.RWMutex
-	states map[string]*SetupState
-	ctx    context.Context
-	cancel context.CancelFunc
+	mu          sync.RWMutex
+	states      map[string]*SetupState
+	ctx         context.Context
+	cancel      context.CancelFunc
+	procManager ProcessManagerInterface
 }
 
 // NewSetupManager creates a new setup manager
@@ -39,6 +40,13 @@ func NewSetupManager() *SetupManager {
 		ctx:    ctx,
 		cancel: cancel,
 	}
+}
+
+// SetProcessManager sets the process manager for the setup manager
+func (m *SetupManager) SetProcessManager(pm ProcessManagerInterface) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.procManager = pm
 }
 
 // CreateState creates a new setup state

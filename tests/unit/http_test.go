@@ -14,6 +14,7 @@ import (
 
 	"github.com/nexus/internal/coordinator"
 	"github.com/nexus/internal/dashboard"
+	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/process"
 	"github.com/nexus/internal/setup"
 	"github.com/nexus/internal/storage"
@@ -59,8 +60,9 @@ func TestHTTPTemplateRendering(t *testing.T) {
 
 	setupManager := setup.NewSetupManager()
 	procManager := process.NewProcessManager()
+	discoverySvc := discovery.NewDiscoveryService("test-coordinator", 50051)
 
-	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager)
+	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc)
 
 	// Create a test server with the same routing as main.go
 	mux := http.NewServeMux()
