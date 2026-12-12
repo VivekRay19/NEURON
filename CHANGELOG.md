@@ -1,12 +1,49 @@
 # NEXUS Changelog
-
+ 
 All notable changes to this project will be documented in this file.
-
+ 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
+ 
+## [0.14.0] - 2026-12-12
+ 
+### Added - Milestone 14: Windows Desktop Application
+ 
+- **Wails v2.17.2 Desktop Application**: React 18 + TypeScript + Vite frontend with Go backend
+- **Embedded Frontend Assets**: `//go:embed all:assets` with Vite output to `internal/desktop/assets`
+- **Desktop Lifecycle**: Startup, shutdown, single-instance lock, background tasks
+- **Menu System**: File, Cluster, View, Help menus using Wails v2.17.2 menu API
+- **10 Dashboard Pages**: Overview, Cluster, Computers, Jobs, Adapters, Security, Activity, Settings, Onboarding
+- **State Management**: Zustand store with persistence for theme, sidebar, settings, notifications
+- **30+ Wails Bindings**: Coordinator, workers, jobs, adapters, security, activity, cluster management
+- **NSIS Installer**: Per-machine install, shortcuts, WebView2 bootstrapper, NSIS configuration
+- **Configuration Management**: `desktop.LoadConfig()` with environment variable overrides, persistent storage
+- **Single Instance Lock**: PID-based lock file in `%APPDATA%\NEXUS` with cleanup on exit
+- **Background Tasks**: 30-second ticker for tray status, update checks, periodic state updates
+- **Frontend Build**: Vite output to `internal/desktop/assets` for Go embedding
+ 
+### Fixed - Milestone 14
+ 
+- **Wails v2.17.2 Compatibility**: Fixed `MenuSetApplicationMenu` → `MenuSetApplicationMenu`, `AddSubmenu` API, `BrowserOpenURL` context requirement
+- **Frontend TypeScript/JSX**: Fixed all 38+ compilation errors across 10 page components
+- **Runtime Context Usage**: Moved `EventsOn`, `MenuSetApplicationMenu`, `BrowserOpenURL` to `Startup` lifecycle hook
+- **Shutdown Signature**: Changed to `func(ctx context.Context)` for Wails lifecycle compatibility
+- **Frontend Build**: Fixed Vite `outDir` to `../../internal/desktop/assets` for Go embedding
+- **Import Cleanup**: Removed 100+ unused imports across frontend components
+- **ProcessStatus Serialization**: Added `processStatusToMap` helper to avoid mutex copy issues
+ 
+### Limitations - Milestone 14
+ 
+- System tray integration: Stubbed (Wails v2.17.2 tray APIs not fully available)
+- Windows auto-start: Configuration exists; registry registration pending
+- Native notifications: Configuration exists; `wailsRuntime.NotificationSend` implementation pending
+- Update checker: GitHub releases endpoint configured; polling/verification pending
+- Cluster create/join: Methods contain stub implementations
+- Physical multi-machine cluster testing: Not completed
+- Full GUI smoke testing: Not performed in headless environment
+ 
 ## [0.13.0] - 2026-12-12
-
+ 
 ### Added - Milestone 13: Security, Authentication, Permissions and Execution Isolation
 
 - **TLS/mTLS Transport Security**: All remote gRPC and HTTP communication now uses TLS 1.2+ with mutual TLS for worker-coordinator authentication. Certificate-based worker identity prevents spoofing. Secure enrollment with one-time pairing codes.

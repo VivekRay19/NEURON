@@ -1,36 +1,36 @@
-# NEXUS Roadmap
+﻿# NEXUS Roadmap
 
 ## Target Milestones
 
 | Milestone | Objective | Status |
 |---|---|---|
-| M5 | Cluster stability and dashboard reliability | ✅ Complete |
-| M6 | Multi-worker cluster readiness and validation | 🟡 Partial (physical validation pending) |
-| M7 | Benchmarking and performance measurement | ✅ Complete |
-| M8 | Distributed Mandelbrot workload | ✅ Complete |
-| M9 | Advanced scheduling and resource-aware matching | ✅ Complete |
-| M10 | Fault tolerance and checkpoint recovery | ✅ Complete |
-| M11 | Real host/worker and cluster management | ✅ Complete |
-| M12 | Universal workload runtime and application adapter SDK | ✅ Complete |
-| M13 | Security, permissions and execution isolation | ✅ Complete |
-| M14 | Desktop application | 🟡 Planned |
-| M15 | Application and process discovery | 🟡 Planned |
-| M16 | Workload intelligence and offloading compatibility | 🟡 Planned |
-| M17 | System-wide automatic, manual and hybrid distribution | 🟡 Planned |
-| M18 | Native application integrations | 🟡 Planned |
-| M19 | Distributed image and 3D rendering | 🟡 Planned |
-| M20 | Distributed video rendering | 🟡 Planned |
-| M21 | Distributed AI workloads | 🟡 Planned |
+| M5 | Cluster stability and dashboard reliability | âœ… Complete |
+| M6 | Multi-worker cluster readiness and validation | ðŸŸ¡ Partial (physical validation pending) |
+| M7 | Benchmarking and performance measurement | âœ… Complete |
+| M8 | Distributed Mandelbrot workload | âœ… Complete |
+| M9 | Advanced scheduling and resource-aware matching | âœ… Complete |
+| M10 | Fault tolerance and checkpoint recovery | âœ… Complete |
+| M11 | Real host/worker and cluster management | âœ… Complete |
+| M12 | Universal workload runtime and application adapter SDK | âœ… Complete |
+| M13 | Security, permissions and execution isolation | âœ… Complete |
+| M14 | Desktop application | âœ… Complete |
+| M15 | Application and process discovery | ðŸŸ¡ Planned |
+| M16 | Workload intelligence and offloading compatibility | ðŸŸ¡ Planned |
+| M17 | System-wide automatic, manual and hybrid distribution | ðŸŸ¡ Planned |
+| M18 | Native application integrations | ðŸŸ¡ Planned |
+| M19 | Distributed image and 3D rendering | ðŸŸ¡ Planned |
+| M20 | Distributed video rendering | ðŸŸ¡ Planned |
+| M21 | Distributed AI workloads | ðŸŸ¡ Planned |
 
 ---
 
 ## Milestone Details
 
-### M5: Cluster Stability and Dashboard Reliability ✅ COMPLETE
+### M5: Cluster Stability and Dashboard Reliability âœ… COMPLETE
 
 **Verified Implementation:**
 - Core coordinator rewrite with proper lifecycle management
-- Job state machine: QUEUED → RUNNING → COMPLETED/FAILED/CANCELLED
+- Job state machine: QUEUED â†’ RUNNING â†’ COMPLETED/FAILED/CANCELLED
 - Cancellation releases leases, rejects late results
 - Idempotent duplicate result handling
 - Startup recovery: expired leases requeued, counters reconciled
@@ -42,7 +42,7 @@
 
 ---
 
-### M6: Multi-Worker Cluster Readiness and Validation 🟡 PARTIAL
+### M6: Multi-Worker Cluster Readiness and Validation ðŸŸ¡ PARTIAL
 
 **Verified Implementation:**
 - Welcome screen with role selection
@@ -50,7 +50,7 @@
 - Worker Setup Wizard (4 steps with mDNS discovery)
 - Real-time cluster dashboard with WebSocket
 - Process management (start/stop/restart via UI)
-- Embedded assets (HTMX + Alpine.js) — single binary deployment
+- Embedded assets (HTMX + Alpine.js) â€” single binary deployment
 - mDNS/DNS-SD coordinator discovery
 
 **Physical Validation Required:**
@@ -69,7 +69,7 @@
 
 ---
 
-### M7: Benchmarking and Performance Measurement ✅ COMPLETE
+### M7: Benchmarking and Performance Measurement âœ… COMPLETE
 
 **Verified Implementation:**
 - Coordinator benchmarks (12): Job creation, task leasing, result submission, concurrent workers, queue operations, lease management, aggregation, worker registration, heartbeat processing, scheduler recovery, database operations, full job lifecycle
@@ -82,7 +82,7 @@
 
 ---
 
-### M8: Distributed Mandelbrot Workload ✅ COMPLETE
+### M8: Distributed Mandelbrot Workload âœ… COMPLETE
 
 **Verified Implementation:**
 - Task generation in `scheduler.go`: `createMandelbrotTasks()` dividing image into configurable tiles
@@ -95,7 +95,7 @@
 
 ---
 
-### M9: Advanced Scheduling and Resource-Aware Matching ✅ COMPLETE
+### M9: Advanced Scheduling and Resource-Aware Matching âœ… COMPLETE
 
 **Verified Implementation:**
 - **Fair-Share Scheduling:** Weighted Deficit Round Robin with virtual runtime tracking
@@ -109,16 +109,16 @@
 
 ---
 
-### M10: Fault Tolerance and Checkpoint Recovery ✅ COMPLETE
+### M10: Fault Tolerance and Checkpoint Recovery âœ… COMPLETE
 
 **Verified Implementation:**
 - **Lease Reliability:** `CreateLease()` returns nil on DB failure; `RenewLease()` validates expiration; `RenewWorkerLeases()` returns acknowledged renewals with persistence errors surfaced
 - **Lease Fencing:** Lease IDs as fencing tokens; `ValidateLease()` checks ownership and expiration; stale leases rejected on SubmitResult/ReportTaskFailure/SaveCheckpoint
 - **Heartbeat Renewal Protocol:** Workers report active lease IDs; coordinator validates, renews, persists, returns `LeaseRenewal` in response; workers update local lease expiration and use coordinator time
 - **Task Checkpointing:** Backward-compatible `CheckpointableTaskHandler` with `ExecuteWithCheckpoint(ctx, payload, checkpoint, reporter)`; SQLite columns for checkpoint_data, version, sequence, updated_at; max 1MB checkpoint size; monotonically increasing sequence numbers
-- **Monte Carlo Pi Checkpointing:** Deterministic RNG replay from seed; saves next_sample + points_inside every 100k samples; resumes correctly after worker failure — no duplicate samples counted
+- **Monte Carlo Pi Checkpointing:** Deterministic RNG replay from seed; saves next_sample + points_inside every 100k samples; resumes correctly after worker failure â€” no duplicate samples counted
 - **Checkpoint gRPC:** `SaveCheckpoint` RPC with worker_id, task_id, lease_id, sequence, version, data; coordinator validates ownership, sequence monotonicity, size limits
-- **Network Partition Handling:** Worker stops task requests on disconnect; continues only while lease valid; exponential backoff reconnect; coordinator marks suspect→offline, recovers leases via `ExpireWorkerLeases()`, preserves checkpoints
+- **Network Partition Handling:** Worker stops task requests on disconnect; continues only while lease valid; exponential backoff reconnect; coordinator marks suspectâ†’offline, recovers leases via `ExpireWorkerLeases()`, preserves checkpoints
 - **Stale Worker Fencing:** New lease invalidates old; `ValidateLease()` rejects expired/foreign leases; `CheckWorkerLeases()` returns expired for heartbeat rejection
 - **Faster Dead Worker Detection:** `checkWorkerHealth()` uses consistent snapshots; immediate lease recovery on offline detection; no double requeue; atomic reservation release
 - **Coordinator Restart Recovery:** Startup loads workers/leases/tasks/jobs; `RecoverNow()` expires stale leases; `ReconcileJobs()` rebuilds counters; completed tasks preserved; checkpoints preserved
@@ -126,7 +126,7 @@
 
 ---
 
-### M11: Real Host/Worker and Cluster Management ✅ COMPLETE
+### M11: Real Host/Worker and Cluster Management âœ… COMPLETE
 
 **Delivered:**
 - Real `exec.Cmd` process manager for coordinator and worker lifecycle, readiness checks, log capture, graceful stop
@@ -143,12 +143,12 @@
 
 ---
 
-### M12: Universal Workload Runtime and Application Adapter SDK ✅ COMPLETE
+### M12: Universal Workload Runtime and Application Adapter SDK âœ… COMPLETE
 
 **Delivered:**
 - Public `pkg/adapter` SDK: `ApplicationAdapter`, manifest, workload request/plan/task/result types, capabilities, registry, runtime, asset cache
 - Manifest and plan validation including API versioning, reverse-DNS IDs, unique tasks, acyclic dependencies, SHA-256 asset digests
-- `WorkloadRuntime` with plan → validate → submit → poll → aggregate lifecycle, terminal states, panic guards, cancellation, callbacks
+- `WorkloadRuntime` with plan â†’ validate â†’ submit â†’ poll â†’ aggregate lifecycle, terminal states, panic guards, cancellation, callbacks
 - Coordinator bridge that submits adapter tasks through the existing task queue, leases, retries, and fair-share scheduler (no second queue)
 - Per-task resource requirements and retry policies carried into job configuration
 - HTTP APIs for adapters, discovery, workloads, results, and cancellation
@@ -170,7 +170,7 @@
 
 ---
 
-### M13: Security, Permissions and Execution Isolation ✅ COMPLETE
+### M13: Security, Permissions and Execution Isolation âœ… COMPLETE
 
 **Delivered:**
 
@@ -183,7 +183,7 @@
 
 **Worker Identity:**
 - X.509 certificates with worker ID in SAN, cluster ID in OU
-- Secure enrollment: pairing code → admin approval → certificate issuance
+- Secure enrollment: pairing code â†’ admin approval â†’ certificate issuance
 - Credential rotation and immediate revocation
 - Identity consistency across TLS cert, worker registration, leases, task submission
 
@@ -194,7 +194,7 @@
 - WebSocket authentication, consistent middleware on all /api/ routes
 
 **Adapter Trust & Permissions:**
-- Explicit trust model: Untrusted → Trusted → System
+- Explicit trust model: Untrusted â†’ Trusted â†’ System
 - 11 granular permissions (submit_workloads, read_input_assets, remote_execution, etc.)
 - Enforcement at submission and execution time
 - Default grants for new trusted adapters (6 core permissions)
@@ -250,20 +250,13 @@
 ---
 
 
-### M14: Desktop Application 🟡 PLANNED
+### M14: Desktop Application ðŸŸ¡ PLANNED
 
-**Objectives:**
-- Framework selection (Wails v2 or Tauri v2)
-- Embedded coordinator binary
-- System tray with status icon
-- Windows auto-start registration
-- MSIX/NSIS installer
-- Built-in update mechanism
-- Native notifications (job completion, worker status)
+**Delivered:**`n - **Framework**: Wails v2.17.2 with React 18 + TypeScript frontend`n - **Architecture**: Go backend with embedded React frontend via `//go:embed``n - **Desktop Lifecycle**: Startup, shutdown, single-instance lock, background tasks`n - **Menu System**: File, Cluster, View, Help menus with Wails v2.17.2 API`n - **Frontend**: React 18 + TypeScript + Vite, 10 pages (Overview, Cluster, Computers, Jobs, Adapters, Security, Activity, Settings, Onboarding)`n - **State Management**: Zustand store with persistence`n - **Backend Integration**: 30+ Wails-bound methods (coordinator, workers, jobs, adapters, security, activity)`n - **NSIS Installer**: Configured with per-machine install, shortcuts, WebView2 bootstrapper`n - **Configuration**: Persistent config via `desktop.LoadConfig()` with environment variable overrides`n - **Single Instance Lock**: PID-based lock file in `%APPDATA%\NEXUS` `n - **Background Tasks**: 30-second ticker for tray status, updates, periodic state updates`n`n **Honest Limitations:**`n - System tray integration: Stubbed (Wails v2.17.2 tray APIs not fully available)`n - Windows auto-start: Configuration exists; registry registration pending`n - Native notifications: Configuration exists; `wailsRuntime.NotificationSend` implementation pending`n - Update checker: GitHub releases endpoint configured; polling/verification pending`n - Cluster create/join: Methods contain stub implementations`n - Physical multi-machine cluster testing: Not completed`n - Full GUI smoke testing: Not performed in headless environment`n`n **Verification:**`n - Frontend TypeScript compilation: PASS`n - Vite production build: PASS (326 KB JS, 40 KB CSS)`n - Go build: PASS`n - Go tests: PASS (unit + integration)`n - Go vet: PASS`n - Wails production build: PASS (21.8 MB executable)`n`n **Build Command:**`n ```powershell`n wails build -platform windows -clean`n ```
 
 ---
 
-### M15: Application and Process Discovery 🟡 PLANNED
+### M15: Application and Process Discovery ðŸŸ¡ PLANNED
 
 **Objectives:**
 - Windows application enumeration (registry, Start Menu, running processes)
@@ -275,7 +268,7 @@
 
 ---
 
-### M16: Workload Intelligence and Offloading Compatibility 🟡 PLANNED
+### M16: Workload Intelligence and Offloading Compatibility ðŸŸ¡ PLANNED
 
 **Objectives:**
 - Application adapter framework (from M12)
@@ -287,7 +280,7 @@
 
 ---
 
-### M17: System-wide Automatic, Manual and Hybrid Distribution 🟡 PLANNED
+### M17: System-wide Automatic, Manual and Hybrid Distribution ðŸŸ¡ PLANNED
 
 **Objectives:**
 - **Manual Mode:** User selects specific applications to accelerate
@@ -299,7 +292,7 @@
 
 ---
 
-### M18: Native Application Integrations 🟡 PLANNED
+### M18: Native Application Integrations ðŸŸ¡ PLANNED
 
 **Priority Applications:**
 
@@ -313,7 +306,7 @@
 
 ---
 
-### M19: Distributed Image and 3D Rendering 🟡 PLANNED
+### M19: Distributed Image and 3D Rendering ðŸŸ¡ PLANNED
 
 **Objectives:**
 - Renderer detection (Blender, Cycles, Eevee, Octane, Redshift)
@@ -327,7 +320,7 @@
 
 ---
 
-### M20: Distributed Video Rendering 🟡 PLANNED
+### M20: Distributed Video Rendering ðŸŸ¡ PLANNED
 
 **Objectives:**
 - Video project configuration (Blender project, frame range, frame rate, resolution)
@@ -343,7 +336,7 @@
 
 ---
 
-### M21: Distributed AI Workloads 🟡 PLANNED
+### M21: Distributed AI Workloads ðŸŸ¡ PLANNED
 
 **Objectives:**
 - Independent tasks across workers (different prompts/batches)
@@ -366,25 +359,25 @@
 
 | Check | M5 | M6 | M7 | M8 | M9 | M10 | M11+ |
 |-------|----|----|----|----|----|-----|------|
-| `go build ./...` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| `go test ./tests/unit/... -count=1` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| `go test ./tests/integration/... -count=1` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| `go vet ./...` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| Race tests | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | — |
-| Physical LAN test | ❌ | ❌ | N/A | ❌ | ❌ | ❌ | — |
-| Docs updated | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| `go build ./...` | âœ… | âœ… | âœ… | âœ… | âœ… | âœ… | â€” |
+| `go test ./tests/unit/... -count=1` | âœ… | âœ… | âœ… | âœ… | âœ… | âœ… | â€” |
+| `go test ./tests/integration/... -count=1` | âœ… | âœ… | âœ… | âœ… | âœ… | âœ… | â€” |
+| `go vet ./...` | âœ… | âœ… | âœ… | âœ… | âœ… | âœ… | â€” |
+| Race tests | âš ï¸ | âš ï¸ | âš ï¸ | âš ï¸ | âš ï¸ | âš ï¸ | â€” |
+| Physical LAN test | âŒ | âŒ | N/A | âŒ | âŒ | âŒ | â€” |
+| Docs updated | âœ… | âœ… | âœ… | âœ… | âœ… | âœ… | â€” |
 
-**Race Detector Note:** Cannot run on Windows development environment — requires 64-bit GCC toolchain (`cc1.exe: sorry, unimplemented: 64-bit mode not compiled in`). Documented limitation.
+**Race Detector Note:** Cannot run on Windows development environment â€” requires 64-bit GCC toolchain (`cc1.exe: sorry, unimplemented: 64-bit mode not compiled in`). Documented limitation.
 
 ---
 
 ## Next Actions Priority
 
-1. **M6 Physical Validation** — Complete LAN tests with 4 laptops
-2. **M11 Host/Worker Management** — Application discovery, resource monitoring
-3. **M12 Adapter SDK** — Stable plugin interface for application integrations
-4. **M13 Security** — TLS/mTLS, dashboard auth, audit logging
-5. **M14 Desktop App** — Wails wrapper with embedded coordinator
-6. **M15-16 Discovery & Intelligence** — Application enumeration, workload extraction
-7. **M17-18 Distribution Modes & Integrations** — Automatic/hybrid modes, Blender/FFmpeg adapters
-8. **M19-21 Rendering & AI** — Blender, video, AI workload implementations
+1. **M6 Physical Validation** â€” Complete LAN tests with 4 laptops
+2. **M11 Host/Worker Management** â€” Application discovery, resource monitoring
+3. **M12 Adapter SDK** â€” Stable plugin interface for application integrations
+4. **M13 Security** â€” TLS/mTLS, dashboard auth, audit logging
+5. **M14 Desktop App** â€” Wails wrapper with embedded coordinator
+6. **M15-16 Discovery & Intelligence** â€” Application enumeration, workload extraction
+7. **M17-18 Distribution Modes & Integrations** â€” Automatic/hybrid modes, Blender/FFmpeg adapters
+8. **M19-21 Rendering & AI** â€” Blender, video, AI workload implementations

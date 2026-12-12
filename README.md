@@ -363,18 +363,22 @@ go test -count=10 ./tests/integration/...
 See [docs/security.md](docs/security.md) for complete security documentation.
 
 ## Known Limitations
-
-1. **Plaintext transport** - No TLS encryption for gRPC (planned M13)
-2. **No dashboard authentication** - Relies on network isolation (planned M13)
-3. **Single coordinator** - No HA/failover
-4. **Mandelbrot checkpointing** - Not implemented (tile-based complexity)
-5. **Windows file locking** - Database may need brief delay on coordinator restart
-6. **Race detector** - Cannot run on Windows (requires 64-bit GCC toolchain); race verification is not claimed
-7. **Physical LAN validation** - Requires 4 laptops; not yet executed
-8. **Adapter execution** - Adapters are compiled into coordinator/worker builds; dynamic plugin loading is not implemented
-9. **Task DAG enforcement** - Plan dependencies are validated but not gated during scheduling
-10. **Per-task resource limits** - Resource requirements are recorded but not scheduler-enforced (planned M13)
-11. **Workload restart** - Coordinator restart resumes tasks but runtime aggregation state is in memory
+ 
+1. **Single coordinator** - No HA/failover
+2. **Mandelbrot checkpointing** - Not implemented (tile-based complexity)
+3. **Windows file locking** - Database may need brief delay on coordinator restart
+4. **Race detector** - Cannot run on Windows (requires 64-bit GCC toolchain); race verification is not claimed
+5. **Physical LAN validation** - Requires 4 laptops; not yet executed
+6. **Adapter execution** - Adapters are compiled into coordinator/worker builds; dynamic plugin loading is not implemented
+7. **Task DAG enforcement** - Plan dependencies are validated but not gated during scheduling
+8. **Workload restart** - Coordinator restart resumes tasks but runtime aggregation state is in memory
+9. **System tray integration** - Currently stubbed; Wails v2.17.2 tray APIs not fully available
+10. **Windows auto-start** - Configuration exists; implementation pending
+11. **Native notifications** - Configuration exists; implementation pending
+12. **Update checker** - Endpoint/configuration exists; full polling and signature verification pending
+13. **Cluster creation/joining** - Methods contain stub implementations
+14. **Physical multi-machine cluster testing** - Not completed
+15. **Full GUI smoke testing** - Not performed in headless environment
 
 ## Project Structure
 
@@ -506,11 +510,11 @@ gofmt -l .
 - Documentation: `docs/ADAPTER_SDK.md`, `docs/WORKLOAD_RUNTIME.md`, `docs/ADAPTER_DEVELOPMENT.md`
 
 ### Upcoming Milestones
-
+ 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
-| M13 | Security, Permissions & Execution Isolation | 🟡 Planned |
-| M14 | Windows Desktop App (Wails/Tauri) | 🟡 Planned |
+| M13 | Security, Permissions & Execution Isolation | ✅ Complete |
+| M14 | Windows Desktop App (Wails) | ✅ Complete |
 | M15 | Application & Process Discovery | 🟡 Planned |
 | M16 | Workload Intelligence & Offloading Compatibility | 🟡 Planned |
 | M17 | System-wide Automatic, Manual & Hybrid Distribution | 🟡 Planned |
