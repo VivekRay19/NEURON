@@ -341,16 +341,118 @@ See [ADAPTER_DEVELOPMENT.md](ADAPTER_DEVELOPMENT.md) for a step-by-step guide an
 
 ---
 
-## Limitations (M12)
+## Security (M13)
 
+### Adapter Trust & Registration
+- **Trust Levels**: `Untrusted` (default) → `Trusted` (admin-approved) → `System` (built-in)
+- **Explicit Trust**: Adapters cannot submit workloads until admin grants trust via dashboard
+- **Permission Model**: 11 granular permissions; adapters declare `RequiredPermissions` in manifest
+- **Enforcement**: Permissions checked at workload submission and task execution time
+
+### Permission Model
+```go
+type AdapterPermission string
+
+const (
+    PermissionSubmitWorkloads         AdapterPermission = "submit_workloads"
+    PermissionReadAppMetadata         AdapterPermission = "read_app_metadata"
+    PermissionReadInputAssets         AdapterPermission = "read_input_assets"
+    PermissionWriteOutputArtifacts    AdapterPermission = "write_output_artifacts"
+    PermissionRemoteExecution         AdapterPermission = "remote_execution"
+    PermissionRequestCPU              AdapterPermission = "request_cpu"
+    PermissionRequestMemory           AdapterPermission = "request_memory"
+    PermissionRequestGPU              AdapterPermission = "request_gpu"
+    PermissionExecuteExternalProcess  AdapterPermission = "execute_external_process"
+    PermissionNetworkAccess           AdapterPermission = "network_access"
+    PermissionAdminOperations         AdapterPermission = "admin_operations"
+)
+```
+
+### Manifest Security Fields
+```go
+type AdapterManifest struct {
+    // ... existing fields ...
+    RequiredPermissions []string `json:"required_permissions,omitempty"`
+}
+```
+
+**Example:**
+```go
+Manifest: AdapterManifest{
+    ID: "com.example.render-adapter",
+    // ...
+    RequiredPermissions: []string{
+        security.PermissionSubmitWorkloads,
+        security.PermissionReadInputAssets,
+        security.PermissionRemoteExecution,
+        security.PermissionRequestCPU,
+        security.PermissionRequestMemory,
+        security.PermissionRequestGPU,
+    },
+}
+```
+
+### Enforcement Points
+
+1. **Workload Submission** (`/api/adapters/workloads`):
+   - `PermissionSubmitWorkloads` required
+   - Resource requirements validated against granted permissions
+   - `PermissionReadInputAssets` required for `InputDependencies`
+
+2. **Task Execution** (Worker):
+   - `PermissionRequestCPU` checked for `ResourceNeeds.CPUCores > 0`
+   - `PermissionRequestMemory` checked for `ResourceNeeds.MemoryBytes > 0`
+   - `PermissionRequestGPU` checked for `ResourceNeeds.GPUCount > 0`
+   - `PermissionExecuteExternalProcess` required for external process tasks
+   - `PermissionNetworkAccess` required for network operations
+
+3. **Asset Access**:
+   - `read_input_assets` required for dependency resolution
+   - `write_output_artifacts` required for result artifacts
+
+### Trust Lifecycle
+```
+Register (Untrusted, Disabled)
+    ↓ Admin review manifest
+Trusted (Enabled, Permissions granted)
+    ↓ Admin revokes trust
+Untrusted (Disabled)
+    ↓ Admin grants trust
+Trusted
+    ↓ Admin revokes certificate
+Revoked (Cannot register)
+```
+
+### Default Permissions for New Trusted Adapters
+```go
+DefaultPermissions = {
+    submit_workloads,
+    read_input_assets,
+    read_app_metadata,
+    remote_execution,
+    request_cpu,
+    request_memory,
+}
+```
+Configurable via `PermissionManager.SetDefaultPermissions()`.
+
+### Security Best Practices for Adapter Authors
+1. **Declare minimal permissions** — Only request what the adapter actually needs
+2. **Validate inputs** — Never trust task payloads; schema-validate all config
+3. **Limit resource requests** — Request only what tasks genuinely need
+4. **Handle cancellation** — Respect `context.Context` cancellation in all methods
+5. **Audit logging** — All permission checks and enforcement actions are logged
+
+### Limitations (M12 + M13)
 - Workload runtime state is in memory; after a coordinator restart the tasks
   continue but adapter aggregation is not automatically resumed.
-- Per-task resource requirements are validated but not enforced.
+- Per-task resource requirements are validated but not enforced by scheduler.
 - Task dependency graphs are validated but not gated at execution time.
 - Dynamic loading of external adapter binaries is not implemented; adapters are
   compiled into the coordinator and worker builds.
 - Assets are verified by digest but there is no garbage collection or quota
   management yet.
+- In-process adapters have full Go privileges; no sandbox isolation.
 - The race detector cannot run in the current Windows build environment because
   no 64-bit GCC toolchain is installed. Race-sensitive tests are reported as
   skipped, not passed.

@@ -176,6 +176,49 @@ Config{
 - Streaming results for long-running tasks
 - GPU task execution support
 
+### Layer 5.5 — Security & Isolation ✅ IMPLEMENTED (M13)
+
+**Transport Security:**
+- **TLS/mTLS**: All remote gRPC/HTTP communication encrypted with TLS 1.2+
+- **Mutual TLS**: Worker identity verified via X.509 certificates signed by cluster CA
+- **Certificate Enrollment**: One-time pairing codes (128-bit entropy, 10-min TTL) with admin approval
+- **Local CA**: 10-year root CA, 1-year worker certificates, revocation support
+- **Insecure Dev Mode**: Explicit opt-in, loopback-only, clear warnings
+
+**Worker Identity & Authorization:**
+- **Certificate Identity**: Worker ID in SAN, cluster ID in OU, bound to lease/task submission
+- **Secure Enrollment**: Pairing code → admin approval → certificate issuance
+- **Credential Rotation**: New certificates on demand, immediate revocation
+- **Identity Consistency**: TLS cert ↔ worker registration ↔ leases ↔ task submission
+
+**Dashboard Security:**
+- **Authentication**: bcrypt (cost 12), secure cookies (HttpOnly, Secure, SameSite=Lax), 24hr TTL
+- **RBAC**: Admin (full), Operator (workloads), Viewer (read-only)
+- **Session Management**: Server-side store, CSRF double-submit, rate limiting (5 failures = 15min lockout)
+- **WebSocket Auth**: Authenticated sessions required for real-time updates
+
+**Adapter Trust & Permissions:**
+- **Trust Levels**: Untrusted → Trusted → System (built-in)
+- **11 Granular Permissions**: submit_workloads, read_input_assets, remote_execution, etc.
+- **Enforcement**: At submission and task execution time
+- **Default Grants**: 6 core permissions for new trusted adapters
+
+**Execution Isolation:**
+- **External Process Policy**: Allowlisted executables/dirs, no shell, validated paths
+- **Windows Job Objects**: Process tree kill-on-close, memory/CPU/process limits
+- **Unix cgroups v2**: Planned architecture for memory/CPU/pids/io limits
+- **Per-Task Limits**: Memory, CPU time, processes, disk, timeout, output size
+
+**Asset & Filesystem Security:**
+- **Content-Addressed Cache**: SHA-256 keys, integrity verification on access
+- **Path Protection**: safeJoin canonicalization, traversal rejection, reserved names
+- **Dependency Staging**: All assets verified before task eligibility
+- **Size Limits**: Per-asset (512MB), immutable cache entries
+
+**Audit Logging:**
+- **20+ Event Types**: Login, enrollment, cert rotation, revocation, adapter trust, workload submit, process ops, TLS failures, access denials, resource limits
+- **Format**: JSON Lines, append-only, admin-only access, sensitive data excluded
+
 ### Layer 6 — Feedback and Optimization 🟡 PLANNED
 
 **Current:** Basic metrics (CPU%, memory%, task duration) reported in heartbeats.

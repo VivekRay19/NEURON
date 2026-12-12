@@ -2,6 +2,8 @@ package coordinator
 
 import (
 	"time"
+
+	"github.com/nexus/internal/security"
 )
 
 // SchedulingPolicy determines how tasks are selected for workers.
@@ -32,4 +34,37 @@ type Config struct {
 	MaxWorkerMemoryUtil   float64       // Maximum memory utilization preference (0-100)
 	WorkerHeartbeatStale  time.Duration // Threshold for stale heartbeat
 	EnableResourceScoring bool          // Enable resource-aware worker scoring
+
+	// Security configuration (M13)
+	TLS             *security.TLSConfig
+	EnrollmentTTL   time.Duration // Enrollment pairing code TTL
+	AuditLogPath    string        // Path to audit log file
+	SessionTTL      time.Duration // Dashboard session TTL
+	SecureCookies   bool          // Use secure cookies (requires HTTPS)
+	RequireMTLS     bool          // Require mutual TLS for workers
+	InsecureDevMode bool          // Allow plaintext on non-loopback (DEV ONLY)
+}
+
+// DefaultConfig returns a configuration with secure defaults.
+func DefaultConfig() Config {
+	return Config{
+		HeartbeatInterval:      5 * time.Second,
+		LeaseDuration:          20 * time.Second,
+		MaxRetries:             3,
+		WorkerSuspectThreshold: 10 * time.Second,
+		WorkerOfflineThreshold: 15 * time.Second,
+		SchedulingPolicy:       SchedulingPolicyPriorityFIFO,
+		PriorityAgingInterval:  30 * time.Second,
+		DefaultShareWeight:     1,
+		MaxShareWeight:         10,
+		MaxWorkerCPUUtil:       90.0,
+		MaxWorkerMemoryUtil:    90.0,
+		WorkerHeartbeatStale:   30 * time.Second,
+		EnableResourceScoring:  false,
+		EnrollmentTTL:          10 * time.Minute,
+		SessionTTL:             24 * time.Hour,
+		SecureCookies:          false, // Set to true when HTTPS is configured
+		RequireMTLS:            true,
+		InsecureDevMode:        false,
+	}
 }

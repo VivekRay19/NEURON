@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,10 +19,59 @@ import (
 	"github.com/nexus/internal/dashboard"
 	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/process"
+	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
 	"github.com/nexus/internal/storage"
 	"github.com/nexus/pkg/adapter"
 )
+
+// authenticateTestUser authenticates as admin and returns the session cookie and CSRF token.
+func authenticateTestUser(t *testing.T, srv *httptest.Server, sessionMgr *security.SessionManager) (*http.Cookie, string) {
+	t.Helper()
+
+	payload := map[string]string{
+		"username": "admin",
+		"password": "admin12345678",
+	}
+	body, _ := json.Marshal(payload)
+
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/auth/login", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to login: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("Login failed with status %d: %s", resp.StatusCode, string(body))
+	}
+
+	// Extract session cookie
+	var sessionCookie *http.Cookie
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "nexus_session" {
+			sessionCookie = cookie
+			break
+		}
+	}
+	if sessionCookie == nil {
+		t.Fatal("No session cookie returned")
+	}
+
+	// Extract CSRF token from response
+	var loginResp struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&loginResp); err != nil {
+		t.Fatalf("Failed to decode login response: %v", err)
+	}
+
+	return sessionCookie, loginResp.CSRFToken
+}
 
 // TestAdapterWorkloadEndToEnd submits the bundled example adapter's workload
 // through the HTTP API, executes its tasks through the real coordinator lease
@@ -83,18 +133,30 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	setupManager := setup.NewSetupManager()
 	procManager := process.NewProcessManager()
 	discoverySvc := discovery.NewDiscoveryService("adapter-test", 50051)
+	sessionMgr := security.NewSessionManager(24*time.Hour, false)
+	// Create a test admin user
+	_, err = sessionMgr.CreateUser("admin", "admin12345678", security.RoleAdmin)
+	if err != nil {
+		t.Fatalf("create admin user: %v", err)
+	}
 	defer setupManager.Shutdown()
 	defer procManager.Shutdown()
 	defer discoverySvc.Shutdown()
 
-	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc)
+	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", handler)
 	server := httptest.NewServer(mux)
 	defer server.Close()
 
+	// Authenticate
+	cookie, csrfToken := authenticateTestUser(t, server, sessionMgr)
+	client := &http.Client{}
+
 	// Adapter catalog endpoints.
-	adaptersResponse, err := http.Get(server.URL + "/api/adapters")
+	req, _ := http.NewRequest(http.MethodGet, server.URL+"/api/adapters", nil)
+	req.AddCookie(cookie)
+	adaptersResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("list adapters: %v", err)
 	}
@@ -124,17 +186,22 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("discover: %v", err)
 	}
+	body, _ := io.ReadAll(discoverResponse.Body)
+	discoverResponse.Body.Close()
+	t.Logf("discover response: %s", string(body))
 	var discovered []adapter.DiscoveredWorkload
-	if err := json.NewDecoder(discoverResponse.Body).Decode(&discovered); err != nil {
+	if err := json.Unmarshal(body, &discovered); err != nil {
 		t.Fatalf("decode discovery: %v", err)
 	}
-	discoverResponse.Body.Close()
 	if len(discovered) == 0 || discovered[0].AdapterID != adapterID {
 		t.Fatalf("unexpected discovery results: %+v", discovered)
 	}
 
 	// Invalid request bodies must be rejected before reaching the scheduler.
-	invalidResponse, err := http.Post(server.URL+"/api/adapters/workloads", "application/json", bytes.NewReader([]byte(`not-json`)))
+	req2, _ := http.NewRequest(http.MethodPost, server.URL+"/api/adapters/workloads", bytes.NewReader([]byte(`not-json`)))
+	req2.Header.Set("Content-Type", "application/json")
+	req2.AddCookie(cookie)
+	invalidResponse, err := client.Do(req2)
 	if err != nil {
 		t.Fatalf("invalid submit: %v", err)
 	}
@@ -163,7 +230,10 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	submitResponse, err := http.Post(server.URL+"/api/adapters/workloads", "application/json", bytes.NewReader(requestBody))
+	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/adapters/workloads", bytes.NewReader(requestBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(cookie)
+	submitResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("submit workload: %v", err)
 	}
@@ -186,7 +256,9 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	// deterministic test and then verify the public API snapshot.
 	coord.WorkloadRuntime().PollOnce(ctx)
 
-	statusResponse, err := http.Get(server.URL + "/api/workloads/" + workloadID)
+	req, _ = http.NewRequest(http.MethodGet, server.URL+"/api/workloads/"+workloadID, nil)
+	req.AddCookie(cookie)
+	statusResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("workload status: %v", err)
 	}
@@ -205,7 +277,9 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected task counts: %+v", workload)
 	}
 
-	resultResponse, err := http.Get(server.URL + "/api/workloads/" + workloadID + "/result")
+	req, _ = http.NewRequest(http.MethodGet, server.URL+"/api/workloads/"+workloadID+"/result", nil)
+	req.AddCookie(cookie)
+	resultResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("workload result: %v", err)
 	}
@@ -242,7 +316,9 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 
 	// Unknown workloads return 404 and completed workloads can be cancelled
 	// idempotently.
-	missingResponse, err := http.Get(server.URL + "/api/workloads/does-not-exist")
+	req, _ = http.NewRequest(http.MethodGet, server.URL+"/api/workloads/does-not-exist", nil)
+	req.AddCookie(cookie)
+	missingResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +327,11 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 		t.Fatalf("missing workload: expected 404, got %s", missingResponse.Status)
 	}
 
-	cancelResponse, err := http.Post(server.URL+"/api/workloads/"+workloadID+"/cancel", "application/json", nil)
+	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/workloads/"+workloadID+"/cancel", nil)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	req.AddCookie(cookie)
+	cancelResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

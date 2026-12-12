@@ -21,6 +21,7 @@ import (
 	"github.com/nexus/internal/dashboard"
 	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/process"
+	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
 	"github.com/nexus/internal/storage"
 	"github.com/rs/zerolog"
@@ -114,6 +115,17 @@ func main() {
 	maxRetries := flag.Int("max-retries", 3, "Maximum task retry attempts")
 	workerSuspectSec := flag.Int("worker-suspect-sec", 10, "Worker suspect threshold in seconds")
 	workerOfflineSec := flag.Int("worker-offline-sec", 15, "Worker offline threshold in seconds")
+
+	// TLS/Security flags (M13)
+	tlsEnabled := flag.Bool("tls-enabled", false, "Enable TLS for gRPC and HTTP")
+	tlsCertFile := flag.String("tls-cert-file", "", "Path to TLS certificate file (PEM)")
+	tlsKeyFile := flag.String("tls-key-file", "", "Path to TLS private key file (PEM)")
+	tlsClientCAFile := flag.String("tls-client-ca-file", "", "Path to CA certificate for client verification (mTLS)")
+	tlsCertDir := flag.String("tls-cert-dir", "", "Directory for certificate management and enrollment")
+	insecureDevMode := flag.Bool("insecure-dev-mode", false, "Allow plaintext on non-loopback (DEVELOPMENT ONLY)")
+	auditLogPath := flag.String("audit-log-path", "", "Path to security audit log file")
+	requireMTLS := flag.Bool("require-mtls", true, "Require mutual TLS for worker connections")
+
 	flag.Parse()
 
 	// Configure logging
@@ -146,6 +158,26 @@ func main() {
 	// Connect process manager to setup manager
 	setupManager.SetProcessManager(procManager)
 
+	// Build TLS config if enabled
+	var tlsConfig *security.TLSConfig
+	if *tlsEnabled || *tlsCertFile != "" || *tlsKeyFile != "" {
+		if *tlsCertFile == "" || *tlsKeyFile == "" {
+			log.Fatal().Msg("tls-cert-file and tls-key-file are required when TLS is enabled")
+		}
+		tlsConfig = &security.TLSConfig{
+			Enabled:           *tlsEnabled,
+			InsecureDevMode:   *insecureDevMode,
+			CertFile:          *tlsCertFile,
+			KeyFile:           *tlsKeyFile,
+			ClientCAFile:      *tlsClientCAFile,
+			CertDirectory:     *tlsCertDir,
+			RequireClientCert: *requireMTLS,
+		}
+		if *insecureDevMode {
+			log.Warn().Msg("INSECURE DEVELOPMENT MODE ENABLED - DO NOT USE IN PRODUCTION")
+		}
+	}
+
 	// Create coordinator server
 	coord := coordinator.NewServer(coordinator.Config{
 		AuthToken:              *authToken,
@@ -154,6 +186,10 @@ func main() {
 		MaxRetries:             *maxRetries,
 		WorkerSuspectThreshold: time.Duration(*workerSuspectSec) * time.Second,
 		WorkerOfflineThreshold: time.Duration(*workerOfflineSec) * time.Second,
+		TLS:                    tlsConfig,
+		AuditLogPath:           *auditLogPath,
+		RequireMTLS:            *requireMTLS,
+		InsecureDevMode:        *insecureDevMode,
 	}, db)
 
 	// Register the bundled example adapter so the Workload Integrations
@@ -167,15 +203,29 @@ func main() {
 		log.Fatal().Err(err).Msg("Failed to start coordinator")
 	}
 
-	// Start gRPC server
-	grpcListener, err := net.Listen("tcp", *grpcListen)
-	if err != nil {
-		log.Fatal().Err(err).Str("address", *grpcListen).Msg("Failed to listen on gRPC address")
+	// Create session manager for dashboard
+	sessionMgr := security.NewSessionManager(24*time.Hour, coord.GetTLSConfig() != nil)
+
+	// Start gRPC server with TLS if configured
+	var grpcListener net.Listener
+	var grpcServer *grpc.Server
+
+	if coord.GetTLSConfig() != nil {
+		grpcListener, err = coord.CreateGRPCListener(*grpcListen)
+		if err != nil {
+			log.Fatal().Err(err).Str("address", *grpcListen).Msg("Failed to listen on gRPC address")
+		}
+		grpcServer = coord.CreateGRPCServer()
+	} else {
+		grpcListener, err = net.Listen("tcp", *grpcListen)
+		if err != nil {
+			log.Fatal().Err(err).Str("address", *grpcListen).Msg("Failed to listen on gRPC address")
+		}
+		grpcServer = grpc.NewServer(
+			grpc.UnaryInterceptor(coord.AuthInterceptor()),
+		)
 	}
 
-	grpcServer := grpc.NewServer(
-		grpc.UnaryInterceptor(coord.AuthInterceptor()),
-	)
 	v1.RegisterNexusClusterServer(grpcServer, coord)
 	reflection.Register(grpcServer)
 
@@ -203,8 +253,8 @@ func main() {
 		log.Warn().Err(err).Msg("Failed to start mDNS discovery")
 	}
 
-	// Create dashboard handler
-	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc)
+	// Create dashboard handler with session manager
+	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr)
 
 	// Create template renderer
 	templateRenderer, err := newTemplateRenderer(webAssets)
@@ -287,7 +337,13 @@ func main() {
 
 	go func() {
 		log.Info().Str("address", *httpListen).Msg("Starting HTTP server")
-		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		var err error
+		if coord.GetTLSConfig() != nil {
+			err = httpServer.ListenAndServeTLS(*tlsCertFile, *tlsKeyFile)
+		} else {
+			err = httpServer.ListenAndServe()
+		}
+		if err != nil && err != http.ErrServerClosed {
 			log.Fatal().Err(err).Msg("HTTP server failed")
 		}
 	}()

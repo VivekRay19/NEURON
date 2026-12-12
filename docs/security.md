@@ -1,214 +1,317 @@
-# NEXUS Security Documentation
+# NEXUS Security Architecture
 
-**Version**: Milestone 5  
-**Status**: Implementation complete, physical validation pending
+## Overview
 
----
+This document describes the security architecture implemented in M13 for the NEXUS distributed computing platform. The security model addresses authentication, authorization, transport security, execution isolation, and audit logging across all system components.
 
-## 1. Authentication
+## Transport Security (TLS/mTLS)
 
-### 1.1 Shared-Token Authentication
+### Coordinator-Worker Communication
 
-NEXUS uses a shared secret token for authentication between workers and the coordinator.
+All remote gRPC communication between workers and the coordinator uses mutual TLS (mTLS):
 
-- **Token length**: Minimum 32 characters recommended
-- **Generation**: Use cryptographically secure random generator
-- **Distribution**: Must be identical on all machines (coordinator + workers)
-- **Transmission**: Via gRPC metadata header `authorization: Bearer <token>`
+- **Coordinator**: Presents a server certificate signed by the cluster CA
+- **Workers**: Present client certificates signed by the same CA
+- **Certificate Validation**: Both sides verify certificate chains, expiration, and hostname/SAN matching
+- **Identity Binding**: Worker identity is cryptographically bound to its certificate; a worker cannot spoof another worker's ID
 
-### 1.2 Token Configuration
+### Configuration
 
-```powershell
-# Environment variable (recommended)
-$env:NEXUS_AUTH_TOKEN = "your-generated-secure-token"
-
-# Or command-line flag
---auth-token=your-generated-secure-token
+```bash
+# Coordinator flags
+--tls-enabled=true
+--tls-cert-file=/path/to/coordinator.crt
+--tls-key-file=/path/to/coordinator.key
+--tls-client-ca-file=/path/to/ca.crt
+--tls-cert-dir=/path/to/certs
+--require-mtls=true
+--insecure-dev-mode=false  # Never enable in production
 ```
 
-### 1.3 Token Generation
+### Worker Configuration
 
-```powershell
-# Generate secure token (32 bytes = 256 bits)
-[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
-
-# Alternative using OpenSSL (if available)
-openssl rand -base64 32
+```bash
+# Worker flags
+--tls-cert-file=/path/to/worker.crt
+--tls-key-file=/path/to/worker.key
+--tls-ca-file=/path/to/ca.crt
+--insecure-skip-verify=false  # DEV ONLY
 ```
 
----
+### Certificate Enrollment
 
-## 2. Transport Security
+Workers join the cluster through a secure enrollment process:
 
-### 2.1 Current Implementation
+1. Administrator generates a one-time pairing code via dashboard or CLI
+2. Worker connects to coordinator and presents pairing code
+3. Administrator approves enrollment in dashboard
+4. Coordinator issues a signed client certificate to the worker
+5. Worker uses certificate for all subsequent connections
 
-⚠️ **IMPORTANT LIMITATION**: The current gRPC implementation uses **insecure (plaintext) transport**.
+Pairing codes are:
+- Cryptographically random (128-bit entropy)
+- Single-use
+- Time-limited (default 10 minutes)
+- Bound to a specific cluster ID
 
-- Tokens are transmitted **unencrypted** over the network
-- No TLS/mTLS encryption
-- No certificate validation
-- Suitable **ONLY** for trusted private LAN environments
+### Certificate Rotation & Revocation
 
-### 2.2 Network Trust Requirements
+- Certificates expire after 1 year (configurable)
+- Administrators can revoke worker certificates immediately via dashboard
+- Revoked certificates are rejected on next connection attempt
+- Automatic rotation: workers request new certificates before expiry
 
-The plaintext transport is only acceptable when:
+## Dashboard Authentication & Authorization
 
-1. **All machines** are on the same trusted private Wi-Fi network
-2. **No untrusted devices** have access to the network segment
-3. **Network is isolated** from guest networks, public Wi-Fi, or internet
-4. **Physical access** to network infrastructure is controlled
+### User Authentication
 
-### 2.3 Production Requirements
+- **Password Hashing**: bcrypt with cost factor 12
+- **Session Management**: Secure, HttpOnly, SameSite=Lax cookies
+- **Session TTL**: 24 hours (configurable)
+- **CSRF Protection**: Double-submit cookie pattern for state-changing operations
+- **Rate Limiting**: 5 failed attempts → 15-minute lockout
+- **No Hardcoded Credentials**: Initial admin created during setup
 
-For any production or untrusted network deployment, the following MUST be implemented:
+### Role-Based Access Control
 
-- [ ] TLS 1.3 for gRPC connections
-- [ ] mTLS (mutual TLS) for worker-coordinator authentication
-- [ ] Certificate rotation mechanism
-- [ ] Certificate authority management
-- [ ] Network segmentation (VLANs, firewall rules)
+| Role | Capabilities |
+|------|-------------|
+| **Admin** | Full cluster control: worker management, adapter trust, security config, process management, audit log access |
+| **Operator** | Workload submission/cancellation, worker monitoring, job history, resource monitoring |
+| **Viewer** | Read-only: cluster status, worker list, job history, permitted results |
 
----
+### Protected Endpoints
 
-## 3. Dashboard Security
+| Endpoint | Methods | Required Role |
+|----------|---------|---------------|
+| `/api/auth/login` | POST | Public |
+| `/api/auth/logout` | POST | Authenticated |
+| `/api/workloads` | GET/POST | Operator+ |
+| `/api/workloads/{id}` | GET | Operator+ |
+| `/api/workloads/{id}/cancel` | POST | Operator+ |
+| `/api/adapters` | GET | Public |
+| `/api/adapters/{id}` | GET | Public |
+| `/api/adapters/{id}/discover` | POST | Public |
+| `/api/adapters/workloads` | POST | Operator+ |
+| `/api/process/*` | POST | Admin |
+| `/api/setup/*` | POST | Admin |
 
-### 3.1 HTTP API Restrictions
+## Adapter Trust & Permissions
 
-- **Default bind address**: `127.0.0.1:8080` (localhost only)
-- **CORS policy**: Only allows `http://localhost` and `http://127.0.0.1` origins
-- **No external LAN access** by default
-- **No authentication** on HTTP endpoints (relies on network isolation)
+### Trust Model
 
-### 3.2 WebSocket Security
+Adapters are explicitly trusted by administrators before they can submit workloads:
 
-- **Origin validation**: Only accepts connections from `http://localhost` and `http://127.0.0.1`
-- **No token authentication** on WebSocket upgrade
-- **Relies on** same-origin policy and network isolation
+1. Adapter registers with coordinator (built-in or dynamic)
+2. Administrator reviews manifest and capabilities
+3. Administrator sets trust level: `untrusted` → `trusted` → `system`
+4. Administrator grants specific permissions
 
-### 3.3 Remote Dashboard Access
+### Permission Model
 
-If remote dashboard access is required:
+| Permission | Description |
+|------------|-------------|
+| `submit_workloads` | Submit workload requests |
+| `read_app_metadata` | Read application metadata during discovery |
+| `read_input_assets` | Access approved input assets |
+| `write_output_artifacts` | Write approved output artifacts |
+| `remote_execution` | Request remote worker execution |
+| `request_cpu` | Request CPU resources |
+| `request_memory` | Request memory resources |
+| `request_gpu` | Request GPU resources |
+| `execute_external_process` | Launch approved external processes |
+| `network_access` | Access network resources |
 
-1. **SSH Tunnel** (recommended):
-   ```powershell
-   # From remote machine
-   ssh -L 8080:localhost:8080 user@coordinator-laptop
-   # Then access http://localhost:8080
-   ```
+### Enforcement
 
-2. **VPN**: Connect to the same private network via VPN
+Permissions are checked at workload submission time and during task execution:
+- Workload planner validates requested permissions against adapter grants
+- Task executor verifies resource requests don't exceed adapter grants
+- External process execution requires explicit `execute_external_process` permission
 
-3. **Reverse Proxy with Auth** (future enhancement):
-   - Add authentication layer (OAuth, basic auth, etc.)
-   - Enable HTTPS with valid certificates
+## Execution Isolation
 
----
+### In-Process Handlers (Trusted)
 
-## 4. Firewall Configuration
+Built-in handlers (Pi, Mandelbrot, batch-text-analysis) run in-process within the worker:
+- Full Go runtime privileges
+- No sandboxing
+- Trusted code only
 
-### 4.1 Coordinator Machine (Required)
+### External Process Execution (Future/Controlled)
 
-```powershell
-# Run as Administrator
+For untrusted workloads requiring external processes:
 
-# gRPC port - restrict to local subnet
-New-NetFirewallRule `
-  -DisplayName "NEXUS Coordinator gRPC" `
-  -Direction Inbound `
-  -Protocol TCP `
-  -LocalPort 50051 `
-  -Action Allow `
-  -Profile Private `
-  -RemoteAddress LocalSubnet
+- **Allowlisted Executables**: Only pre-approved binaries
+- **Validated Paths**: No shell expansion, absolute paths only
+- **Working Directory Isolation**: Per-task temporary directories
+- **Environment Sanitization**: Minimal allowlisted variables
+- **Resource Limits**: CPU, memory, disk, process count via cgroups/Job Objects
+- **Timeout Enforcement**: Hard timeout with process tree kill
+- **Output Limits**: Stdout/stderr capped at 10MB
+
+### Windows Job Objects
+
+On Windows, Job Objects provide:
+- Process tree management (kill all children on parent exit)
+- Memory limits (process and job-wide)
+- CPU time limits
+- Active process count limits
+- UI restrictions (no desktop interaction)
+
+**Limitation**: Job Objects are not a full security sandbox. They provide resource and process control but cannot prevent all escape vectors. True sandboxing requires additional OS-level isolation (containers, VMs).
+
+## Filesystem & Asset Security
+
+### Asset Cache
+
+- **Content-Addressed Storage**: Files stored as `cache_root/<first2>/<sha256>`
+- **Integrity Verification**: SHA-256 verified on every access
+- **Path Traversal Protection**: `safeJoin` canonicalizes and validates all paths
+- **Size Limits**: Default 512MB per asset (configurable)
+- **Immutable Cache**: Files never modified after write; atomic rename
+
+### Dependency Staging
+
+Before a task becomes eligible for execution:
+1. All input dependencies validated (URL/path + SHA-256)
+2. Assets downloaded/verified and placed in content-addressed cache
+3. Task marked eligible only after ALL dependencies resolved
+4. Workers receive cache paths, not user-supplied paths
+
+### Archive Extraction (Future)
+
+If ZIP/tar support is added:
+- Path traversal checks on every entry
+- Size limits (compressed + uncompressed)
+- File count limits
+- No symlinks/hardlinks
+- No absolute paths
+- Extraction to isolated temporary directory
+
+## Resource Enforcement
+
+### Hard Requirements
+
+Scheduler rejects tasks when workers don't meet hard requirements:
+- Minimum CPU cores
+- Minimum memory (bytes)
+- Required GPU count
+- OS/architecture match
+- Required capabilities/tags
+
+### Limits
+
+| Resource | Default Limit | Enforcement |
+|----------|---------------|-------------|
+| Task payload | 32 MB | gRPC max message size |
+| Input asset | 512 MB | Asset cache validation |
+| Checkpoint | 1 MB | Coordinator validation |
+| Task result | 32 MB | gRPC max message size |
+| Task timeout | 5 min | Lease duration + context |
+| Max output | 10 MB | Executor pipe limits |
+
+## Audit Logging
+
+### Events Logged
+
+| Event | Actor | Details |
+|-------|-------|---------|
+| Login success/failure | Admin | IP, user agent, reason |
+| Session create/revoke | Admin | Session ID, target user |
+| Worker enrollment | Worker | Pairing code, cluster ID |
+| Worker auth failure | Worker | IP, reason (bad cert, revoked, etc.) |
+| Worker cert rotation | Admin | Old/new serial numbers |
+| Worker revocation | Admin | Worker ID, reason |
+| Adapter registration | Admin | Adapter ID, version |
+| Adapter trust change | Admin | Adapter ID, old/new trust level |
+| Permission grant/revoke | Admin | Adapter ID, permission |
+| Workload submit/cancel | Operator | Workload ID, adapter ID |
+| Process start/stop | Admin | Process name, config |
+| TLS auth failure | Worker | IP, cert subject, reason |
+| FS access denied | Worker | Path, operation |
+| Execution policy violation | Worker | Adapter ID, violation |
+| Resource limit hit | Worker | Resource, limit, requested |
+
+### Log Format
+
+JSON Lines format with fields:
+```json
+{
+  "event_id": "evt-1797072572671-1a2b3c4d",
+  "timestamp": "2026-12-12T10:30:45.123Z",
+  "actor": "admin",
+  "actor_type": "admin",
+  "action": "worker_revoke",
+  "target": "worker:worker-1",
+  "success": true,
+  "reason": "Decommissioned",
+  "source_ip": "192.168.1.100"
+}
 ```
 
-### 4.2 Worker Machines
+### Protection
 
-No inbound firewall rules required. Workers initiate outbound connections to coordinator.
+- Append-only file (never overwritten)
+- Stored on separate volume when possible
+- Admin-only read access
+- Tamper-evident: hash chain (future)
 
-### 4.3 Dashboard Port (8080)
+## Security Dashboard
 
-**Do NOT create inbound firewall rule for port 8080** unless:
-- You have implemented dashboard authentication
-- You are using HTTPS with valid certificates
-- You understand the security implications
+The dashboard includes a **Security** section with:
 
-Default configuration: Dashboard listens on `127.0.0.1:8080` (localhost only).
+### Cluster Security
+- TLS status (enabled/disabled, certificate expiry)
+- Cluster identity fingerprint
+- Enrollment status
+- Insecure mode warning
 
----
+### Workers
+- Worker ID, authentication status
+- Certificate expiry, revocation status
+- Last authenticated timestamp
 
-## 5. Secret Management
+### Adapters
+- Adapter ID, version, trust level
+- Granted permissions
+- Supported execution capabilities
 
-### 5.1 Token Storage
+### Sessions
+- Active admin sessions
+- Last activity, IP, user agent
+- Session revocation controls
 
-- **Never commit** real tokens to version control
-- **Never log** authentication tokens
-- **Rotate tokens** periodically (recommended: every 90 days)
-- **Use environment variables** for runtime configuration
+### Audit Log
+- Filterable event stream
+- Failed authentication highlights
+- Export capability (JSON/CSV)
 
-### 5.2 Git Ignore Configuration
+## Known Limitations
 
-The following are excluded from version control:
-- `configs/config.yaml` (local configuration with real tokens)
-- `.env` files
-- `*.key`, `*.pem` (certificates)
-- `data/*.db` (databases)
-- `bin/` (compiled binaries)
+| Area | Limitation | Mitigation |
+|------|------------|------------|
+| In-process adapters | No sandbox; full Go privileges | Only trusted, reviewed adapters |
+| Windows Job Objects | Not a full sandbox | Documented; future container/VM support |
+| mDNS spoofing | Initial discovery unauthenticated | Certificate pinning on enrollment |
+| Certificate management | Manual CA operations | Future automated PKI |
+| Audit log integrity | Local file only | External log shipping (future) |
+| No hardware attestation | Worker identity = cert possession | Future TPM/SEV integration |
+| Asset cache | No GC/quota | Monitor disk; manual cleanup |
+| Dependency staging | No worker-side verification | Coordinator verifies before eligibility |
 
-### 5.3 go.sum
+## Threat Model Summary
 
-`go.sum` **IS version-controlled** for reproducible dependency verification.
+See [THREAT_MODEL.md](THREAT_MODEL.md) for detailed threat analysis covering:
+- Network threats (MITM, spoofing, replay)
+- Adapter threats (malicious code, privilege escalation)
+- Host/worker threats (compromise, resource exhaustion)
+- Storage threats (secret exposure, path traversal)
 
----
+## Compliance Considerations
 
-## 6. Known Security Limitations
-
-| Limitation | Severity | Mitigation |
-|------------|----------|------------|
-| Plaintext gRPC | High | Use only on trusted private LAN |
-| No TLS/mTLS | High | Implement for production |
-| No dashboard auth | Medium | Restrict to localhost, use SSH tunnel |
-| Static shared token | Medium | Rotate periodically, use env vars |
-| No audit logging | Low | Add structured audit logs |
-| No rate limiting | Low | Add gRPC interceptors for rate limiting |
-
----
-
-## 7. Security Checklist for Physical Deployment
-
-Before deploying to physical laptops:
-
-- [ ] Generate secure random token (32+ chars)
-- [ ] Set `NEXUS_AUTH_TOKEN` on all 4 machines
-- [ ] Configure Windows Firewall on coordinator (port 50051, Private profile, LocalSubnet)
-- [ ] Verify dashboard listens on `127.0.0.1:8080` only
-- [ ] Verify no firewall rule for port 8080 inbound
-- [ ] Test connectivity with `scripts/test-lan-connectivity.ps1`
-- [ ] Verify workers can connect to coordinator LAN IP:50051
-- [ ] Confirm no token appears in logs or console output
-- [ ] Document token rotation procedure for team
-
----
-
-## 8. Incident Response
-
-If token is compromised:
-
-1. **Immediately** generate new token
-2. **Update** `NEXUS_AUTH_TOKEN` on all machines
-3. **Restart** coordinator and all workers
-4. **Review** logs for unauthorized access
-5. **Rotate** any other shared secrets
-
----
-
-## 9. Future Security Enhancements
-
-Planned for future milestones:
-
-1. **TLS/mTLS for gRPC** - Encrypt all inter-node communication
-2. **Dashboard Authentication** - OAuth2/OIDC or API key auth
-3. **Audit Logging** - Structured security event logging
-4. **Rate Limiting** - gRPC interceptors for DoS protection
-5. **Certificate Management** - Automated cert rotation
-6. **Role-Based Access** - Different permissions for workers/operators
+- **No sensitive data in logs**: Passwords, tokens, keys never logged
+- **Encryption at rest**: TLS for network; SQLite encryption not yet implemented
+- **Key management**: Certificates/keys stored with OS protection (DPAPI on Windows)
+- **Access control**: RBAC with least privilege defaults
+- **Audit trail**: Comprehensive security event logging

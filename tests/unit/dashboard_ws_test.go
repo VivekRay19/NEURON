@@ -20,7 +20,7 @@ type wsState struct {
 // TestWebSocketStreamsState verifies the dashboard WebSocket sends an initial
 // snapshot and keeps streaming updates on a single-writer connection.
 func TestWebSocketStreamsState(t *testing.T) {
-	srv, coord := newDashboardTestServer(t)
+	srv, coord, _ := newDashboardTestServer(t)
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
 	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)

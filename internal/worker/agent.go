@@ -16,7 +16,6 @@ import (
 	"github.com/nexus/internal/compute"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 )
 
@@ -142,15 +141,21 @@ func (a *Agent) registerWithRetry(ctx context.Context) error {
 
 // connect establishes a gRPC connection to the coordinator.
 func (a *Agent) connect(ctx context.Context) error {
+	// Load TLS config if needed
+	if a.config.TLSCertFile != "" && a.config.TLSKeyFile != "" {
+		if err := a.config.LoadTLSConfig(); err != nil {
+			return fmt.Errorf("load TLS config: %w", err)
+		}
+	}
+
 	dialCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	dialCtx = metadata.AppendToOutgoingContext(dialCtx, "authorization", "Bearer "+a.config.AuthToken)
 
-	conn, err := grpc.DialContext(dialCtx, a.config.CoordinatorAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithBlock(),
-		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(32*1024*1024)),
-	)
+	opts := a.config.GetDialOptions()
+	opts = append(opts, grpc.WithBlock())
+
+	conn, err := grpc.DialContext(dialCtx, a.config.CoordinatorAddr, opts...)
 	if err != nil {
 		return err
 	}

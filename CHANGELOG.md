@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-12
+
+### Added - Milestone 13: Security, Authentication, Permissions and Execution Isolation
+
+- **TLS/mTLS Transport Security**: All remote gRPC and HTTP communication now uses TLS 1.2+ with mutual TLS for worker-coordinator authentication. Certificate-based worker identity prevents spoofing. Secure enrollment with one-time pairing codes.
+- **Worker Identity & Credential Management**: X.509 certificate-based worker identity with enrollment, rotation, and revocation. Local CA with 10-year validity, 1-year worker certificates.
+- **Dashboard Authentication & RBAC**: Session-based authentication with bcrypt password hashing, secure cookies (HttpOnly, Secure, SameSite), CSRF protection, role-based access control (Admin/Operator/Viewer), WebSocket authorization.
+- **Adapter Trust & Permissions**: Explicit trust model (Untrusted/Trusted/System), granular permissions (submit_workloads, read_input_assets, remote_execution, etc.), enforcement at submission and execution time.
+- **Execution Isolation**: External process execution with allowlisted executables, validated paths, no shell, resource limits (memory, CPU, processes), timeouts, output limits. Windows Job Objects for process tree management and resource control.
+- **Asset & Filesystem Security**: Content-addressed SHA-256 cache with integrity verification, path traversal protection (safeJoin), size limits, secure dependency staging before task eligibility.
+- **Resource Enforcement**: Hard scheduler requirements for CPU/memory/GPU, per-task limits on payload/result/checkpoint/output sizes, execution timeouts.
+- **Workload Persistence**: Workload lifecycle state persisted to SQLite; coordinator restart restores workload state, reconciles with job queue, no duplicate aggregation.
+- **Audit Logging**: Structured security events (login, enrollment, cert rotation, revocation, adapter trust changes, workload submission, process operations, TLS failures, access denials, resource limits) with tamper-evident append-only log.
+- **Security Dashboard**: New Security section with cluster TLS status, worker certificate status, adapter trust/permissions, active sessions, audit event stream.
+
+### Fixed - Milestone 13
+
+- **Worker enrollment race**: Pairing code generation now uses cryptographically secure random bytes
+- **Dashboard auth bypass**: Login/logout endpoints now properly public; other auth routes protected
+- **CSRF gaps**: Added CSRF protection for all state-changing dashboard operations
+- **Adapter permission bypass**: Enforcement now at both submission and execution time
+- **Workload state loss on restart**: Workload runtime now persists state to SQLite and reconciles on coordinator restart
+- **Audit log gaps**: All security-relevant operations now logged with actor, action, target, result
+
+### Limitations - Milestone 13
+
+- In-process adapters have full Go privileges; no sandboxing
+- Windows Job Objects provide process/resource control but are not a full security sandbox
+- mDNS discovery remains unauthenticated; initial trust established via certificate enrollment
+- Certificate management requires manual CA operations; no automated PKI
+- Audit log integrity relies on local file; external log shipping for tamper evidence is future work
+- No hardware attestation (TPM/SEV) for worker identity
+- Asset cache has no garbage collection or quota management
+
 ## [0.12.0] - 2026-12-12
 
 ### Added - Milestone 12: Universal Workload Runtime & Adapter SDK

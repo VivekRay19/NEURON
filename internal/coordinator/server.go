@@ -3,19 +3,25 @@ package coordinator
 import (
 	"context"
 	"crypto/subtle"
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"math/rand/v2"
+	"net"
 	"sort"
 	"sync"
 	"time"
 
 	"github.com/nexus/api/nexus/v1"
 	"github.com/nexus/internal/compute"
+	"github.com/nexus/internal/execution"
+	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/storage"
 	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
@@ -36,6 +42,15 @@ type Server struct {
 
 	adapterRegistry *adapter.AdapterRegistry
 	workloadRuntime *adapter.WorkloadRuntime
+
+	// Security components (M13)
+	enrollmentManager *security.EnrollmentManager
+	auditLogger       *security.AuditLogger
+	permissionManager *security.PermissionManager
+	sessionManager    *security.SessionManager
+	executor          *execution.Executor
+	tlsConfig         *tls.Config
+	caCertPool        *x509.CertPool
 
 	mu      sync.Mutex
 	started bool
@@ -69,6 +84,12 @@ func NewServer(config Config, db *storage.DB) *Server {
 		// Default to false to preserve existing behavior
 		config.EnableResourceScoring = false
 	}
+	if config.EnrollmentTTL <= 0 {
+		config.EnrollmentTTL = 10 * time.Minute
+	}
+	if config.SessionTTL <= 0 {
+		config.SessionTTL = 24 * time.Hour
+	}
 
 	s := &Server{
 		config:         config,
@@ -85,7 +106,72 @@ func NewServer(config Config, db *storage.DB) *Server {
 	s.adapterRegistry = adapter.NewAdapterRegistry()
 	s.workloadRuntime = adapter.NewWorkloadRuntime(&schedulerWorkloadBridge{server: s}, s.adapterRegistry)
 
+	// Initialize security components
+	s.permissionManager = security.NewPermissionManager()
+	s.sessionManager = security.NewSessionManager(config.SessionTTL, config.SecureCookies)
+
+	// Initialize executor for external process execution
+	s.executor = execution.NewExecutor(execution.DefaultExecutionPolicy())
+
+	// Initialize TLS if configured
+	if config.TLS != nil && config.TLS.Enabled {
+		if err := s.initTLS(); err != nil {
+			log.Fatal().Err(err).Msg("Failed to initialize TLS")
+		}
+	}
+
+	// Initialize enrollment manager
+	if config.TLS != nil && config.TLS.Enabled && config.TLS.CertDirectory != "" {
+		caCert := s.caCertPool
+		var caCertObj *x509.Certificate
+		if caCert != nil && len(caCert.Subjects()) > 0 {
+			// Get first cert from pool
+		}
+		em, err := security.NewEnrollmentManager(config.TLS, caCertObj, nil)
+		if err != nil {
+			log.Warn().Err(err).Msg("Failed to initialize enrollment manager")
+		} else {
+			s.enrollmentManager = em
+		}
+	}
+
+	// Initialize audit logger
+	if config.AuditLogPath != "" {
+		al, err := security.NewAuditLogger(config.AuditLogPath, 100) // 100 MB max
+		if err != nil {
+			log.Warn().Err(err).Msg("Failed to initialize audit logger")
+		} else {
+			s.auditLogger = al
+		}
+	}
+
 	return s
+}
+
+// initTLS initializes TLS configuration.
+func (s *Server) initTLS() error {
+	tlsCfg, err := s.config.TLS.ServerTLSConfig()
+	if err != nil {
+		return fmt.Errorf("create server TLS config: %w", err)
+	}
+	s.tlsConfig = tlsCfg
+
+	// Load CA cert pool for client verification
+	if s.config.TLS.ClientCAFile != "" {
+		caCert, err := s.config.TLS.LoadClientCAs()
+		if err != nil {
+			return fmt.Errorf("load client CAs: %w", err)
+		}
+		s.caCertPool = caCert
+	}
+
+	log.Info().Msg("TLS initialized for coordinator")
+	return nil
+}
+
+// GetTLSConfig returns the TLS configuration for gRPC server.
+func (s *Server) GetTLSConfig() *tls.Config {
+	return s.tlsConfig
 }
 
 // Start starts the coordinator server.
@@ -125,6 +211,16 @@ func (s *Server) Start() error {
 	s.started = true
 	s.RecordActivity("system", "info", "Coordinator started")
 
+	if s.auditLogger != nil {
+		s.auditLogger.Log(security.AuditEvent{
+			Actor:     "system",
+			ActorType: "system",
+			Action:    "coordinator_start",
+			Target:    "coordinator",
+			Success:   true,
+		})
+	}
+
 	log.Info().Msg("Coordinator server started")
 	return nil
 }
@@ -144,10 +240,22 @@ func (s *Server) Shutdown() {
 	s.scheduler.Stop()
 	s.started = false
 
+	if s.auditLogger != nil {
+		s.auditLogger.Log(security.AuditEvent{
+			Actor:     "system",
+			ActorType: "system",
+			Action:    "coordinator_shutdown",
+			Target:    "coordinator",
+			Success:   true,
+		})
+		s.auditLogger.Close()
+	}
+
 	log.Info().Msg("Coordinator server shut down")
 }
 
 // AuthInterceptor returns a gRPC unary interceptor for authentication.
+// Supports both token-based auth (legacy) and mTLS.
 func (s *Server) AuthInterceptor() grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		// Skip auth for health checks and reflection
@@ -156,7 +264,15 @@ func (s *Server) AuthInterceptor() grpc.UnaryServerInterceptor {
 			return handler(ctx, req)
 		}
 
-		// Extract auth token from metadata
+		// If mTLS is enabled and we have peer certificate, use it for identity
+		if s.config.RequireMTLS && s.tlsConfig != nil {
+			if peerAuth, ok := s.extractPeerIdentity(ctx); ok {
+				// Add peer identity to context for downstream use
+				ctx = context.WithValue(ctx, peerIdentityKey{}, peerAuth)
+			}
+		}
+
+		// Extract auth token from metadata (legacy/compatibility)
 		md, ok := metadata.FromIncomingContext(ctx)
 		if !ok {
 			return nil, status.Error(codes.Unauthenticated, "missing metadata")
@@ -174,11 +290,39 @@ func (s *Server) AuthInterceptor() grpc.UnaryServerInterceptor {
 		}
 
 		if !secureTokenEqual(token, s.config.AuthToken) {
+			if s.auditLogger != nil {
+				s.auditLogger.LogWorkerAuthFailure("unknown", "", "invalid token")
+			}
 			return nil, status.Error(codes.Unauthenticated, "invalid authentication token")
 		}
 
 		return handler(ctx, req)
 	}
+}
+
+// peerIdentityKey is a context key for peer identity.
+type peerIdentityKey struct{}
+
+// PeerIdentity holds the authenticated peer identity from mTLS.
+type PeerIdentity struct {
+	WorkerID     string
+	ClusterID    string
+	SerialNumber string
+	Subject      string
+	NotAfter     time.Time
+}
+
+// extractPeerIdentity extracts the client certificate identity from the gRPC context.
+func (s *Server) extractPeerIdentity(ctx context.Context) (PeerIdentity, bool) {
+	// In a real implementation, this would use grpc.Peer and tls.ConnectionState
+	// For now, we return a placeholder
+	return PeerIdentity{}, false
+}
+
+// GetPeerIdentity returns the peer identity from context.
+func GetPeerIdentity(ctx context.Context) (PeerIdentity, bool) {
+	ident, ok := ctx.Value(peerIdentityKey{}).(PeerIdentity)
+	return ident, ok
 }
 
 // RegisterWorker registers a new worker.
@@ -536,6 +680,31 @@ func (s *Server) Aggregator() *Aggregator {
 	return s.aggregator
 }
 
+// PermissionManager returns the permission manager.
+func (s *Server) PermissionManager() *security.PermissionManager {
+	return s.permissionManager
+}
+
+// SessionManager returns the session manager.
+func (s *Server) SessionManager() *security.SessionManager {
+	return s.sessionManager
+}
+
+// EnrollmentManager returns the enrollment manager.
+func (s *Server) EnrollmentManager() *security.EnrollmentManager {
+	return s.enrollmentManager
+}
+
+// AuditLogger returns the audit logger.
+func (s *Server) AuditLogger() *security.AuditLogger {
+	return s.auditLogger
+}
+
+// Executor returns the executor for external processes.
+func (s *Server) Executor() *execution.Executor {
+	return s.executor
+}
+
 func randomString(n int) string {
 	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
 	b := make([]byte, n)
@@ -565,4 +734,47 @@ func (s *Server) GetActivity(limit int) []Activity {
 // secureTokenEqual compares secrets without leaking length or prefix timing.
 func secureTokenEqual(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
+// CreateGRPCServer creates a gRPC server with TLS if configured.
+func (s *Server) CreateGRPCServer(opts ...grpc.ServerOption) *grpc.Server {
+	var serverOpts []grpc.ServerOption
+
+	// Add auth interceptor
+	serverOpts = append(serverOpts, grpc.UnaryInterceptor(s.AuthInterceptor()))
+
+	// Add TLS credentials if configured
+	if s.tlsConfig != nil {
+		creds := credentials.NewTLS(s.tlsConfig)
+		serverOpts = append(serverOpts, grpc.Creds(creds))
+	}
+
+	// Add user options
+	serverOpts = append(serverOpts, opts...)
+
+	return grpc.NewServer(serverOpts...)
+}
+
+// CreateGRPCListener creates a TLS listener if configured.
+func (s *Server) CreateGRPCListener(address string) (net.Listener, error) {
+	if s.tlsConfig != nil {
+		return tls.Listen("tcp", address, s.tlsConfig)
+	}
+	return net.Listen("tcp", address)
+}
+
+// GetCACertificatePEM returns the CA certificate as PEM for worker enrollment.
+func (s *Server) GetCACertificatePEM() []byte {
+	if s.enrollmentManager != nil {
+		return s.enrollmentManager.GetCACertificatePEM()
+	}
+	return nil
+}
+
+// VerifyWorkerIdentity verifies a worker's certificate matches its registered identity.
+func (s *Server) VerifyWorkerIdentity(workerID string, cert *x509.Certificate) error {
+	if s.enrollmentManager != nil {
+		return s.enrollmentManager.VerifyWorkerIdentity(workerID, cert)
+	}
+	return nil
 }

@@ -1,9 +1,16 @@
 package worker
 
 import (
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"os"
 	"time"
 
 	"github.com/nexus/internal/compute"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 // Config holds the worker configuration.
@@ -18,4 +25,60 @@ type Config struct {
 	ReconnectMultiplier   float64
 	SupportedTaskTypes    []string
 	Registry              *compute.Registry
+
+	// TLS configuration (M13)
+	TLSConfig          *tls.Config
+	TLSCertFile        string
+	TLSKeyFile         string
+	TLSCAFile          string
+	InsecureSkipVerify bool // DEV ONLY: skip certificate verification
+}
+
+// LoadTLSConfig loads TLS configuration from files.
+func (c *Config) LoadTLSConfig() error {
+	if c.TLSCertFile == "" || c.TLSKeyFile == "" {
+		return nil // No TLS config
+	}
+
+	cert, err := tls.LoadX509KeyPair(c.TLSCertFile, c.TLSKeyFile)
+	if err != nil {
+		return fmt.Errorf("load worker cert/key: %w", err)
+	}
+
+	var rootCAs *x509.CertPool
+	if c.TLSCAFile != "" {
+		caCert, err := os.ReadFile(c.TLSCAFile)
+		if err != nil {
+			return fmt.Errorf("read CA file: %w", err)
+		}
+		rootCAs = x509.NewCertPool()
+		if !rootCAs.AppendCertsFromPEM(caCert) {
+			return fmt.Errorf("parse CA cert")
+		}
+	}
+
+	c.TLSConfig = &tls.Config{
+		Certificates:       []tls.Certificate{cert},
+		RootCAs:            rootCAs,
+		InsecureSkipVerify: c.InsecureSkipVerify,
+		MinVersion:         tls.VersionTLS12,
+	}
+
+	return nil
+}
+
+// GetDialOptions returns gRPC dial options based on TLS config.
+func (c *Config) GetDialOptions() []grpc.DialOption {
+	opts := []grpc.DialOption{
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(32 * 1024 * 1024)),
+	}
+
+	if c.TLSConfig != nil {
+		creds := credentials.NewTLS(c.TLSConfig)
+		opts = append(opts, grpc.WithTransportCredentials(creds))
+	} else {
+		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	}
+
+	return opts
 }

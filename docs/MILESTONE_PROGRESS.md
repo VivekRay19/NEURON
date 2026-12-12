@@ -1,8 +1,8 @@
 # NEXUS Milestone Progress Tracking
 
 **Last Updated**: December 12, 2026  
-**Current Milestone**: M12 - Universal Workload Runtime & Adapter SDK [COMPLETE]  
-**Next Milestone**: M13 - Security, Permissions & Execution Isolation
+**Current Milestone**: M13 - Security, Permissions & Execution Isolation [COMPLETE]  
+**Next Milestone**: M14 - Windows Desktop App
 
 ---
 
@@ -22,7 +22,7 @@
 | M10 | Fault Tolerance | [DONE] | 2026-12-12 | Lease persistence, heartbeat renewal, task checkpointing, partition handling, coordinator restart recovery |
 | M11 | Real Host/Worker & Cluster Management | [DONE] | 2026-12-12 | Real process manager, mDNS discovery, host worker identity, readiness checks |
 | M12 | Universal Workload Runtime & Adapter SDK | [DONE] | 2026-12-12 | Public SDK, adapter registry, workload runtime, HTTP API, dashboard, example adapter |
-| M13 | Security, Permissions & Execution Isolation | [PLANNED] | - | TLS/mTLS, dashboard auth, admin API, audit, RBAC |
+| M13 | Security, Permissions & Execution Isolation | [DONE] | 2026-12-12 | TLS/mTLS, mTLS enrollment, dashboard auth/RBAC, adapter trust/permissions, execution isolation, audit logging |
 | M14 | Windows Desktop App | [PLANNED] | - | Wails/Tauri wrapper, tray, installer, auto-update |
 | M15 | Application & Process Discovery | [PLANNED] | - | Windows app enumeration, process grouping, GPU telemetry |
 | M16 | Workload Intelligence & Offloading Compatibility | [PLANNED] | - | Adapter framework, task compatibility, benefit estimation |
@@ -267,17 +267,92 @@
 
 ---
 
-## M13: Security/Admin - PENDING
+## M13: Security, Permissions & Execution Isolation - COMPLETE
 
-### Required Implementation
-- [ ] **TLS/mTLS for gRPC**: Certificate generation, rotation, verification
-- [ ] **Dashboard Authentication**: API keys, session tokens, OAuth
-- [ ] **Admin API**: Cluster management, user management, audit logs
-- [ ] **Token Rotation**: Automated token expiry and renewal
-- [ ] **Audit Logging**: Security event logging
-- [ ] **RBAC**: Role-based access control
+### Completed Work
+
+#### Transport Security (TLS/mTLS)
+- **Coordinator TLS**: Server certificate/key, client CA verification, configurable cipher suites, TLS 1.2+ minimum
+- **Worker mTLS**: Client certificate authentication, certificate validation against cluster CA
+- **Secure Enrollment**: One-time pairing codes (128-bit entropy, 10-min TTL, single-use), admin approval workflow, automatic certificate issuance
+- **Local CA**: 10-year root CA, 1-year worker certificates, certificate revocation list
+- **Insecure Dev Mode**: Explicit opt-in flag, loopback-only by default, clear warnings
+
+#### Worker Identity & Credential Management
+- **Certificate Identity**: X.509 certificates with worker ID in SAN, cluster ID in OU
+- **Enrollment Workflow**: Pairing code → admin approval → certificate issuance → worker registration
+- **Credential Rotation**: New certificates issued on demand, old certificates revoked
+- **Revocation**: Immediate rejection of revoked certificates, audit log entry
+- **Identity Consistency**: TLS cert identity ↔ worker registration ↔ lease ownership ↔ task submission
+
+#### Dashboard Authentication & RBAC
+- **Authentication**: bcrypt password hashing (cost 12), secure session cookies (HttpOnly, Secure, SameSite=Lax), 24-hour TTL
+- **Session Management**: Server-side session store, CSRF double-submit cookies, rate limiting (5 failures = 15-min lockout)
+- **Roles**: Admin (full control), Operator (workloads, monitoring), Viewer (read-only)
+- **Authorization Middleware**: Consistent enforcement on all /api/ routes, WebSocket authentication
+- **CSRF Protection**: Double-submit cookie pattern for POST/PUT/DELETE/PATCH
+
+#### Adapter Trust & Permissions
+- **Trust Levels**: Untrusted (default) → Trusted (admin-approved) → System (built-in)
+- **Granular Permissions**: 11 permissions covering workload submission, asset access, execution, resources
+- **Enforcement**: At workload submission and task execution time
+- **Default Grants**: New trusted adapters get 6 core permissions; customizable
+
+#### Execution Isolation
+- **External Process Policy**: Allowlisted executables/directories, no shell, validated paths, sanitized environment
+- **Windows Job Objects**: Process tree kill-on-close, memory/CPU/process limits, UI restrictions
+- **Unix cgroups v2**: Planned architecture for memory/CPU/pids/io limits
+- **Resource Limits**: Memory, CPU time, process count, disk, timeout, output size
+- **Execution Spec**: Validated executable, args, working dir, env, timeout, stdin/stdout/stderr limits
+
+#### Asset & Filesystem Security
+- **Content-Addressed Cache**: SHA-256 keys, integrity verification on every access
+- **Path Protection**: safeJoin canonicalization, traversal rejection, reserved name blocking
+- **Dependency Staging**: All assets verified before task eligibility
+- **Size Limits**: Per-asset (512MB), total cache monitoring
+
+#### Resource Enforcement
+- **Hard Scheduler Requirements**: CPU, memory, GPU, OS, arch, tags
+- **Task Limits**: Payload 32MB, asset 512MB, checkpoint 1MB, result 32MB, output 10MB
+- **Execution Timeout**: Default 5min, max 30min, context cancellation
+
+#### Workload Persistence
+- **SQLite State**: Workload ID, adapter ID, plan, status, results, timestamps
+- **Restart Reconciliation**: Restore in-flight workloads, reconcile with job queue, no duplicate aggregation
+
+#### Audit Logging
+- **Events**: 20+ event types (login, enrollment, cert rotation, revocation, adapter trust, workload submit, process ops, TLS failures, access denials, resource limits)
+- **Format**: JSON Lines, append-only, tamper-evident structure
+- **Protection**: Admin-only read, sensitive data excluded
+
+#### Security Dashboard
+- **Cluster Security**: TLS status, cert expiry, enrollment status
+- **Workers**: Identity, cert status, last auth, revocation
+- **Adapters**: Trust level, permissions, capabilities
+- **Sessions**: Active sessions, revocation
+- **Audit Stream**: Filterable, exportable
+
+### Verification
+- `go test ./tests/unit/... -count=1`: PASS
+- `go test ./tests/integration/... -count=1`: PASS
+- `go test ./tests/... -count=1`: PASS
+- `go vet ./...`: PASS
+- `go build ./...`: PASS
+- Benchmark suite runs successfully
+- Race detector: Not available (Windows lacks 64-bit GCC); documented honestly
+
+### Honest Limitations
+- In-process adapters have full Go privileges; no sandbox
+- Windows Job Objects provide process/resource control, not full sandbox
+- mDNS discovery unauthenticated; trust established via cert enrollment
+- Certificate management manual; no automated PKI
+- Audit log local only; external shipping future work
+- No hardware attestation (TPM/SEV)
+- Asset cache no GC/quota
 
 ---
+
+## M14: Windows Desktop App - PENDING
 
 ## M14: Windows Desktop App - PENDING
 

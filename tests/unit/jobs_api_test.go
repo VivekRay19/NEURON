@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,13 +18,15 @@ import (
 	"github.com/nexus/internal/dashboard"
 	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/process"
+	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
 	"github.com/nexus/internal/storage"
 )
 
 // newDashboardTestServer starts a coordinator plus the dashboard HTTP handler
 // in the same shape used by cmd/coordinator/main.go.
-func newDashboardTestServer(t *testing.T) (*httptest.Server, *coordinator.Server) {
+// Returns the server, coordinator, and session manager for authentication.
+func newDashboardTestServer(t *testing.T) (*httptest.Server, *coordinator.Server, *security.SessionManager) {
 	t.Helper()
 
 	coord, _, cleanup := createTestCoordinator(t)
@@ -31,6 +34,13 @@ func newDashboardTestServer(t *testing.T) (*httptest.Server, *coordinator.Server
 	setupManager := setup.NewSetupManager()
 	procManager := process.NewProcessManager()
 	discoverySvc := discovery.NewDiscoveryService("test-coordinator", 50051)
+	sessionMgr := security.NewSessionManager(24*time.Hour, false)
+
+	// Create a test admin user
+	_, err := sessionMgr.CreateUser("admin", "admin12345678", security.RoleAdmin)
+	if err != nil {
+		t.Fatalf("Failed to create admin user: %v", err)
+	}
 
 	// Register cleanup first so it runs after the HTTP server is closed.
 	t.Cleanup(func() {
@@ -40,7 +50,7 @@ func newDashboardTestServer(t *testing.T) (*httptest.Server, *coordinator.Server
 		cleanup()
 	})
 
-	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc)
+	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", handler)
 	mux.Handle("/ws", handler)
@@ -48,14 +58,63 @@ func newDashboardTestServer(t *testing.T) (*httptest.Server, *coordinator.Server
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return srv, coord
+	return srv, coord, sessionMgr
+}
+
+// authenticateTestUser authenticates as admin and returns the session cookie and CSRF token.
+func authenticateTestUser(t *testing.T, srv *httptest.Server, sessionMgr *security.SessionManager) (*http.Cookie, string) {
+	t.Helper()
+
+	payload := map[string]string{
+		"username": "admin",
+		"password": "admin12345678",
+	}
+	body, _ := json.Marshal(payload)
+
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/auth/login", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to login: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("Login failed with status %d: %s", resp.StatusCode, string(body))
+	}
+
+	// Extract session cookie
+	var sessionCookie *http.Cookie
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "nexus_session" {
+			sessionCookie = cookie
+			break
+		}
+	}
+	if sessionCookie == nil {
+		t.Fatal("No session cookie returned")
+	}
+
+	// Extract CSRF token from response
+	var loginResp struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&loginResp); err != nil {
+		t.Fatalf("Failed to decode login response: %v", err)
+	}
+
+	return sessionCookie, loginResp.CSRFToken
 }
 
 // TestPostJobDashboardPayload verifies that the exact JSON payload now sent by
 // the dashboard is accepted, that numeric config values are honored, and that
 // the response contains the new job ID.
 func TestPostJobDashboardPayload(t *testing.T) {
-	srv, coord := newDashboardTestServer(t)
+	srv, coord, sessionMgr := newDashboardTestServer(t)
+	cookie, csrfToken := authenticateTestUser(t, srv, sessionMgr)
 
 	// Mirrors submitJob() in web/templates/dashboard.html.
 	payload := map[string]any{
@@ -71,7 +130,13 @@ func TestPostJobDashboardPayload(t *testing.T) {
 		t.Fatalf("Failed to marshal payload: %v", err)
 	}
 
-	resp, err := http.Post(srv.URL+"/api/jobs", "application/json", bytes.NewReader(body))
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/jobs", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	req.AddCookie(cookie)
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to POST job: %v", err)
 	}
@@ -108,10 +173,17 @@ func TestPostJobDashboardPayload(t *testing.T) {
 // TestPostJobFormEncodedRejected documents the original dashboard bug: the API
 // only accepts JSON, so a flat form-encoded body is rejected.
 func TestPostJobFormEncodedRejected(t *testing.T) {
-	srv, _ := newDashboardTestServer(t)
+	srv, _, sessionMgr := newDashboardTestServer(t)
+	cookie, csrfToken := authenticateTestUser(t, srv, sessionMgr)
 
 	form := "job_type=monte_carlo_pi&samples=30000000&task_batch_size=1000000"
-	resp, err := http.Post(srv.URL+"/api/jobs", "application/x-www-form-urlencoded", strings.NewReader(form))
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/jobs", strings.NewReader(form))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	req.AddCookie(cookie)
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to POST form: %v", err)
 	}
@@ -132,9 +204,16 @@ func TestPostJobFormEncodedRejected(t *testing.T) {
 
 // TestPostJobMalformedJSONRejected verifies malformed JSON is rejected cleanly.
 func TestPostJobMalformedJSONRejected(t *testing.T) {
-	srv, _ := newDashboardTestServer(t)
+	srv, _, sessionMgr := newDashboardTestServer(t)
+	cookie, csrfToken := authenticateTestUser(t, srv, sessionMgr)
 
-	resp, err := http.Post(srv.URL+"/api/jobs", "application/json", strings.NewReader(`{"job_type":`))
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/jobs", strings.NewReader(`{"job_type":`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	req.AddCookie(cookie)
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to POST malformed JSON: %v", err)
 	}
@@ -148,7 +227,8 @@ func TestPostJobMalformedJSONRejected(t *testing.T) {
 // TestPostJobBackendErrorSurfaced verifies the API returns the coordinator's
 // real error message, which the dashboard displays on failure.
 func TestPostJobBackendErrorSurfaced(t *testing.T) {
-	srv, _ := newDashboardTestServer(t)
+	srv, _, sessionMgr := newDashboardTestServer(t)
+	cookie, csrfToken := authenticateTestUser(t, srv, sessionMgr)
 
 	payload := map[string]any{
 		"job_type":        "not_a_real_workload",
@@ -157,7 +237,13 @@ func TestPostJobBackendErrorSurfaced(t *testing.T) {
 	}
 	body, _ := json.Marshal(payload)
 
-	resp, err := http.Post(srv.URL+"/api/jobs", "application/json", bytes.NewReader(body))
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/jobs", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	req.AddCookie(cookie)
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to POST job: %v", err)
 	}
@@ -232,7 +318,8 @@ func TestDashboardJobFormUsesJSONSubmission(t *testing.T) {
 // TestDashboardSubmissionVisibleInJobsList verifies the dashboard's post-submit
 // refresh (GET /api/jobs) includes the job that was just created.
 func TestDashboardSubmissionVisibleInJobsList(t *testing.T) {
-	srv, _ := newDashboardTestServer(t)
+	srv, _, sessionMgr := newDashboardTestServer(t)
+	cookie, csrfToken := authenticateTestUser(t, srv, sessionMgr)
 
 	payload := map[string]any{
 		"job_type": "monte_carlo_pi",
@@ -246,7 +333,13 @@ func TestDashboardSubmissionVisibleInJobsList(t *testing.T) {
 		t.Fatalf("Failed to marshal payload: %v", err)
 	}
 
-	createResp, err := http.Post(srv.URL+"/api/jobs", "application/json", bytes.NewReader(body))
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/jobs", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	req.AddCookie(cookie)
+
+	client := &http.Client{}
+	createResp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to POST job: %v", err)
 	}
@@ -261,7 +354,10 @@ func TestDashboardSubmissionVisibleInJobsList(t *testing.T) {
 		t.Fatalf("Failed to decode create response: %v", err)
 	}
 
-	listResp, err := http.Get(srv.URL + "/api/jobs")
+	req, _ = http.NewRequest(http.MethodGet, srv.URL+"/api/jobs", nil)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	req.AddCookie(cookie)
+	listResp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to GET jobs: %v", err)
 	}

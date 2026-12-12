@@ -27,6 +27,7 @@ NEXUS enables a network of computers to work together as a unified compute fabri
 - **Fault Tolerance (M10)**: Lease fencing, heartbeat renewal, task checkpointing, partition handling, coordinator restart recovery
 - **Cluster Management (M11)**: Real process lifecycle, readiness checks, mDNS discovery, host worker participation
 - **Adapter SDK (M12)**: Public `pkg/adapter` SDK, workload runtime, registry, SHA-256 asset cache, HTTP API, dashboard integrations, example adapter
+- **Security Architecture (M13)**: TLS/mTLS for all remote communication, mTLS worker identity, secure enrollment, dashboard authentication with RBAC, adapter trust/permission model, execution isolation with resource limits, asset integrity verification, audit logging
 - **SQLite Persistence**: Job and task state survives coordinator restarts
 - **Real-Time Dashboard**: HTTP API + WebSocket for monitoring cluster state
 - **Cross-Platform**: Runs on Windows, Linux, macOS (tested on Windows)
@@ -167,7 +168,7 @@ See [docs/lan-deployment.md](docs/lan-deployment.md) for complete instructions.
 4. **Firewall**: Open port 50051 on coordinator (Private profile, LocalSubnet only)
 5. **Dashboard**: Access at `http://localhost:8080` on coordinator laptop only
 
-### Quick Commands
+### Quick Commands (Insecure Dev Mode - M12 Compatible)
 
 ```powershell
 # On Coordinator (Laptop 1)
@@ -185,6 +186,61 @@ $env:NEXUS_AUTH_TOKEN = "your-secure-token"
 # On Worker 3 (Laptop 4)
 $env:NEXUS_AUTH_TOKEN = "your-secure-token"
 .\scripts\start-worker.ps1 -WorkerId "worker-3" -CoordinatorAddress "192.168.1.10:50051" -AuthToken $env:NEXUS_AUTH_TOKEN
+```
+
+### Secure M13 Deployment (TLS/mTLS)
+
+For production LAN deployments with full transport security:
+
+```powershell
+# 1. Generate certificates (run once)
+.\scripts\generate-certs.ps1 -CertDir ./certs -ClusterName "my-cluster"
+
+# 2. Start coordinator with TLS
+$env:NEXUS_AUTH_TOKEN = "your-secure-token"
+.\bin\nexus-coordinator.exe `
+  --grpc-listen=0.0.0.0:50051 `
+  --http-listen=0.0.0.0:8080 `
+  --database-path=./data/nexus.db `
+  --auth-token=$env:NEXUS_AUTH_TOKEN `
+  --tls-enabled=true `
+  --tls-cert-file=./certs/coordinator.crt `
+  --tls-key-file=./certs/coordinator.key `
+  --tls-client-ca-file=./certs/ca.crt `
+  --tls-cert-dir=./certs `
+  --require-mtls=true
+
+# 3. Create enrollment pairing code for each worker (admin action)
+# In dashboard: Security → Workers → Create Pairing Code
+
+# 4. Start worker with mTLS (worker enrolls using pairing code)
+$env:NEXUS_AUTH_TOKEN = "your-secure-token"
+.\bin\nexus-worker.exe `
+  --coordinator=192.168.1.10:50051 `
+  --auth-token=test-token `
+  --id=worker-1 `
+  --slots=2 `
+  --tls-cert-file=./certs/worker-1.crt `
+  --tls-key-file=./certs/worker-1.key `
+  --tls-ca-file=./certs/ca.crt
+```
+
+### Dashboard Authentication (M13)
+
+```powershell
+# 1. Create admin user (first run)
+.\bin\nexusctl auth create-admin --username admin --password "secure-password-123"
+
+# 2. Login via API
+$login = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/auth/login" -Method POST `
+  -ContentType "application/json" `
+  -Body '{"username": "admin", "password": "secure-password-123"}'
+
+$sessionCookie = $login.session_id  # Or extract from Set-Cookie header
+
+# 3. Use authenticated requests
+$headers = @{ Cookie = "nexus_session=$sessionCookie" }
+$jobs = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/jobs" -Headers $headers
 ```
 
 ## Supported Workloads

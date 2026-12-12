@@ -202,23 +202,55 @@ persist workload metadata and resume monitoring from the jobs table.
 
 ---
 
-## Testing
+## Security (M13)
 
-- Unit tests: `tests/unit/adapter_sdk_test.go` cover manifests, registry,
-  plans, assets, runtime submission, aggregation, cancellation, ambiguity, and
-  panic recovery.
-- Integration test: `tests/integration/adapter_workload_test.go` runs the bundled
-  text-analysis adapter through the real coordinator, SQLite queue, leases,
-  scheduler, worker handler, aggregation, and HTTP API with two logical workers.
+### Adapter Trust & Permissions
+- **Trust Verification**: Only `Enabled=true` and `TrustLevel != Untrusted` adapters can submit workloads
+- **Permission Enforcement**: `PermissionSubmitWorkloads` required at submission; resource permissions checked against adapter grants
+- **Asset Access**: `read_input_assets` required for dependency resolution; `write_output_artifacts` for result artifacts
 
-Run sequentially to avoid fixed-port collisions:
+### Transport Security
+- **TLS Required**: Workload submission via `/api/adapters/workloads` requires authenticated TLS session
+- **Worker Identity**: Task execution bound to worker's mTLS certificate; results rejected if identity mismatch
 
-```powershell
-go test ./tests/unit/... -count=1
-go test ./tests/integration/... -count=1
-go vet ./...
-go build ./...
+### Adapter Permission Enforcement
+At workload submission:
+```go
+if err := pm.CheckPermissions(adapterID, 
+    security.PermissionSubmitWorkloads,
+    security.PermissionReadInputAssets,
+    security.PermissionRemoteExecution); err != nil {
+    return fmt.Errorf("adapter %s lacks required permissions: %w", adapterID, err)
+}
 ```
 
-The race detector is not available in the current Windows environment (no
-64-bit GCC); it must not be reported as passing.
+At task execution (worker):
+```go
+if task.ResourceNeeds.CPUCores > 0 && !pm.HasPermission(adapterID, security.PermissionRequestCPU) {
+    return fmt.Errorf("adapter lacks CPU request permission")
+}
+```
+
+### Asset Security
+- **Dependency Staging**: All `InputDependencies` verified (SHA-256, size) before `CreatePlannedJob` succeeds
+- **Cache Isolation**: Workers receive content-addressed cache paths; no user-supplied paths in payloads
+- **Integrity**: SHA-256 verified on every cache access; corruption = immediate rejection
+
+### Workload Persistence & Restart Safety
+- **SQLite State**: `ActiveWorkload` snapshots persisted with plan, status, results, resolved assets
+- **Restart Reconciliation**: On coordinator restart, workload state loaded; in-flight workloads reconciled with job queue; no duplicate aggregation
+- **Idempotent Submission**: Duplicate `WorkloadID` rejected at submission
+
+### Resource Enforcement
+```go
+// Scheduler checks hard requirements before task eligibility
+if !worker.MeetsRequirements(task.ResourceNeeds) {
+    continue // Skip worker
+}
+```
+
+### Limitations
+- **In-Memory Aggregation State**: Runtime monitors in-memory; completed aggregation survives restart, in-flight may need manual re-poll
+- **DAG Not Execution-Gated**: Dependencies validated but tasks enqueued immediately
+- **Resource Limits Not Enforced**: Requirements carried to job config but scheduler enforcement is best-effort
+- **No Dynamic Plugin Loading**: Adapters must be linked into coordinator/worker binary

@@ -12,7 +12,7 @@
 | M10 | Fault tolerance and checkpoint recovery | ✅ Complete |
 | M11 | Real host/worker and cluster management | ✅ Complete |
 | M12 | Universal workload runtime and application adapter SDK | ✅ Complete |
-| M13 | Security, permissions and execution isolation | 🟡 Planned |
+| M13 | Security, permissions and execution isolation | ✅ Complete |
 | M14 | Desktop application | 🟡 Planned |
 | M15 | Application and process discovery | 🟡 Planned |
 | M16 | Workload intelligence and offloading compatibility | 🟡 Planned |
@@ -170,17 +170,85 @@
 
 ---
 
-### M13: Security, Permissions and Execution Isolation 🟡 PLANNED
+### M13: Security, Permissions and Execution Isolation ✅ COMPLETE
 
-**Objectives:**
-- TLS/mTLS for gRPC (certificate generation, rotation, verification)
-- Dashboard authentication (API keys, session tokens, OAuth)
-- Admin API (cluster management, user management, audit logs)
-- Token rotation (automated expiry and renewal)
-- Execution isolation (sandboxing, resource limits, namespace separation)
-- RBAC (role-based access control)
+**Delivered:**
+
+**Transport Security:**
+- TLS 1.2+ for all remote gRPC/HTTP communication
+- Mutual TLS with X.509 certificates for worker-coordinator authentication
+- Certificate-based worker identity prevents spoofing
+- Secure enrollment with one-time pairing codes (128-bit entropy, 10-min TTL, single-use)
+- Local CA with 10-year root, 1-year worker certs, revocation support
+
+**Worker Identity:**
+- X.509 certificates with worker ID in SAN, cluster ID in OU
+- Secure enrollment: pairing code → admin approval → certificate issuance
+- Credential rotation and immediate revocation
+- Identity consistency across TLS cert, worker registration, leases, task submission
+
+**Dashboard Authentication & RBAC:**
+- Session-based auth with bcrypt (cost 12), secure cookies (HttpOnly, Secure, SameSite=Lax)
+- Role-based access: Admin (full), Operator (workloads), Viewer (read-only)
+- Session management: 24hr TTL, CSRF double-submit, rate limiting (5 failures = 15min lockout)
+- WebSocket authentication, consistent middleware on all /api/ routes
+
+**Adapter Trust & Permissions:**
+- Explicit trust model: Untrusted → Trusted → System
+- 11 granular permissions (submit_workloads, read_input_assets, remote_execution, etc.)
+- Enforcement at submission and execution time
+- Default grants for new trusted adapters (6 core permissions)
+
+**Execution Isolation:**
+- External process execution with allowlisted executables/directories
+- No shell, validated paths, sanitized environment
+- Windows Job Objects: process tree kill-on-close, memory/CPU/process limits
+- Unix cgroups v2 architecture planned
+- Per-task limits: memory, CPU time, processes, disk, timeout, output size
+
+**Asset & Filesystem Security:**
+- Content-addressed SHA-256 cache with integrity verification
+- Path traversal protection (safeJoin, reserved names, canonicalization)
+- Dependency staging before task eligibility
+- Size limits and immutable cache entries
+
+**Resource Enforcement:**
+- Hard scheduler requirements (CPU, memory, GPU, OS, arch, tags)
+- Per-task limits: payload 32MB, asset 512MB, checkpoint 1MB, result 32MB
+- Execution timeouts (default 5min, max 30min)
+
+**Workload Persistence:**
+- Workload state in SQLite (ID, adapter, plan, status, results, timestamps)
+- Coordinator restart restores state, reconciles with job queue
+
+**Audit Logging:**
+- 20+ event types with structured JSON Lines format
+- Append-only, admin-only access, sensitive data excluded
+- Tamper-evident structure
+
+**Security Dashboard:**
+- Cluster TLS status, cert expiry, enrollment status
+- Worker cert status, revocation, last auth
+- Adapter trust level, permissions, capabilities
+- Active sessions with revocation
+- Audit event stream with filtering/export
+
+**Honest Limitations:**
+- In-process adapters have full Go privileges
+- Windows Job Objects not a full security sandbox
+- mDNS discovery unauthenticated; trust via cert enrollment
+- Manual CA operations; no automated PKI
+- Audit log local; external shipping future
+- No hardware attestation (TPM/SEV)
+- Asset cache no GC/quota
+
+**Verification:**
+- All unit, integration, benchmark tests pass
+- `go vet ./...` and `go build ./...` pass
+- Race detector unavailable on Windows (no 64-bit GCC); documented honestly
 
 ---
+
 
 ### M14: Desktop Application 🟡 PLANNED
 

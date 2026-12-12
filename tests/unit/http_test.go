@@ -16,6 +16,7 @@ import (
 	"github.com/nexus/internal/dashboard"
 	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/process"
+	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
 	"github.com/nexus/internal/storage"
 	"github.com/rs/zerolog"
@@ -61,8 +62,9 @@ func TestHTTPTemplateRendering(t *testing.T) {
 	setupManager := setup.NewSetupManager()
 	procManager := process.NewProcessManager()
 	discoverySvc := discovery.NewDiscoveryService("test-coordinator", 50051)
+	sessionMgr := security.NewSessionManager(24*time.Hour, false)
 
-	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc)
+	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr)
 
 	// Create a test server with the same routing as main.go
 	mux := http.NewServeMux()

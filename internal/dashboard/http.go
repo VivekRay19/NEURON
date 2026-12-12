@@ -15,6 +15,7 @@ import (
 	"github.com/nexus/internal/coordinator"
 	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/process"
+	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
 	"github.com/rs/zerolog/log"
 )
@@ -39,6 +40,7 @@ type Handler struct {
 	setupManager  *setup.SetupManager
 	procManager   *process.ProcessManager
 	discoverySvc  *discovery.DiscoveryService
+	sessionMgr    *security.SessionManager
 	upgrader      websocket.Upgrader
 	clients       map[*wsClient]bool
 	clientsMu     sync.Mutex
@@ -46,12 +48,13 @@ type Handler struct {
 }
 
 // NewHandler creates a new dashboard handler.
-func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.DiscoveryService) *Handler {
+func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.DiscoveryService, sessionMgr *security.SessionManager) *Handler {
 	h := &Handler{
 		coord:        coord,
 		setupManager: setupManager,
 		procManager:  procManager,
 		discoverySvc: discoverySvc,
+		sessionMgr:   sessionMgr,
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  1024,
 			WriteBufferSize: 8192,
@@ -67,6 +70,11 @@ func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, pro
 
 	// Start periodic updates.
 	go h.periodicUpdates()
+
+	// Start session cleanup
+	if h.sessionMgr != nil {
+		go h.cleanupSessions()
+	}
 
 	return h
 }
@@ -92,6 +100,12 @@ func sameOriginOrLoopback(r *http.Request) bool {
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Security headers
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("X-XSS-Protection", "1; mode=block")
+	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+
 	// CORS headers for dashboard - restrict to same origin
 	origin := r.Header.Get("Origin")
 	if origin != "" {
@@ -102,11 +116,39 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token")
 
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusOK)
 		return
+	}
+
+	// Authentication check for protected routes
+	if h.sessionMgr != nil && h.requiresAuth(r.Method, r.URL.Path) {
+		session, err := h.sessionMgr.GetSessionFromRequest(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "Authentication required")
+			return
+		}
+		// Add session to request context
+		r = r.WithContext(security.WithSession(r.Context(), session))
+	}
+
+	// CSRF protection for state-changing operations
+	if h.sessionMgr != nil && h.requiresCSRF(r.Method, r.URL.Path) {
+		if !h.validateCSRF(r) {
+			writeError(w, http.StatusForbidden, "CSRF validation failed")
+			return
+		}
+	}
+
+	// Authorization check for admin routes
+	if h.sessionMgr != nil && h.requiresAdmin(r.Method, r.URL.Path) {
+		session := security.SessionFromContext(r.Context())
+		if session == nil || session.Role != security.RoleAdmin {
+			writeError(w, http.StatusForbidden, "Admin access required")
+			return
+		}
 	}
 
 	// Route requests
@@ -125,6 +167,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleSupportedTaskTypes(w, r)
 	case "/ws":
 		h.handleWebSocket(w, r)
+	// Auth API routes
+	case "/api/auth/login":
+		h.handleLogin(w, r)
+	case "/api/auth/logout":
+		h.handleLogout(w, r)
+	case "/api/auth/whoami":
+		h.handleWhoami(w, r)
+	case "/api/auth/sessions":
+		h.handleSessions(w, r)
 	// Setup API routes
 	case "/api/setup/coordinator/start":
 		h.handleSetupCoordinatorStart(w, r)
@@ -702,4 +753,254 @@ func parsePositiveInt(s string) (int, error) {
 		return 0, fmt.Errorf("invalid positive integer: %s", s)
 	}
 	return n, nil
+}
+
+// requiresAuth returns true if the path requires authentication.
+func (h *Handler) requiresAuth(method, path string) bool {
+	// Public endpoints that don't require auth
+	publicPaths := []string{
+		"/api/health",
+		"/api/auth/login",
+		"/api/auth/logout",
+		"/api/adapters", // Adapter catalog (read-only)
+		"/api/setup/coordinator/start",
+		"/api/setup/worker/start",
+		"/api/setup/coordinator/status",
+		"/api/setup/worker/status",
+	}
+
+	for _, p := range publicPaths {
+		if path == p {
+			return false
+		}
+	}
+
+	// Allow read-only adapter detail and discovery without auth (GET only)
+	if method == http.MethodGet && (path == "/api/adapters/" || strings.HasPrefix(path, "/api/adapters/")) {
+		return false
+	}
+
+	// Allow adapter discovery without auth (POST to /discover endpoint)
+	if method == http.MethodPost && strings.HasSuffix(path, "/discover") && strings.HasPrefix(path, "/api/adapters/") {
+		return false
+	}
+
+	// All other /api/ paths require auth
+	return strings.HasPrefix(path, "/api/")
+}
+
+// requiresCSRF returns true if the method and path require CSRF protection.
+func (h *Handler) requiresCSRF(method, path string) bool {
+	// Only check CSRF for state-changing methods on API routes
+	if method != http.MethodPost && method != http.MethodPut && method != http.MethodDelete && method != http.MethodPatch {
+		return false
+	}
+
+	// Skip CSRF for setup routes and auth routes (they use their own tokens or are the entry point)
+	if strings.HasPrefix(path, "/api/setup/") || strings.HasPrefix(path, "/api/auth/") {
+		return false
+	}
+
+	// Skip CSRF for adapter discovery (public endpoint)
+	if strings.HasSuffix(path, "/discover") && strings.HasPrefix(path, "/api/adapters/") {
+		return false
+	}
+
+	// Skip CSRF for adapter workload submission (authenticated endpoint)
+	if strings.HasPrefix(path, "/api/adapters/workloads") {
+		return false
+	}
+
+	return strings.HasPrefix(path, "/api/")
+}
+
+// validateCSRF validates the CSRF token from the request.
+func (h *Handler) validateCSRF(r *http.Request) bool {
+	// Check header first
+	token := r.Header.Get("X-CSRF-Token")
+	if token == "" {
+		// Check form value
+		token = r.FormValue("csrf_token")
+	}
+	if token == "" {
+		return false
+	}
+
+	// Get session from context
+	session := security.SessionFromContext(r.Context())
+	if session == nil {
+		return false
+	}
+
+	return h.sessionMgr.ValidateCSRFToken(session.ID, token)
+}
+
+// requiresAdmin returns true if the path requires admin role.
+func (h *Handler) requiresAdmin(method, path string) bool {
+	// Admin paths that require admin role for all methods
+	adminPaths := []string{
+		"/api/process/",
+		"/api/setup/coordinator/step",
+		"/api/setup/worker/step",
+	}
+
+	for _, p := range adminPaths {
+		if strings.HasPrefix(path, p) {
+			return true
+		}
+	}
+
+	// Adapter management: only write operations require admin
+	if strings.HasPrefix(path, "/api/adapters/") {
+		// GET requests to adapter detail and discovery are public
+		if method == http.MethodGet {
+			return false
+		}
+		// POST to discover endpoint is public
+		if method == http.MethodPost && strings.HasSuffix(path, "/discover") {
+			return false
+		}
+		// POST to workloads submission is authenticated but not admin-only
+		if method == http.MethodPost && strings.HasPrefix(path, "/api/adapters/workloads") {
+			return false
+		}
+		// Other POST/PUT/DELETE to adapters require admin
+		return true
+	}
+
+	return false
+}
+
+// cleanupSessions periodically cleans up expired sessions.
+func (h *Handler) cleanupSessions() {
+	ticker := time.NewTicker(1 * time.Hour)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		if h.sessionMgr != nil {
+			h.sessionMgr.CleanupExpiredSessions()
+		}
+	}
+}
+
+// handleLogin handles user login.
+func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	// Get client IP
+	ip := r.RemoteAddr
+	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+		ip = forwarded
+	}
+
+	session, err := h.sessionMgr.Authenticate(req.Username, req.Password, ip, r.UserAgent())
+	if err != nil {
+		if h.coord.AuditLogger() != nil {
+			h.coord.AuditLogger().LogLogin(req.Username, ip, r.UserAgent(), false, err.Error())
+		}
+		writeError(w, http.StatusUnauthorized, "Invalid credentials")
+		return
+	}
+
+	// Generate CSRF token
+	csrfToken, _ := h.sessionMgr.GenerateCSRFToken(session.ID)
+
+	// Set session cookie
+	h.sessionMgr.SetCookie(w, session.ID, session.ExpiresAt)
+
+	if h.coord.AuditLogger() != nil {
+		h.coord.AuditLogger().LogLogin(req.Username, ip, r.UserAgent(), true, "")
+	}
+
+	writeJSON(w, map[string]string{
+		"session_id": session.ID,
+		"csrf_token": csrfToken,
+		"role":       string(session.Role),
+	})
+}
+
+// handleLogout handles user logout.
+func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	session := security.SessionFromContext(r.Context())
+	if session != nil {
+		h.sessionMgr.DeleteSession(session.ID)
+		if h.coord.AuditLogger() != nil {
+			h.coord.AuditLogger().LogLogout(session.UserID, session.ID)
+		}
+	}
+
+	h.sessionMgr.ClearCookie(w)
+	writeJSON(w, map[string]string{"status": "logged_out"})
+}
+
+// handleWhoami returns the current user info.
+func (h *Handler) handleWhoami(w http.ResponseWriter, r *http.Request) {
+	session := security.SessionFromContext(r.Context())
+	if session == nil {
+		writeError(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
+
+	user, _ := h.sessionMgr.GetUserByID(session.UserID)
+	writeJSON(w, map[string]any{
+		"user_id":    session.UserID,
+		"username":   user.Username,
+		"role":       string(session.Role),
+		"expires_at": session.ExpiresAt,
+	})
+}
+
+// handleSessions returns active sessions (admin only).
+func (h *Handler) handleSessions(w http.ResponseWriter, r *http.Request) {
+	session := security.SessionFromContext(r.Context())
+	if session == nil {
+		writeError(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
+
+	if r.Method == http.MethodGet {
+		var sessions []*security.Session
+		if session.Role == security.RoleAdmin {
+			sessions = h.sessionMgr.ListAllSessions()
+		} else {
+			sessions = h.sessionMgr.ListSessions(session.UserID)
+		}
+		writeJSON(w, sessions)
+		return
+	}
+
+	if r.Method == http.MethodDelete {
+		if session.Role != security.RoleAdmin {
+			writeError(w, http.StatusForbidden, "Admin required")
+			return
+		}
+
+		var req struct {
+			SessionID string `json:"session_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid request")
+			return
+		}
+
+		h.sessionMgr.DeleteSession(req.SessionID)
+		writeJSON(w, map[string]string{"status": "revoked"})
+	}
 }
