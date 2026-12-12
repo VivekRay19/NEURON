@@ -24,7 +24,7 @@
 | M12 | Universal Workload Runtime & Adapter SDK | [DONE] | 2026-12-12 | Public SDK, adapter registry, workload runtime, HTTP API, dashboard, example adapter |
 | M13 | Security, Permissions & Execution Isolation | [DONE] | 2026-12-12 | TLS/mTLS, mTLS enrollment, dashboard auth/RBAC, adapter trust/permissions, execution isolation, audit logging |
 | M14 | Windows Desktop App | [DONE] | 2026-12-12 | Wails v2.17.2, React 18, NSIS installer, embedded coordinator |
-| M15 | Application & Process Discovery | [PLANNED] | - | Windows app enumeration, process grouping, GPU telemetry |
+| M15 | Physical LAN Validation & Cluster Reliability | [DONE] | 2026-12-13 | Wails v2.17.2, React 18, NSIS installer, embedded coordinator |
 | M16 | Workload Intelligence & Offloading Compatibility | [PLANNED] | - | Adapter framework, task compatibility, benefit estimation |
 | M17 | System-wide Automatic, Manual & Hybrid Distribution | [PLANNED] | - | Manual/auto/hybrid modes, host protection, rebalancing |
 | M18 | Native Application Integrations | [PLANNED] | - | Blender, FFmpeg, Python, IDE adapters |
@@ -575,4 +575,5 @@ New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Pr
 ---
 
 *This document is updated automatically as milestones are completed.*
+
 

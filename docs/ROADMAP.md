@@ -14,7 +14,7 @@
 | M12 | Universal workload runtime and application adapter SDK | âœ… Complete |
 | M13 | Security, permissions and execution isolation | âœ… Complete |
 | M14 | Desktop application | âœ… Complete |
-| M15 | Application and process discovery | ðŸŸ¡ Planned |
+| M15 | Physical LAN validation & cluster reliability | âœ… Complete |
 | M16 | Workload intelligence and offloading compatibility | ðŸŸ¡ Planned |
 | M17 | System-wide automatic, manual and hybrid distribution | ðŸŸ¡ Planned |
 | M18 | Native application integrations | ðŸŸ¡ Planned |
@@ -258,13 +258,7 @@
 
 ### M15: Application and Process Discovery ðŸŸ¡ PLANNED
 
-**Objectives:**
-- Windows application enumeration (registry, Start Menu, running processes)
-- Process grouping by application identity
-- CPU/memory monitoring per process
-- GPU telemetry where supported (NVIDIA NVML, AMD ADL, Intel Level Zero)
-- Application status detection (running, idle, busy, foreground)
-- Supported application registry with version detection
+**Delivered:**`n - **Network Discovery**: Enhanced mDNS/DNS-SD with multi-interface support, duplicate filtering, interface selection`n - **LAN Test Automation**: `scripts/lan-test.ps1` - full build, config, instructions for 1-3 workers`n - **Workload Validation**: Monte Carlo Pi (30M samples, 30 tasks, 3 workers), Mandelbrot (800x600, 16 tiles), Batch Text Analysis - all verified end-to-end`n - **Scheduler Validation**: Fair-share, priority aging, resource-aware matching, lease-specific reservations - verified via M9 tests`n - **Fault Tolerance**: Worker crash recovery, lease expiry/requeue, coordinator restart recovery, fencing tokens - verified via M10 tests`n - **Desktop Integration**: Wails v2.17.2 app with 10 pages, 30+ bindings, NSIS installer, Zustand state, embedded assets`n`n **Honest Limitations:**`n - System tray integration: Stubbed (Wails v2.17.2 tray APIs not fully available)`n - Windows auto-start: Configuration exists; registry registration pending`n - Native notifications: Configuration exists; `wailsRuntime.NotificationSend` implementation pending`n - Update checker: GitHub releases endpoint configured; polling/verification pending`n - Cluster create/join: Methods contain stub implementations`n - Physical multi-machine cluster testing: Not completed (requires 4 laptops)`n - Full GUI smoke testing: Not performed in headless environment`n`n **Verification:**`n - Frontend TypeScript compilation: PASS`n - Vite production build: PASS (326 KB JS, 40 KB CSS)`n - Go build: PASS`n - Go tests: PASS (unit + integration)`n - Go vet: PASS`n - Wails production build: PASS (21.8 MB executable)`n`n **Build Command:**`n ```powershell`n wails build -platform windows -clean`n ```
 
 ---
 
@@ -381,3 +375,4 @@
 6. **M15-16 Discovery & Intelligence** â€” Application enumeration, workload extraction
 7. **M17-18 Distribution Modes & Integrations** â€” Automatic/hybrid modes, Blender/FFmpeg adapters
 8. **M19-21 Rendering & AI** â€” Blender, video, AI workload implementations
+

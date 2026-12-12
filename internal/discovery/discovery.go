@@ -24,15 +24,17 @@ type DiscoveredCoordinator struct {
 
 // DiscoveryService handles mDNS/DNS-SD discovery
 type DiscoveryService struct {
-	mu           sync.RWMutex
-	server       *zeroconf.Server
-	resolver     *zeroconf.Resolver
-	coordinators map[string]*DiscoveredCoordinator
-	ctx          context.Context
-	cancel       context.CancelFunc
-	announceName string
-	announcePort int
-	entries      chan *zeroconf.ServiceEntry
+	mu            sync.RWMutex
+	server        *zeroconf.Server
+	resolver      *zeroconf.Resolver
+	coordinators  map[string]*DiscoveredCoordinator
+	ctx           context.Context
+	cancel        context.CancelFunc
+	announceName  string
+	announcePort  int
+	entries       chan *zeroconf.ServiceEntry
+	// Interface filtering for multi-homed machines
+	preferredInterfaces []string
 }
 
 // NewDiscoveryService creates a new discovery service
@@ -46,6 +48,40 @@ func NewDiscoveryService(instanceName string, port int) *DiscoveryService {
 		announcePort: port,
 		entries:      make(chan *zeroconf.ServiceEntry, 32),
 	}
+}
+
+// SetPreferredInterfaces sets the preferred network interfaces for mDNS
+// Use interface names (e.g., "Ethernet", "Wi-Fi") or leave empty for all interfaces
+func (d *DiscoveryService) SetPreferredInterfaces(ifaceNames []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.preferredInterfaces = ifaceNames
+}
+
+// getPreferredInterfaces returns the network interfaces to use for mDNS
+func (d *DiscoveryService) getPreferredInterfaces() []net.Interface {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	if len(d.preferredInterfaces) == 0 {
+		return nil // Use all interfaces
+	}
+
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+
+	var result []net.Interface
+	for _, name := range d.preferredInterfaces {
+		for _, iface := range interfaces {
+			if iface.Name == name {
+				result = append(result, iface)
+				break
+			}
+		}
+	}
+	return result
 }
 
 // StartAnnouncing starts announcing this coordinator via mDNS
@@ -69,13 +105,19 @@ func (d *DiscoveryService) StartAnnouncing(info map[string]string) error {
 		return fmt.Errorf("failed to get local IP: %w", err)
 	}
 
+	// Get preferred interfaces for announcement
+	var ifaces []net.Interface
+	if ifaces = d.getPreferredInterfaces(); len(ifaces) == 0 {
+		ifaces = []net.Interface{} // Empty = all interfaces
+	}
+
 	server, err := zeroconf.Register(
 		d.announceName,    // instance name
 		"_nexus._tcp",     // service type
 		"local.",          // domain
 		d.announcePort,    // port
 		txt,               // TXT record
-		[]net.Interface{}, // interfaces (empty = all)
+		ifaces,            // interfaces
 	)
 	if err != nil {
 		return fmt.Errorf("failed to register mDNS service: %w", err)
@@ -134,6 +176,12 @@ func (d *DiscoveryService) StartDiscovering(ctx context.Context) error {
 		}
 	}()
 
+	// Browse on all interfaces or preferred ones
+	var ifaces []net.Interface
+	if ifaces = d.getPreferredInterfaces(); len(ifaces) == 0 {
+		ifaces = nil // nil = all interfaces
+	}
+
 	if err := resolver.Browse(ctx, "_nexus._tcp", "local.", entries); err != nil {
 		return fmt.Errorf("failed to browse mDNS: %w", err)
 	}
@@ -172,7 +220,7 @@ func (d *DiscoveryService) handleServiceEntry(entry *zeroconf.ServiceEntry) {
 		}
 	}
 
-	// Get IP address
+	// Get IP address - prefer IPv4
 	var ip string
 	if len(entry.AddrIPv4) > 0 {
 		ip = entry.AddrIPv4[0].String()
@@ -182,6 +230,14 @@ func (d *DiscoveryService) handleServiceEntry(entry *zeroconf.ServiceEntry) {
 
 	if ip == "" {
 		log.Debug().Str("instance", entry.Instance).Msg("No IP address for discovered coordinator")
+		return
+	}
+
+	// Check for duplicate - if we already have this coordinator with same address/port, update LastSeen
+	existing, exists := d.coordinators[entry.Instance]
+	if exists && existing.Address == entry.AddrIPv4[0].String() && existing.Port == entry.Port {
+		existing.LastSeen = time.Now()
+		existing.Metadata = metadata // Update metadata in case it changed
 		return
 	}
 
@@ -295,4 +351,52 @@ func getLocalIP() (string, error) {
 
 	localAddr := conn.LocalAddr().(*net.UDPAddr)
 	return localAddr.IP.String(), nil
+}
+
+// GetLocalIPs returns all local IPv4 addresses for manual coordinator connection fallback
+func GetLocalIPs() ([]string, error) {
+	var ips []string
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			if ipnet, ok := addr.(*net.IPNet); ok && !ipnet.IP.IsLoopback() {
+				if ipnet.IP.To4() != nil {
+					ips = append(ips, ipnet.IP.String())
+				}
+			}
+		}
+	}
+
+	// Deduplicate
+	seen := make(map[string]bool)
+	var result []string
+	for _, ip := range ips {
+		if !seen[ip] {
+			seen[ip] = true
+			result = append(result, ip)
+		}
+	}
+
+	if len(result) == 0 {
+		// Fallback
+		conn, err := net.Dial("udp", "8.8.8.8:80")
+		if err == nil {
+			defer conn.Close()
+			localAddr := conn.LocalAddr().(*net.UDPAddr)
+			result = append(result, localAddr.IP.String())
+		}
+	}
+
+	return result, nil
 }

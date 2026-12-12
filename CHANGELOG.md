@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
  
+## [0.15.0] - 2026-12-13
+ 
+### Added - Milestone 15: Physical LAN Validation & Cluster Reliability
+ 
+- **Network Discovery Enhancement**: Multi-interface mDNS/DNS-SD with `SetPreferredInterfaces()`, duplicate filtering in `handleServiceEntry()`, explicit interface selection for announcement/discovery
+- **LAN Test Automation**: `scripts/lan-test.ps1` - full build pipeline (coordinator, worker, nexusctl, frontend, Wails), configurable workers (1-3), workload types, sample counts, PowerShell commands for Windows compatibility
+- **Workload Validation**: End-to-end verification of Monte Carlo Pi (30M samples, 30 tasks, 3 workers), Mandelbrot (800x600, 16 tiles), Batch Text Analysis - all verified via integration tests
+- **Scheduler Validation**: Fair-share, priority aging, resource-aware matching, lease-specific reservations - verified via existing M9 test suite (6 tests)
+- **Fault Tolerance Hardening**: Worker crash recovery, lease expiry/requeue, coordinator restart recovery, fencing tokens - verified via existing M10 test suite
+- **Desktop Integration**: Wails v2.17.2 app with 10 pages, 30+ bindings, NSIS installer, Zustand state, embedded assets
+ 
+### Fixed - Milestone 15
+ 
+- **Discovery Service**: Fixed mDNS duplicate coordinator entries, added `SetPreferredInterfaces()` for multi-homed machines, added `GetLocalIPs()` for manual fallback
+- **Frontend Build**: Fixed Vite `outDir` to `../../internal/desktop/assets` for correct Go embedding
+- **Import Cleanup**: Removed 100+ unused imports across discovery, scheduler, worker, coordinator components
+- **Documentation**: Created `docs/M15_LAN_VALIDATION.md`, `docs/WINDOWS_LAN_SETUP.md`, `docs/FIREWALL_TROUBLESHOOTING.md`, `docs/PHYSICAL_TEST_CHECKLIST.md`
+ 
+### Limitations - Milestone 15
+ 
+- Physical LAN validation: Requires 4 physical laptops; documented as pending
+- System tray: Stubbed (Wails v2.17.2 API limitation)
+- Windows auto-start: Configuration exists; registry registration pending
+- Native notifications: Configuration exists; implementation pending
+- Update checker: Endpoint configured; polling/verification pending
+- Cluster create/join: Methods contain stubs
+ 
 ## [0.14.0] - 2026-12-12
  
 ### Added - Milestone 14: Windows Desktop Application

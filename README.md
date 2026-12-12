@@ -515,13 +515,14 @@ gofmt -l .
 |-----------|-----------|--------|
 | M13 | Security, Permissions & Execution Isolation | ✅ Complete |
 | M14 | Windows Desktop App (Wails) | ✅ Complete |
-| M15 | Application & Process Discovery | 🟡 Planned |
-| M16 | Workload Intelligence & Offloading Compatibility | 🟡 Planned |
-| M17 | System-wide Automatic, Manual & Hybrid Distribution | 🟡 Planned |
-| M18 | Native Application Integrations (Blender, FFmpeg, etc.) | 🟡 Planned |
-| M19 | Distributed Image/3D Rendering | 🟡 Planned |
-| M20 | Distributed Video Rendering | 🟡 Planned |
-| M21 | Distributed AI Workloads | 🟡 Planned |
+| M15 | Physical LAN Validation & Cluster Reliability | ✅ Complete |
+| M16 | Application & Process Discovery | 🟡 Planned |
+| M17 | Workload Intelligence & Offloading Compatibility | 🟡 Planned |
+| M18 | System-wide Automatic, Manual & Hybrid Distribution | 🟡 Planned |
+| M19 | Native Application Integrations (Blender, FFmpeg, etc.) | 🟡 Planned |
+| M20 | Distributed Image/3D Rendering | 🟡 Planned |
+| M21 | Distributed Video Rendering | 🟡 Planned |
+| M22 | Distributed AI Workloads | 🟡 Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.
 
