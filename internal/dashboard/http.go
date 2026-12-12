@@ -35,14 +35,14 @@ func (c *wsClient) close() {
 
 // Handler handles HTTP requests for the dashboard API.
 type Handler struct {
-	coord          *coordinator.Server
-	setupManager   *setup.SetupManager
-	procManager    *process.ProcessManager
-	discoverySvc   *discovery.DiscoveryService
-	upgrader       websocket.Upgrader
-	clients        map[*wsClient]bool
-	clientsMu      sync.Mutex
-	localWorkerID  string
+	coord         *coordinator.Server
+	setupManager  *setup.SetupManager
+	procManager   *process.ProcessManager
+	discoverySvc  *discovery.DiscoveryService
+	upgrader      websocket.Upgrader
+	clients       map[*wsClient]bool
+	clientsMu     sync.Mutex
+	localWorkerID string
 }
 
 // NewHandler creates a new dashboard handler.
@@ -159,6 +159,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/network/test":
 		h.handleNetworkTest(w, r)
 	default:
+		// Check for adapter and workload routes.
+		if strings.HasPrefix(r.URL.Path, "/api/adapters") {
+			h.handleAdapterRoutes(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/workloads") {
+			h.handleWorkloadRoutes(w, r)
+			return
+		}
 		// Check for job-specific routes
 		if len(r.URL.Path) > len("/api/jobs/") && r.URL.Path[:len("/api/jobs/")] == "/api/jobs/" {
 			h.handleJobRoutes(w, r)
@@ -424,11 +433,11 @@ func (h *Handler) handleProcessWorkerStart(w http.ResponseWriter, r *http.Reques
 	}
 	// Parse request body for worker config
 	var req struct {
-		WorkerID       string `json:"worker_id"`
-		Coordinator    string `json:"coordinator"`
-		AuthToken      string `json:"auth_token"`
-		Slots          int    `json:"slots"`
-		TaskTypes      string `json:"task_types"`
+		WorkerID    string `json:"worker_id"`
+		Coordinator string `json:"coordinator"`
+		AuthToken   string `json:"auth_token"`
+		Slots       int    `json:"slots"`
+		TaskTypes   string `json:"task_types"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		// Use defaults if parsing fails
@@ -437,13 +446,13 @@ func (h *Handler) handleProcessWorkerStart(w http.ResponseWriter, r *http.Reques
 	if req.WorkerID == "" {
 		req.WorkerID = "worker-1"
 	}
-	
+
 	proc, err := h.procManager.StartWorker(r.Context(), map[string]string{
-		"worker_id":       req.WorkerID,
-		"coordinator":     req.Coordinator,
-		"auth_token":      req.AuthToken,
-		"slots":           fmt.Sprintf("%d", req.Slots),
-		"task_type":       req.TaskTypes,
+		"worker_id":   req.WorkerID,
+		"coordinator": req.Coordinator,
+		"auth_token":  req.AuthToken,
+		"slots":       fmt.Sprintf("%d", req.Slots),
+		"task_type":   req.TaskTypes,
 	})
 	if err != nil {
 		writeError(w, http.StatusConflict, err.Error())
@@ -503,7 +512,7 @@ func (h *Handler) handleNetworkDiscover(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	coordinators := h.discoverySvc.GetDiscoveredCoordinators()
-	
+
 	// Convert to JSON-serializable format
 	result := make([]map[string]any, len(coordinators))
 	for i, c := range coordinators {
@@ -524,7 +533,7 @@ func (h *Handler) handleNetworkTest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	
+
 	var req struct {
 		Address string `json:"address"`
 	}
@@ -538,7 +547,7 @@ func (h *Handler) handleNetworkTest(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	conn, err := (&net.Dialer{Timeout: 5 * time.Second}).Dial("tcp", req.Address)
 	latency := time.Since(start).Milliseconds()
-	
+
 	if err != nil {
 		writeJSON(w, map[string]any{
 			"success": false,
@@ -548,7 +557,7 @@ func (h *Handler) handleNetworkTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conn.Close()
-	
+
 	writeJSON(w, map[string]any{
 		"success": true,
 		"message": "Connection successful",
@@ -598,10 +607,10 @@ func (h *Handler) writePump(client *wsClient) {
 		case <-ticker.C:
 			// Send periodic state update
 			state := map[string]any{
-				"type": "state_update",
-				"cluster": h.coord.GetClusterStatus(),
-				"workers": h.coord.GetWorkers(),
-				"jobs":    h.coord.GetJobs(),
+				"type":     "state_update",
+				"cluster":  h.coord.GetClusterStatus(),
+				"workers":  h.coord.GetWorkers(),
+				"jobs":     h.coord.GetJobs(),
 				"activity": h.coord.GetActivity(50),
 			}
 			data, _ := json.Marshal(state)
@@ -647,10 +656,10 @@ func (h *Handler) periodicUpdates() {
 		}
 
 		state := map[string]any{
-			"type": "state_update",
-			"cluster": h.coord.GetClusterStatus(),
-			"workers": h.coord.GetWorkers(),
-			"jobs":    h.coord.GetJobs(),
+			"type":     "state_update",
+			"cluster":  h.coord.GetClusterStatus(),
+			"workers":  h.coord.GetWorkers(),
+			"jobs":     h.coord.GetJobs(),
 			"activity": h.coord.GetActivity(50),
 		}
 		data, _ := json.Marshal(state)
@@ -671,6 +680,12 @@ func (h *Handler) periodicUpdates() {
 // Helper functions
 func writeJSON(w http.ResponseWriter, data any) {
 	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(data)
+}
+
+func writeJSONStatus(w http.ResponseWriter, status int, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(data)
 }
 

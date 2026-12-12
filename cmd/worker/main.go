@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"time"
 
+	batchtext "github.com/nexus/examples/adapters/batch-text-analysis"
 	"github.com/nexus/internal/compute"
 	"github.com/nexus/internal/compute/mandelbrot"
 	"github.com/nexus/internal/compute/pi"
@@ -54,6 +55,9 @@ func main() {
 	registry := compute.DefaultRegistry()
 	registry.Register(pi.NewMonteCarloPiHandler())
 	registry.Register(mandelbrot.NewMandelbrotHandler())
+	// The bundled example adapter demonstrates custom task handlers. Workers
+	// must be started with -task-type=batch-text-analysis-task to lease these.
+	registry.Register(batchtext.NewBatchTextAnalysisTaskHandler())
 
 	// Verify all supported types are registered - fail fast if any are missing
 	for _, t := range supportedTypes {

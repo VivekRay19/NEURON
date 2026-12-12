@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-12
+
+### Added - Milestone 12: Universal Workload Runtime & Adapter SDK
+- **Public Adapter SDK**: New `pkg/adapter` package outside `internal/` with `ApplicationAdapter`, `AdapterManifest`, `WorkloadRequest`, `WorkloadPlan`, `TaskDefinition`, `ApplicationResult`, capability constants, and `BaseAdapter`
+- **Manifest and Plan Validation**: Reverse-DNS adapter IDs, required fields, supported workload types/OS/arch, strict API version compatibility, unique task IDs, resource validation, acyclic dependency graphs, and SHA-256 digest validation
+- **Adapter Registry**: Thread-safe registration and replacement, version conflict detection, enable/disable, lookup by ID or workload type, ambiguity detection, and statistics
+- **Workload Runtime**: Plan → validate → submit → poll → aggregate lifecycle with terminal states, state-change callbacks, cancellation, panic guards, background monitoring, and exported `PollOnce` for deterministic tests
+- **Coordinator Bridge**: `Scheduler.CreatePlannedJob` submits adapter tasks through the existing task queue, leases, retries, and fair-share scheduling; job ID equals workload ID; no second queue
+- **Input Assets**: SHA-256 content-addressed cache with `http`/`https`/`file`/relative sources, size limits, traversal protection, and required/optional dependency handling
+- **Task Metadata**: Per-task CPU/memory/disk/GPU/OS/architecture/tags, retry policy mapped to coordinator attempts, dependency metadata, and input digests stored in job configuration
+- **HTTP API**: Adapter list/detail/discovery, workload submit/list/status/result/cancel endpoints with JSON errors and 409 handling before aggregation completes
+- **Dashboard**: "Workload Integrations" section with adapter catalog, live workload progress, result viewer, and cancellation
+- **Example Adapter**: `examples/adapters/batch-text-analysis` with discovery, per-file tasks, worker task handler, aggregation, sample data, and plan/submit CLI
+- **Tests**: SDK unit tests for manifests, registry, plans, assets, runtime, cancellation, ambiguity, and panic recovery; end-to-end integration test through SQLite, real leases, two logical workers, aggregation, and HTTP API
+- **Documentation**: `docs/ADAPTER_SDK.md`, `docs/WORKLOAD_RUNTIME.md`, `docs/ADAPTER_DEVELOPMENT.md`
+
+### Limitations - Milestone 12
+- Adapter runtime state is in memory; coordinator restart resumes tasks but does not automatically re-aggregate in-flight workloads
+- Task dependencies are validated but not execution-gated
+- Per-task resource requirements are recorded but not scheduler-enforced
+- No dynamic `.so`/`.dll` adapter loading; out-of-tree adapters require a worker build that links their handler
+- Asset cache has no garbage collection or quota management and does not distribute assets to workers
+- Race detector unavailable in the current Windows environment (no 64-bit GCC); not reported as passing
+
+### Fixed - Milestone 12
+- **Concurrent lease reservation race**: anonymous slot reservations used a timestamp that could repeat on Windows (coarse clock resolution), causing reservation conversion to fail after a task was already dequeued. Tasks could be stranded in `LEASED` with no worker. Reservations now use a per-worker monotonic sequence, and failed conversions requeue the task instead of releasing only the lease.
+- **Queue/aggregator lock-order deadlock**: task completion held `job.mu` while reading task counts (which takes the task queue lock), while task leasing held the queue lock while checking job state. Under concurrent lease/submit load this inverted lock order deadlocked the coordinator. Aggregation now snapshots task counts before locking the job.
+
+## [0.11.0] - 2026-12-12
+
+### Added - Milestone 11: Real Host/Worker & Cluster Management
+- **Real Process Manager**: `exec.Cmd`-based coordinator/worker lifecycle with log capture, readiness checks, graceful stop, and orphan handling
+- **External Coordinator Launch**: Setup and dashboard start the coordinator binary and verify health before reporting success
+- **Host Worker Identity**: Local participation runs as a separate worker process/identity
+- **mDNS Discovery**: zeroconf advertisement/browsing with interface enumeration, stale-entry handling, and manual fallback
+- **Dashboard APIs**: Process status/start/stop endpoints and discovery endpoints
+- **Guided Setup Integration**: Coordinator and worker wizards share process management and environment/network/token validation
+
 ## [0.10.0] - 2026-12-12
 
 ### Added - Milestone 10: Fault Tolerance

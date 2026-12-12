@@ -16,11 +16,7 @@ import (
 
 // BenchmarkIntegrationSingleWorker measures end-to-end with one worker
 func BenchmarkIntegrationSingleWorker(b *testing.B) {
-	db, _ := openBenchDB(b)
-	coord := coordinator.NewServer(makeFastBenchConfig(), db)
-	if err := coord.Start(); err != nil {
-		b.Fatalf("Coordinator start failed: %v", err)
-	}
+	coord := startBenchCoordinator(b)
 
 	jobID := "bench-integration-single"
 	config := map[string]any{"samples": float64(10000000)}
@@ -28,6 +24,7 @@ func BenchmarkIntegrationSingleWorker(b *testing.B) {
 	if err := coord.Scheduler().CreateJob(context.Background(), jobID, "monte_carlo_pi", config, int(taskBatchSize)); err != nil {
 		b.Fatalf("CreateJob failed: %v", err)
 	}
+	registerBenchWorker(b, coord, "bench-worker-single", 1_000_000)
 
 	// Create a compute registry
 	registry := compute.NewRegistry()
@@ -80,11 +77,7 @@ func BenchmarkIntegrationSingleWorker(b *testing.B) {
 
 // BenchmarkIntegrationMultipleWorkers measures end-to-end with multiple workers
 func BenchmarkIntegrationMultipleWorkers(b *testing.B) {
-	db, _ := openBenchDB(b)
-	coord := coordinator.NewServer(makeFastBenchConfig(), db)
-	if err := coord.Start(); err != nil {
-		b.Fatalf("Coordinator start failed: %v", err)
-	}
+	coord := startBenchCoordinator(b)
 
 	workerCount := runtime.NumCPU()
 	jobID := "bench-integration-multi"
@@ -96,6 +89,8 @@ func BenchmarkIntegrationMultipleWorkers(b *testing.B) {
 
 	registry := compute.NewRegistry()
 	registry.Register(pi.NewMonteCarloPiHandler())
+
+	registerBenchWorkerRange(b, coord, "bench-worker-multi", workerCount, 1_000_000)
 
 	b.ResetTimer()
 	b.ReportAllocs()
@@ -147,11 +142,7 @@ func BenchmarkIntegrationMultipleWorkers(b *testing.B) {
 
 // BenchmarkIntegrationLargeJob measures large job performance (100M samples)
 func BenchmarkIntegrationLargeJob(b *testing.B) {
-	db, _ := openBenchDB(b)
-	coord := coordinator.NewServer(makeFastBenchConfig(), db)
-	if err := coord.Start(); err != nil {
-		b.Fatalf("Coordinator start failed: %v", err)
-	}
+	coord := startBenchCoordinator(b)
 
 	jobID := "bench-integration-large"
 	config := map[string]any{"samples": float64(100000000)}
@@ -159,6 +150,7 @@ func BenchmarkIntegrationLargeJob(b *testing.B) {
 	if err := coord.Scheduler().CreateJob(context.Background(), jobID, "monte_carlo_pi", config, int(taskBatchSize)); err != nil {
 		b.Fatalf("CreateJob failed: %v", err)
 	}
+	registerBenchWorker(b, coord, "bench-worker-large", 1_000_000)
 
 	registry := compute.NewRegistry()
 	registry.Register(pi.NewMonteCarloPiHandler())
@@ -207,16 +199,13 @@ func BenchmarkIntegrationLargeJob(b *testing.B) {
 
 // BenchmarkIntegrationJobWithFailures measures performance with task failures and retries
 func BenchmarkIntegrationJobWithFailures(b *testing.B) {
-	db, _ := openBenchDB(b)
-	coord := coordinator.NewServer(makeFastBenchConfig(), db)
-	if err := coord.Start(); err != nil {
-		b.Fatalf("Coordinator start failed: %v", err)
-	}
+	coord := startBenchCoordinator(b)
 
 	config := map[string]any{"samples": float64(5000000)}
 	taskBatchSize := int64(1000000)
 	registry := compute.NewRegistry()
 	registry.Register(pi.NewMonteCarloPiHandler())
+	registerBenchWorker(b, coord, "bench-worker-fail", 1_000_000)
 
 	b.ResetTimer()
 	b.ReportAllocs()
@@ -294,6 +283,7 @@ func BenchmarkIntegrationCoordinatorRestartRecovery(b *testing.B) {
 		}
 
 		// Lease some tasks (simulate partial completion)
+		registerBenchWorkerRange(b, coord1, "bench-worker-restart", 5, 1_000_000)
 		for j := 0; j < 5; j++ {
 			resp, err := coord1.Scheduler().LeaseTask(context.Background(), &v1.LeaseTaskRequest{
 				WorkerId:           fmt.Sprintf("bench-worker-restart-%d", j),
@@ -343,11 +333,7 @@ func BenchmarkIntegrationCoordinatorRestartRecovery(b *testing.B) {
 
 // BenchmarkIntegrationNetworkLatency simulates network latency
 func BenchmarkIntegrationNetworkLatency(b *testing.B) {
-	db, _ := openBenchDB(b)
-	coord := coordinator.NewServer(makeFastBenchConfig(), db)
-	if err := coord.Start(); err != nil {
-		b.Fatalf("Coordinator start failed: %v", err)
-	}
+	coord := startBenchCoordinator(b)
 
 	jobID := "bench-integration-latency"
 	config := map[string]any{"samples": float64(10000000)}
@@ -355,6 +341,7 @@ func BenchmarkIntegrationNetworkLatency(b *testing.B) {
 	if err := coord.Scheduler().CreateJob(context.Background(), jobID, "monte_carlo_pi", config, int(taskBatchSize)); err != nil {
 		b.Fatalf("CreateJob failed: %v", err)
 	}
+	registerBenchWorker(b, coord, "bench-worker-latency", 1_000_000)
 
 	registry := compute.NewRegistry()
 	registry.Register(pi.NewMonteCarloPiHandler())

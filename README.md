@@ -25,6 +25,8 @@ NEXUS enables a network of computers to work together as a unified compute fabri
 - **Multiple Workloads**: Monte Carlo Pi estimation (with checkpointing), Mandelbrot tile rendering, extensible for new workloads
 - **Advanced Scheduling (M9)**: Fair-share scheduling, priority aging, resource-aware worker matching
 - **Fault Tolerance (M10)**: Lease fencing, heartbeat renewal, task checkpointing, partition handling, coordinator restart recovery
+- **Cluster Management (M11)**: Real process lifecycle, readiness checks, mDNS discovery, host worker participation
+- **Adapter SDK (M12)**: Public `pkg/adapter` SDK, workload runtime, registry, SHA-256 asset cache, HTTP API, dashboard integrations, example adapter
 - **SQLite Persistence**: Job and task state survives coordinator restarts
 - **Real-Time Dashboard**: HTTP API + WebSocket for monitoring cluster state
 - **Cross-Platform**: Runs on Windows, Linux, macOS (tested on Windows)
@@ -133,6 +135,26 @@ Write-Host "Pi estimate: $($job.result.pi_estimate)"
 Write-Host "Error: $($job.result.pi_error)"
 ```
 
+### Run the Example Adapter (M12)
+
+The coordinator and worker binaries include the `batch-text-analysis` example
+adapter and its task handler.
+
+```powershell
+# Inspect the plan locally
+go run ./examples/adapters/batch-text-analysis/cmd/example-adapter `
+  -dir ./examples/adapters/batch-text-analysis/sample_data -recursive
+
+# Submit through the coordinator API and poll until complete
+go run ./examples/adapters/batch-text-analysis/cmd/example-adapter -mode submit `
+  -dir ./examples/adapters/batch-text-analysis/sample_data -recursive `
+  -coordinator http://127.0.0.1:18080
+```
+
+Adapters are Go packages that plan tasks and aggregate results; the coordinator
+keeps ownership of scheduling, leases, retries, and persistence. Start with
+[docs/ADAPTER_DEVELOPMENT.md](docs/ADAPTER_DEVELOPMENT.md).
+
 ## Physical LAN Deployment (4 Laptops)
 
 See [docs/lan-deployment.md](docs/lan-deployment.md) for complete instructions.
@@ -207,6 +229,22 @@ GET /api/jobs/{job_id}/tasks     # Task list for job
 POST /api/jobs/{job_id}/cancel   # Cancel job
 ```
 
+### Workload Integrations (M12)
+```http
+GET  /api/adapters                     # Adapter catalog
+GET  /api/adapters/{id}                # Manifest and registration details
+POST /api/adapters/{id}/discover       # Run adapter discovery
+POST /api/adapters/workloads           # Submit a workload request
+GET  /api/workloads                    # List workloads
+GET  /api/workloads/{id}               # Workload status and plan
+GET  /api/workloads/{id}/result        # Aggregated result (409 until complete)
+POST /api/workloads/{id}/cancel        # Cancel workload
+```
+
+Adapter SDK documentation: [docs/ADAPTER_SDK.md](docs/ADAPTER_SDK.md) ·
+[development guide](docs/ADAPTER_DEVELOPMENT.md) ·
+[runtime contract](docs/WORKLOAD_RUNTIME.md).
+
 ### Real-Time Updates
 ```http
 GET /ws  # WebSocket connection for live state updates
@@ -275,8 +313,12 @@ See [docs/security.md](docs/security.md) for complete security documentation.
 3. **Single coordinator** - No HA/failover
 4. **Mandelbrot checkpointing** - Not implemented (tile-based complexity)
 5. **Windows file locking** - Database may need brief delay on coordinator restart
-6. **Race detector** - Cannot run on Windows (requires 64-bit GCC toolchain)
+6. **Race detector** - Cannot run on Windows (requires 64-bit GCC toolchain); race verification is not claimed
 7. **Physical LAN validation** - Requires 4 laptops; not yet executed
+8. **Adapter execution** - Adapters are compiled into coordinator/worker builds; dynamic plugin loading is not implemented
+9. **Task DAG enforcement** - Plan dependencies are validated but not gated during scheduling
+10. **Per-task resource limits** - Resource requirements are recorded but not scheduler-enforced (planned M13)
+11. **Workload restart** - Coordinator restart resumes tasks but runtime aggregation state is in memory
 
 ## Project Structure
 
@@ -291,12 +333,16 @@ nexus/
 ├── configs/                # Configuration examples
 ├── data/                   # SQLite databases (ignored by git)
 ├── docs/                   # Documentation
+├── examples/
+│   └── adapters/           # Example application adapters
 ├── internal/
 │   ├── compute/            # Workload implementations
 │   ├── coordinator/        # Coordinator logic
 │   ├── dashboard/          # HTTP/WebSocket API
 │   ├── storage/            # SQLite persistence
 │   └── worker/             # Worker agent logic
+├── pkg/
+│   └── adapter/            # Public adapter SDK
 ├── scripts/                # PowerShell build/deploy scripts
 ├── tests/
 │   ├── integration/        # Integration tests
@@ -318,6 +364,7 @@ nexus/
 ```powershell
 go test -race ./tests/unit/...
 ```
+> The race detector requires a 64-bit C toolchain (GCC). It is not available in the current Windows build environment, so race tests are skipped rather than reported as passing.
 
 ### Code Quality
 ```powershell
@@ -380,12 +427,32 @@ gofmt -l .
 - Coordinator restart recovery with checkpoint preservation
 - Dashboard observability for recovery status
 
+#### Milestone 11 - Real Host/Worker & Cluster Management ✅
+- Real `exec.Cmd` process manager with readiness checks and graceful shutdown
+- External coordinator launch through setup/dashboard
+- Host worker as a separate identity and process
+- mDNS advertise/browse with interface enumeration and manual fallback
+- Dashboard process control and discovery endpoints
+- Process/discovery status surfaced through the HTTP API
+
+#### Milestone 12 - Universal Workload Runtime & Adapter SDK ✅
+- Public `pkg/adapter` SDK with manifest, plan, task, result, registry, and runtime types
+- Manifest/API-version validation and reverse-DNS adapter IDs
+- Adapter registry with enable/disable, workload-type resolution, and stats
+- Workload runtime with plan → submit → poll → aggregate lifecycle, cancellation, panic guards
+- Coordinator bridge reusing the existing task queue, leases, retries, and fair-share scheduler
+- SHA-256 content-addressed asset cache with traversal protection and size limits
+- Per-task resource requirements, retry policies, dependencies, and input digests
+- HTTP APIs for adapters, discovery, workloads, results, and cancellation
+- Dashboard "Workload Integrations" section with result viewer
+- Real `batch-text-analysis` example adapter, worker handler, sample data, and CLI
+- Unit tests + end-to-end integration test through two logical workers
+- Documentation: `docs/ADAPTER_SDK.md`, `docs/WORKLOAD_RUNTIME.md`, `docs/ADAPTER_DEVELOPMENT.md`
+
 ### Upcoming Milestones
 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
-| M11 | Real Host/Worker & Cluster Management | 🟡 Planned |
-| M12 | Universal Workload Runtime & Adapter SDK | 🟡 Planned |
 | M13 | Security, Permissions & Execution Isolation | 🟡 Planned |
 | M14 | Windows Desktop App (Wails/Tauri) | 🟡 Planned |
 | M15 | Application & Process Discovery | 🟡 Planned |

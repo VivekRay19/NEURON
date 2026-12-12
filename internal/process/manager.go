@@ -40,15 +40,15 @@ type ProcessStatus struct {
 
 // ProcessSpec defines how to start a process
 type ProcessSpec struct {
-	Type          ProcessType
-	Name          string
-	Executable    string
-	Args          []string
-	WorkingDir    string
-	Env           []string
-	LogFile       string
-	ReadyCheck    func(*ProcessStatus) error
-	ReadyTimeout  time.Duration
+	Type            ProcessType
+	Name            string
+	Executable      string
+	Args            []string
+	WorkingDir      string
+	Env             []string
+	LogFile         string
+	ReadyCheck      func(*ProcessStatus) error
+	ReadyTimeout    time.Duration
 	ShutdownTimeout time.Duration
 }
 
@@ -80,14 +80,14 @@ func NewProcessManager() *ProcessManager {
 func findBinDir() string {
 	// Check common locations
 	candidates := []string{
-		"bin",                    // Development: ./bin
-		"../bin",                 // From cmd/coordinator: ../bin
-		"../../bin",              // From internal/...: ../../bin
+		"bin",       // Development: ./bin
+		"../bin",    // From cmd/coordinator: ../bin
+		"../../bin", // From internal/...: ../../bin
 		filepath.Join(os.Getenv("HOME"), "nexus", "bin"),
 		filepath.Join(os.Getenv("USERPROFILE"), "nexus", "bin"),
-		"C:\\nexus\\bin",         // Windows default
-		"/usr/local/bin",         // Linux default
-		"/opt/nexus/bin",         // Linux alternative
+		"C:\\nexus\\bin", // Windows default
+		"/usr/local/bin", // Linux default
+		"/opt/nexus/bin", // Linux alternative
 	}
 
 	for _, candidate := range candidates {
@@ -716,15 +716,15 @@ func (m *ProcessManager) RestartCoordinator(ctx context.Context) (*ProcessStatus
 // RestartWorker restarts a worker process
 func (m *ProcessManager) RestartWorker(ctx context.Context, workerID string) (*ProcessStatus, error) {
 	key := "worker:" + workerID
-	
+
 	m.mu.RLock()
 	proc, ok := m.processes[key]
 	m.mu.RUnlock()
-	
+
 	if !ok {
 		return nil, fmt.Errorf("worker %s not found", workerID)
 	}
-	
+
 	config := proc.Config
 	if err := m.StopWorker(ctx, workerID); err != nil {
 		return nil, err
@@ -735,7 +735,7 @@ func (m *ProcessManager) RestartWorker(ctx context.Context, workerID string) (*P
 // Shutdown shuts down the process manager and all managed processes
 func (m *ProcessManager) Shutdown() {
 	log.Info().Msg("Shutting down process manager...")
-	
+
 	// Stop all processes
 	m.mu.Lock()
 	for _, proc := range m.processes {
@@ -749,13 +749,13 @@ func (m *ProcessManager) Shutdown() {
 		}
 	}
 	m.mu.Unlock()
-	
+
 	// Cancel context to signal all processes to stop
 	m.cancel()
-	
+
 	// Wait for all processes to stop
 	m.wg.Wait()
-	
+
 	log.Info().Msg("Process manager shutdown complete")
 }
 

@@ -34,6 +34,7 @@ type Worker struct {
 	// when heartbeats report active tasks that already have reservations.
 	Reservations      map[string]bool
 	reservedCount     atomic.Int32 // Cached count for fast access
+	reservationSeq    atomic.Uint64
 	ActiveTaskIDs     map[string]bool
 	ActiveLeaseIDs    map[string]bool
 	CPUUtilization    float64
@@ -110,8 +111,11 @@ func (w *Worker) ReserveAnonymous() (string, bool) {
 		return "", false
 	}
 
-	// Use a temporary ID for the anonymous reservation
-	tempID := fmt.Sprintf("anon-%d", time.Now().UnixNano())
+	// Use a monotonic per-worker sequence. Timestamp-based IDs can collide
+	// when concurrent lease requests arrive within the clock resolution,
+	// which previously left tasks stuck in LEASED when the second
+	// reservation overwrote the first.
+	tempID := fmt.Sprintf("anon-%d", w.reservationSeq.Add(1))
 	if w.Reservations == nil {
 		w.Reservations = make(map[string]bool)
 	}

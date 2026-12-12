@@ -2,30 +2,37 @@
 
 ## Overview
 
-This document describes the proposed adapter ecosystem for NEXUS, providing examples for development environments, web browsers, video editors, image editors, 3D rendering applications, command-line tools, and AI workloads.
+This document describes the adapter ecosystem for NEXUS, providing examples for development environments, web browsers, video editors, image editors, 3D rendering applications, command-line tools, and AI workloads.
 
 For each application, we explain possible integration approaches and technical limitations.
 
-**Important:** NEXUS does not support arbitrary Windows applications automatically. Each integration requires a dedicated adapter that understands the application's workload format, input dependencies, and output aggregation. The examples below are *proposed* integrations — not implemented features.
+**Implementation status:** The adapter SDK itself is implemented in M12
+([ADAPTER_SDK.md](ADAPTER_SDK.md), [ADAPTER_DEVELOPMENT.md](ADAPTER_DEVELOPMENT.md),
+[WORKLOAD_RUNTIME.md](WORKLOAD_RUNTIME.md)). The application-specific integrations
+below remain *proposed* unless explicitly marked otherwise. NEXUS does not support
+arbitrary applications automatically: each integration requires a dedicated
+adapter that understands the application's workload format, input dependencies,
+and output aggregation.
 
 ---
 
 ## Integration Architecture
 
-### Adapter Interface (Planned M12)
+### Adapter Interface (Implemented M12)
 
 ```go
 type ApplicationAdapter interface {
-    AdapterID() string
-    DisplayName() string
-    SupportedTaskTypes() []compute.TaskType
-    Discover(ctx context.Context, appState ApplicationState) ([]DiscoveredWorkload, error)
-    ExtractTasks(ctx context.Context, workload DiscoveredWorkload) ([]Task, error)
-    AggregateResults(ctx context.Context, results []TaskResult) (ApplicationResult, error)
-    ValidateCompatibility(worker WorkerCapabilities) bool
-    EstimateBenefit(workload DiscoveredWorkload, cluster ClusterState) BenefitEstimate
+    Manifest() AdapterManifest
+    OptionalCapabilities() []AdapterCapability
+    Discover(ctx context.Context, scope ApplicationScope) ([]DiscoveredWorkload, error)
+    Plan(ctx context.Context, request WorkloadRequest) (WorkloadPlan, error)
+    Validate(ctx context.Context, plan WorkloadPlan) error
+    AggregateResults(ctx context.Context, plan WorkloadPlan, results []TaskResult) (ApplicationResult, error)
+    OnWorkloadStateChange(ctx context.Context, workloadID string, oldState, newState WorkloadState) error
 }
 ```
+
+The reference implementation is `examples/adapters/batch-text-analysis`.
 
 ### Integration Lifecycle
 

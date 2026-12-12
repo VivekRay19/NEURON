@@ -12,6 +12,7 @@ import (
 	"github.com/nexus/api/nexus/v1"
 	"github.com/nexus/internal/compute"
 	"github.com/nexus/internal/storage"
+	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -32,6 +33,9 @@ type Server struct {
 	aggregator     *Aggregator
 	activity       *ActivityLog
 	supportedTypes []compute.TaskType
+
+	adapterRegistry *adapter.AdapterRegistry
+	workloadRuntime *adapter.WorkloadRuntime
 
 	mu      sync.Mutex
 	started bool
@@ -78,6 +82,8 @@ func NewServer(config Config, db *storage.DB) *Server {
 	s.taskQueue = NewTaskQueue(s)
 	s.scheduler = NewScheduler(s)
 	s.aggregator = NewAggregator(s)
+	s.adapterRegistry = adapter.NewAdapterRegistry()
+	s.workloadRuntime = adapter.NewWorkloadRuntime(&schedulerWorkloadBridge{server: s}, s.adapterRegistry)
 
 	return s
 }
@@ -113,6 +119,9 @@ func (s *Server) Start() error {
 
 	s.scheduler.Start()
 	s.scheduler.RecoverNow()
+	if s.workloadRuntime != nil {
+		s.workloadRuntime.Start()
+	}
 	s.started = true
 	s.RecordActivity("system", "info", "Coordinator started")
 
@@ -129,6 +138,9 @@ func (s *Server) Shutdown() {
 		return
 	}
 
+	if s.workloadRuntime != nil {
+		s.workloadRuntime.Stop()
+	}
 	s.scheduler.Stop()
 	s.started = false
 

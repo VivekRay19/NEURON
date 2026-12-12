@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/nexus/api/nexus/v1"
+	batchtext "github.com/nexus/examples/adapters/batch-text-analysis"
 	"github.com/nexus/internal/coordinator"
 	"github.com/nexus/internal/dashboard"
 	"github.com/nexus/internal/discovery"
@@ -155,6 +156,12 @@ func main() {
 		WorkerOfflineThreshold: time.Duration(*workerOfflineSec) * time.Second,
 	}, db)
 
+	// Register the bundled example adapter so the Workload Integrations
+	// section and /api/adapters endpoints have a working integration.
+	if err := coord.RegisterAdapter(batchtext.NewAdapter()); err != nil {
+		log.Fatal().Err(err).Msg("Failed to register example adapter")
+	}
+
 	// Start coordinator
 	if err := coord.Start(); err != nil {
 		log.Fatal().Err(err).Msg("Failed to start coordinator")
@@ -181,21 +188,21 @@ func main() {
 
 	// Create discovery service
 	discoverySvc := discovery.NewDiscoveryService("nexus-coordinator", 50051)
-	
+
 	// Start mDNS announcement
 	announceInfo := map[string]string{
-		"version": "0.10.0",
+		"version":   "0.10.0",
 		"grpc_port": fmt.Sprintf("%d", 50051),
 	}
 	if err := discoverySvc.StartAnnouncing(announceInfo); err != nil {
 		log.Warn().Err(err).Msg("Failed to start mDNS announcement")
 	}
-	
+
 	// Start mDNS discovery
 	if err := discoverySvc.StartDiscovering(context.Background()); err != nil {
 		log.Warn().Err(err).Msg("Failed to start mDNS discovery")
 	}
-	
+
 	// Create dashboard handler
 	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc)
 
@@ -250,6 +257,9 @@ func main() {
 		case "/dashboard/jobs":
 			templateName = "dashboard"
 			title = "Jobs"
+		case "/dashboard/workloads":
+			templateName = "dashboard"
+			title = "Workload Integrations"
 		default:
 			// Default to welcome page for unknown routes (SPA-style)
 			templateName = "welcome"

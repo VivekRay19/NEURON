@@ -255,15 +255,15 @@ func (c *CoordinatorSetup) launchCoordinator(ctx context.Context) error {
 	// If we have a process manager, actually start the coordinator process
 	if c.procManager != nil {
 		config := map[string]string{
-			"grpc_listen":         c.config.GRPCAddress,
-			"http_listen":         c.config.HTTPAddress,
-			"database_path":       c.config.DatabasePath,
-			"auth_token":          c.config.AuthToken,
-			"heartbeat_interval":  fmt.Sprintf("%d", 5),
-			"lease_duration":      fmt.Sprintf("%d", 20),
-			"max_retries":         fmt.Sprintf("%d", 3),
-			"worker_suspect_sec":  fmt.Sprintf("%d", 10),
-			"worker_offline_sec":  fmt.Sprintf("%d", 15),
+			"grpc_listen":        c.config.GRPCAddress,
+			"http_listen":        c.config.HTTPAddress,
+			"database_path":      c.config.DatabasePath,
+			"auth_token":         c.config.AuthToken,
+			"heartbeat_interval": fmt.Sprintf("%d", 5),
+			"lease_duration":     fmt.Sprintf("%d", 20),
+			"max_retries":        fmt.Sprintf("%d", 3),
+			"worker_suspect_sec": fmt.Sprintf("%d", 10),
+			"worker_offline_sec": fmt.Sprintf("%d", 15),
 		}
 		if _, err := c.procManager.StartCoordinator(context.Background(), config); err != nil {
 			return fmt.Errorf("failed to start coordinator process: %w", err)
@@ -277,13 +277,13 @@ func (c *CoordinatorSetup) initDatabase() error {
 	if c.config.DatabasePath == "" {
 		c.config.DatabasePath = "data/nexus.db"
 	}
-	
+
 	// Ensure parent directory exists
 	dbDir := filepath.Dir(c.config.DatabasePath)
 	if err := os.MkdirAll(dbDir, 0755); err != nil {
 		return fmt.Errorf("failed to create database directory: %w", err)
 	}
-	
+
 	// Database will be initialized by the coordinator's storage layer
 	return nil
 }

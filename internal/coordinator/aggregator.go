@@ -138,6 +138,12 @@ func (a *Aggregator) OnTaskCompleted(jobID string, task *Task) {
 		return
 	}
 
+	// Read task counts before taking job.mu. DequeueTask holds the task queue
+	// lock while checking job state (queue -> job), so taking the queue lock
+	// while holding job.mu (job -> queue) would invert the lock order and
+	// deadlock under contention.
+	counts := a.taskCounts(jobID)
+
 	job.mu.Lock()
 	defer job.mu.Unlock()
 
@@ -146,7 +152,7 @@ func (a *Aggregator) OnTaskCompleted(jobID string, task *Task) {
 	}
 
 	a.aggregateTaskResult(job, task)
-	a.refreshJobCountsLocked(job)
+	a.refreshJobCountsLocked(job, counts)
 	a.maybeCompleteJobLocked(job)
 
 	if err := a.persistJob(job); err != nil {
@@ -164,6 +170,10 @@ func (a *Aggregator) OnTaskFailed(jobID string, task *Task) {
 		return
 	}
 
+	// See OnTaskCompleted: never acquire the task queue lock while holding
+	// job.mu.
+	counts := a.taskCounts(jobID)
+
 	job.mu.Lock()
 	defer job.mu.Unlock()
 
@@ -174,7 +184,7 @@ func (a *Aggregator) OnTaskFailed(jobID string, task *Task) {
 	if task != nil && task.LastError != "" {
 		job.LastError = task.LastError
 	}
-	a.refreshJobCountsLocked(job)
+	a.refreshJobCountsLocked(job, counts)
 	a.maybeCompleteJobLocked(job)
 
 	if err := a.persistJob(job); err != nil {
@@ -182,15 +192,24 @@ func (a *Aggregator) OnTaskFailed(jobID string, task *Task) {
 	}
 }
 
-// refreshJobCountsLocked derives progress from the task queue so duplicate
-// notifications can never inflate the counters.
-func (a *Aggregator) refreshJobCountsLocked(job *Job) {
+// taskCounts returns current task counts for a job without holding job.mu.
+func (a *Aggregator) taskCounts(jobID string) TaskCounts {
 	if a.server == nil || a.server.taskQueue == nil {
-		return
+		return TaskCounts{}
 	}
-	counts := a.server.taskQueue.GetTaskCounts(job.JobID)
-	job.CompletedTasks = counts.Completed
-	job.FailedTasks = counts.Failed
+	return a.server.taskQueue.GetTaskCounts(jobID)
+}
+
+// refreshJobCountsLocked applies task counts to a job. Completed and failed
+// counts only move forward, so a concurrent completion that fetched a slightly
+// older snapshot cannot roll back progress.
+func (a *Aggregator) refreshJobCountsLocked(job *Job, counts TaskCounts) {
+	if counts.Completed > job.CompletedTasks {
+		job.CompletedTasks = counts.Completed
+	}
+	if counts.Failed > job.FailedTasks {
+		job.FailedTasks = counts.Failed
+	}
 }
 
 // maybeCompleteJobLocked finalizes a job once every task is terminal.
@@ -575,13 +594,19 @@ func (a *Aggregator) ReconcileJobs() {
 	jobs := a.GetAllJobs()
 
 	for _, job := range jobs {
+		// Fetch task counts before locking the job to preserve the
+		// queue -> job lock order used by DequeueTask.
+		var counts TaskCounts
+		if job.TotalTasks > 0 {
+			counts = a.taskCounts(job.JobID)
+		}
+
 		job.mu.Lock()
 		if job.Status == JobStatusCancelled {
 			job.mu.Unlock()
 			continue
 		}
 		if job.TotalTasks > 0 {
-			counts := a.server.taskQueue.GetTaskCounts(job.JobID)
 			job.CompletedTasks = counts.Completed
 			job.FailedTasks = counts.Failed
 		}

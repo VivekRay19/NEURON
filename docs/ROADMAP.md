@@ -10,8 +10,8 @@
 | M8 | Distributed Mandelbrot workload | ✅ Complete |
 | M9 | Advanced scheduling and resource-aware matching | ✅ Complete |
 | M10 | Fault tolerance and checkpoint recovery | ✅ Complete |
-| M11 | Real host/worker and cluster management | 🟡 Planned |
-| M12 | Universal workload runtime and application adapter SDK | 🟡 Planned |
+| M11 | Real host/worker and cluster management | ✅ Complete |
+| M12 | Universal workload runtime and application adapter SDK | ✅ Complete |
 | M13 | Security, permissions and execution isolation | 🟡 Planned |
 | M14 | Desktop application | 🟡 Planned |
 | M15 | Application and process discovery | 🟡 Planned |
@@ -126,39 +126,47 @@
 
 ---
 
-### M11: Real Host/Worker and Cluster Management 🟡 PLANNED
+### M11: Real Host/Worker and Cluster Management ✅ COMPLETE
 
-**Objectives:**
-- Host application discovery (Layer 2)
-- Real-time host resource monitoring (CPU, memory, GPU)
-- Worker capability advertisement (ISAs, GPU, specialized hardware)
-- Cluster membership management (join, leave, health)
-- Resource reservation for host foreground applications
-- Manual workload allocation controls
+**Delivered:**
+- Real `exec.Cmd` process manager for coordinator and worker lifecycle, readiness checks, log capture, graceful stop
+- External coordinator launch through setup/dashboard with health verification
+- Host worker as a separate identity/process so local capacity participates normally
+- mDNS advertise/browse with interface enumeration, stale-entry handling, manual fallback
+- Dashboard process status/start/stop and discovery endpoints
+- Guided setup validation for environment, network, connectivity, and auth token
 
-**Dependencies:** M10 complete, Layer 2 design finalized
+**Deferred to M15:**
+- Windows application enumeration and process grouping
+- Per-process CPU/memory monitoring and GPU telemetry
+- Foreground application resource reservation and manual allocation controls
 
 ---
 
-### M12: Universal Workload Runtime and Application Adapter SDK 🟡 PLANNED
+### M12: Universal Workload Runtime and Application Adapter SDK ✅ COMPLETE
 
-**Objectives:**
-- Define stable `ApplicationAdapter` plugin interface
-- Dynamic loading of `.so`/`.dll` adapters at runtime
-- Adapter registry and discovery
-- Sandboxed execution (optional)
-- Workload versioning and compatibility
-- SDK documentation and examples
+**Delivered:**
+- Public `pkg/adapter` SDK: `ApplicationAdapter`, manifest, workload request/plan/task/result types, capabilities, registry, runtime, asset cache
+- Manifest and plan validation including API versioning, reverse-DNS IDs, unique tasks, acyclic dependencies, SHA-256 asset digests
+- `WorkloadRuntime` with plan → validate → submit → poll → aggregate lifecycle, terminal states, panic guards, cancellation, callbacks
+- Coordinator bridge that submits adapter tasks through the existing task queue, leases, retries, and fair-share scheduler (no second queue)
+- Per-task resource requirements and retry policies carried into job configuration
+- HTTP APIs for adapters, discovery, workloads, results, and cancellation
+- Dashboard "Workload Integrations" section with adapter catalog, workload progress, result viewer
+- Real example adapter `examples/adapters/batch-text-analysis` with worker handler and CLI
+- SDK/development/runtime documentation and unit + end-to-end integration tests
 
-**Interfaces to Define:**
-```go
-type ApplicationAdapter interface {
-    Discover() ([]DiscoveredWorkload, error)
-    ExtractTasks(appState ApplicationState) ([]Task, error)
-    AggregateResults(taskResults []TaskResult) (ApplicationResult, error)
-    ValidateCompatibility(worker WorkerCapabilities) bool
-}
-```
+**Honest Limitations:**
+- No dynamic `.so`/`.dll` adapter loading; out-of-tree adapters require a worker build that links their handler
+- Task DAGs are validated but not execution-gated; per-task resource requirements are not scheduler-enforced
+- Runtime state is in memory; coordinator restart resumes tasks but does not automatically re-aggregate in-flight workloads
+- Asset cache verifies and caches on the coordinator but does not yet distribute assets to workers
+- Sandboxed adapter execution remains part of M13
+
+**Deferred:**
+- Out-of-process adapter hosting or plugin loading
+- Persisted workload runtime state and restart-safe aggregation
+- DAG-aware scheduling and resource-limit enforcement
 
 ---
 

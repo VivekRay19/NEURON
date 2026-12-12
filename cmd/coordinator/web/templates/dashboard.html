@@ -16,6 +16,7 @@
         <a href="/dashboard" class="btn btn-ghost btn-sm" aria-current="page">Overview</a>
         <a href="/dashboard/workers" class="btn btn-ghost btn-sm">Workers</a>
         <a href="/dashboard/jobs" class="btn btn-ghost btn-sm">Jobs</a>
+        <a href="/dashboard/workloads" class="btn btn-ghost btn-sm">Workloads</a>
       </nav>
     </div>
     
@@ -129,6 +130,18 @@
                 <p class="form-hint">Samples per task. More tasks = better distribution but more overhead.</p>
               </div>
 
+              <div class="form-group">
+                <label class="form-label">Priority (0-10)</label>
+                <input type="number" class="form-input" name="priority" x-model.number="priority" min="0" max="10" placeholder="0">
+                <p class="form-hint">Base priority for scheduling. Higher priority jobs are scheduled first. Default: 0.</p>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Share Weight (1-10)</label>
+                <input type="number" class="form-input" name="share_weight" x-model.number="shareWeight" min="1" max="10" placeholder="1">
+                <p class="form-hint">Fair-share weight for weighted scheduling. Higher weight = more task assignments relative to other jobs. Only used when fair-share scheduling is enabled. Default: 1.</p>
+              </div>
+
               <div class="pt-4 border-t border-slate-200 flex justify-end gap-3">
                 <button type="button" class="btn btn-secondary" @click="resetForm()">Reset</button>
                 <button type="submit" class="btn btn-primary" :disabled="submitting">
@@ -233,6 +246,94 @@
         </div>
       </section>
 
+      <!-- Workload Integrations Section -->
+      <section id="workloads" aria-labelledby="workloads-heading" class="mb-8">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 id="workloads-heading" class="text-xl font-bold text-slate-900">Workload Integrations</h2>
+            <p class="text-sm text-slate-500">Application adapters and the workloads they plan</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" @click="refreshWorkloads()" :disabled="refreshingWorkloads">
+            <span class="loading-spinner mr-2" x-show="refreshingWorkloads" aria-hidden="true"></span>
+            Refresh
+          </button>
+        </div>
+
+        <div class="grid grid-2 lg:grid-3 gap-4 mb-4" x-show="adapters.length > 0">
+          <template x-for="adapter in adapters" :key="adapter.id">
+            <article class="card">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-semibold text-slate-900" x-text="adapter.name"></h3>
+                  <p class="text-xs text-slate-500 font-mono" x-text="adapter.id"></p>
+                </div>
+                <span class="badge" :class="adapter.enabled ? 'badge-success' : 'badge-danger'" x-text="adapter.enabled ? 'ENABLED' : 'DISABLED'"></span>
+              </div>
+              <p class="text-sm text-slate-600 mt-2" x-text="adapter.description || 'No description provided'"></p>
+              <div class="flex flex-wrap gap-2 mt-3">
+                <template x-for="workloadType in (adapter.supported_workload_types || [])" :key="workloadType">
+                  <span class="badge badge-info" x-text="workloadType"></span>
+                </template>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">
+                Version <span class="font-mono" x-text="adapter.version"></span>
+                <span x-show="adapter.supports_aggregation"> · result aggregation</span>
+                <span x-show="adapter.supports_discovery"> · discovery</span>
+              </p>
+            </article>
+          </template>
+        </div>
+
+        <div x-show="adapters.length === 0" class="empty-state mb-4">
+          <p class="empty-state-title">No adapters registered</p>
+          <p class="empty-state-desc">Register an application adapter to plan workloads through NEXUS.</p>
+        </div>
+
+        <div class="space-y-3">
+          <template x-for="workload in workloads" :key="workload.workload_id">
+            <article class="card">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="font-semibold text-slate-900" x-text="workload.workload_type"></h3>
+                  <p class="text-xs text-slate-500 font-mono" x-text="workload.workload_id"></p>
+                </div>
+                <span class="badge" :class="statusClass(workload.status)" x-text="workload.status"></span>
+              </div>
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-3 text-sm">
+                <div>
+                  <p class="text-slate-500">Adapter</p>
+                  <p class="font-mono text-xs text-slate-900" x-text="workload.adapter_id"></p>
+                </div>
+                <div>
+                  <p class="text-slate-500">Progress</p>
+                  <p class="font-mono font-semibold text-slate-900" x-text="workload.completed_tasks + ' / ' + workload.total_tasks"></p>
+                </div>
+                <div>
+                  <p class="text-slate-500">Failed</p>
+                  <p class="font-mono font-semibold text-slate-900" x-text="workload.failed_tasks"></p>
+                </div>
+                <div>
+                  <p class="text-slate-500">Submitted</p>
+                  <p class="text-slate-900" x-text="formatTime(workload.submitted_at)"></p>
+                </div>
+              </div>
+              <p x-show="workload.last_error" class="text-sm text-red-600 mt-2" x-text="workload.last_error"></p>
+              <div class="flex justify-end gap-2 pt-3 mt-3 border-t border-slate-200">
+                <button class="btn btn-ghost btn-sm" @click="viewWorkloadDetails(workload)"
+                  x-show="['COMPLETED','PARTIAL','FAILED','CANCELLED'].includes(workload.status)">View Result</button>
+                <button class="btn btn-danger btn-sm" @click="cancelWorkload(workload.workload_id)"
+                  x-show="!['COMPLETED','PARTIAL','FAILED','CANCELLED'].includes(workload.status)">Cancel</button>
+              </div>
+            </article>
+          </template>
+        </div>
+
+        <div x-show="workloads.length === 0" class="empty-state">
+          <p class="empty-state-title">No workloads yet</p>
+          <p class="empty-state-desc">Submit a workload through an adapter to see it here.</p>
+        </div>
+      </section>
+
       <!-- Jobs Section -->
       <section id="jobs" aria-labelledby="jobs-heading">
         <div class="flex items-center justify-between mb-6">
@@ -253,6 +354,28 @@
                     <p class="text-sm text-slate-500 font-mono" x-text="job.id"></p>
                   </div>
                   <span class="badge" :class="statusClass(job.status)" x-text="job.status"></span>
+                </div>
+
+                <!-- Scheduling Info -->
+                <div class="mb-4 p-3 bg-slate-50 rounded-lg border border-slate-200 text-sm">
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <p class="text-slate-500 text-xs">Priority</p>
+                      <p class="font-mono font-semibold text-slate-900" x-text="job.priority !== undefined ? job.priority : 'N/A'"></p>
+                    </div>
+                    <div>
+                      <p class="text-slate-500 text-xs">Effective Priority</p>
+                      <p class="font-mono font-semibold text-slate-900" x-text="job.effective_priority !== undefined ? job.effective_priority : 'N/A'"></p>
+                    </div>
+                    <div>
+                      <p class="text-slate-500 text-xs">Share Weight</p>
+                      <p class="font-mono font-semibold text-slate-900" x-text="job.share_weight !== undefined ? job.share_weight : 'N/A'"></p>
+                    </div>
+                    <div>
+                      <p class="text-slate-500 text-xs">Queue Wait</p>
+                      <p class="font-mono font-semibold text-slate-900" x-text="job.queue_wait_ms !== undefined ? formatDuration(job.queue_wait_ms) : 'N/A'"></p>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="job-progress mb-4">
@@ -332,14 +455,19 @@ function dashboard() {
     healthScore: 0,
     workers: [],
     jobs: [],
+    adapters: [],
+    workloads: [],
     activities: [],
     submitting: false,
     refreshing: false,
     refreshingJobs: false,
+    refreshingWorkloads: false,
     preset: 'normal',
     jobType: 'monte_carlo_pi',
     samples: 30000000,
     taskBatchSize: 1000000,
+    priority: 0,
+    shareWeight: 1,
     socket: null,
 
     async init() {
@@ -354,6 +482,8 @@ function dashboard() {
         this.loadCluster(),
         this.loadWorkers(),
         this.loadJobs(),
+        this.loadAdapters(),
+        this.loadWorkloads(),
         this.loadActivity()
       ]);
     },
@@ -396,6 +526,24 @@ function dashboard() {
         this.jobs = (Array.isArray(data) ? data : []).map(this.normalizeJob);
       } catch (e) {
         console.error('Failed to load jobs:', e);
+      }
+    },
+
+    async loadAdapters() {
+      try {
+        const data = await this.fetchJSON('/api/adapters');
+        this.adapters = Array.isArray(data) ? data : [];
+      } catch (e) {
+        console.error('Failed to load adapters:', e);
+      }
+    },
+
+    async loadWorkloads() {
+      try {
+        const data = await this.fetchJSON('/api/workloads');
+        this.workloads = Array.isArray(data) ? data : [];
+      } catch (e) {
+        console.error('Failed to load workloads:', e);
       }
     },
 
@@ -467,7 +615,8 @@ function dashboard() {
         case 'COMPLETED': return 'badge-success';
         case 'RUNNING': return 'badge-info';
         case 'QUEUED':
-        case 'PENDING': return 'badge-warning';
+        case 'PENDING':
+        case 'PARTIAL': return 'badge-warning';
         default: return 'badge-danger';
       }
     },
@@ -488,6 +637,9 @@ function dashboard() {
           this.taskBatchSize = 2000000;
           break;
       }
+      // Reset scheduling params to defaults
+      this.priority = 0;
+      this.shareWeight = 1;
     },
 
     resetForm() {
@@ -501,7 +653,9 @@ function dashboard() {
       const payload = {
         job_type: this.jobType,
         config: {
-          samples: Number(this.samples)
+          samples: Number(this.samples),
+          priority: Number(this.priority),
+          share_weight: Number(this.shareWeight)
         },
         task_batch_size: Number(this.taskBatchSize)
       };
@@ -532,6 +686,15 @@ function dashboard() {
       this.refreshingJobs = true;
       await this.loadJobs();
       this.refreshingJobs = false;
+    },
+
+    async refreshWorkloads() {
+      this.refreshingWorkloads = true;
+      try {
+        await Promise.all([this.loadAdapters(), this.loadWorkloads()]);
+      } finally {
+        this.refreshingWorkloads = false;
+      }
     },
 
     startPolling() {
@@ -603,6 +766,15 @@ function dashboard() {
       if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
       if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
       return date.toLocaleDateString();
+    },
+
+    formatDuration(ms) {
+      if (!ms || ms < 0) return 'N/A';
+      if (ms < 1000) return `${ms}ms`;
+      if (ms < 60000) return `${Math.floor(ms / 1000)}s`;
+      if (ms < 3600000) return `${Math.floor(ms / 60000)}m`;
+      if (ms < 86400000) return `${Math.floor(ms / 3600000)}h`;
+      return `${Math.floor(ms / 86400000)}d`;
     },
 
     escapeHtml(value) {
@@ -701,6 +873,54 @@ function dashboard() {
       `, '<button class="btn btn-secondary" onclick="Alpine.store(\'modal\').close()">Close</button>');
     },
 
+    async viewWorkloadDetails(workload) {
+      let result = null;
+      try {
+        result = await this.fetchJSON('/api/workloads/' + encodeURIComponent(workload.workload_id) + '/result');
+      } catch (e) {
+        this.$store.dashboard.addNotification('Failed to load workload result: ' + e.message, 'error');
+        return;
+      }
+
+      const aggregated = result && result.aggregated_output !== undefined
+        ? JSON.stringify(result.aggregated_output, null, 2)
+        : JSON.stringify(result, null, 2);
+      const statistics = result && result.statistics ? `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+          <div><p class="text-slate-500">Tasks</p><p class="text-slate-900">${result.statistics.total_tasks || 0}</p></div>
+          <div><p class="text-slate-500">Completed</p><p class="text-slate-900">${result.statistics.completed_tasks || 0}</p></div>
+          <div><p class="text-slate-500">Failed</p><p class="text-slate-900">${result.statistics.failed_tasks || 0}</p></div>
+          <div><p class="text-slate-500">Compute Time</p><p class="text-slate-900">${this.formatDuration((result.statistics.total_compute_time || 0) / 1000000)}</p></div>
+        </div>` : '';
+
+      this.$store.modal.show('Workload Result', `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div><p class="text-sm text-slate-500">Workload ID</p><p class="font-mono text-sm text-slate-900">${this.escapeHtml(workload.workload_id)}</p></div>
+            <div><p class="text-sm text-slate-500">Status</p><p class="text-slate-900">${this.escapeHtml(result.status)}</p></div>
+            <div><p class="text-sm text-slate-500">Adapter</p><p class="font-mono text-sm text-slate-900">${this.escapeHtml(workload.adapter_id)}</p></div>
+            <div><p class="text-sm text-slate-500">Type</p><p class="text-slate-900">${this.escapeHtml(workload.workload_type)}</p></div>
+          </div>
+          ${statistics}
+          <div class="pt-4 border-t border-slate-200">
+            <p class="font-medium text-slate-900 mb-2">Aggregated Output</p>
+            <pre class="text-xs bg-slate-50 p-3 rounded overflow-auto max-h-64">${this.escapeHtml(aggregated)}</pre>
+          </div>
+        </div>
+      `, '<button class="btn btn-secondary" onclick="Alpine.store(\'modal\').close()">Close</button>');
+    },
+
+    async cancelWorkload(workloadId) {
+      if (!confirm('Are you sure you want to cancel this workload?')) return;
+      try {
+        await this.fetchJSON('/api/workloads/' + encodeURIComponent(workloadId) + '/cancel', { method: 'POST' });
+        this.$store.dashboard.addNotification('Workload cancelled', 'success');
+        await Promise.all([this.loadWorkloads(), this.loadActivity()]);
+      } catch (e) {
+        this.$store.dashboard.addNotification('Failed to cancel workload: ' + e.message, 'error');
+      }
+    },
+
     async cancelJob(jobId) {
       if (!confirm('Are you sure you want to cancel this job?')) return;
       try {
@@ -721,6 +941,8 @@ function dashboard() {
         document.getElementById('workers')?.scrollIntoView();
       } else if (window.location.pathname.endsWith('/jobs')) {
         document.getElementById('jobs')?.scrollIntoView();
+      } else if (window.location.pathname.endsWith('/workloads')) {
+        document.getElementById('workloads')?.scrollIntoView();
       }
     }
   }

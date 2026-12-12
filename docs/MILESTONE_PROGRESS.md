@@ -1,8 +1,8 @@
 # NEXUS Milestone Progress Tracking
 
 **Last Updated**: December 12, 2026  
-**Current Milestone**: M10 - Fault Tolerance [COMPLETE]  
-**Next Milestone**: M11 - Real Host/Worker and Cluster Management
+**Current Milestone**: M12 - Universal Workload Runtime & Adapter SDK [COMPLETE]  
+**Next Milestone**: M13 - Security, Permissions & Execution Isolation
 
 ---
 
@@ -20,8 +20,8 @@
 | **M8** | **Mandelbrot Workload** | **[DONE]** | **2026-12-11** | **Tile-based rendering, PNG tile aggregation** |
 | M9 | Advanced Scheduling | [DONE] | 2026-12-11 | Fair-share, weighted priority, priority aging, resource-aware worker matching |
 | M10 | Fault Tolerance | [DONE] | 2026-12-12 | Lease persistence, heartbeat renewal, task checkpointing, partition handling, coordinator restart recovery |
-| M11 | Real Host/Worker & Cluster Management | [PLANNED] | - | Application discovery, resource monitoring, resource reservation |
-| M12 | Universal Workload Runtime & Adapter SDK | [PLANNED] | - | Plugin interface, dynamic loading, registry |
+| M11 | Real Host/Worker & Cluster Management | [DONE] | 2026-12-12 | Real process manager, mDNS discovery, host worker identity, readiness checks |
+| M12 | Universal Workload Runtime & Adapter SDK | [DONE] | 2026-12-12 | Public SDK, adapter registry, workload runtime, HTTP API, dashboard, example adapter |
 | M13 | Security, Permissions & Execution Isolation | [PLANNED] | - | TLS/mTLS, dashboard auth, admin API, audit, RBAC |
 | M14 | Windows Desktop App | [PLANNED] | - | Wails/Tauri wrapper, tray, installer, auto-update |
 | M15 | Application & Process Discovery | [PLANNED] | - | Windows app enumeration, process grouping, GPU telemetry |
@@ -214,25 +214,56 @@
 
 ---
 
-## M11: Zero-CLI Setup - COMPLETE (via M6)
+## M11: Real Host/Worker & Cluster Management - COMPLETE
 
-### Completed via Dashboard
-- [x] **Guided Coordinator Setup**: No CLI required
-- [x] **Guided Worker Setup**: Auto-discovery + manual fallback
-- [x] **Token Generation**: Secure token created in wizard
-- [x] **Process Launch**: Start/stop via UI
-- [x] **Validation**: Environment, network, connectivity checks
+### Completed Work
+- **Real Process Manager**: `exec.Cmd`-based coordinator and worker process lifecycle with log capture, readiness checks, graceful stop, and orphan detection
+- **External Coordinator Launch**: Setup and dashboard launch the coordinator binary rather than embedding it, with health/readiness polling before reporting success
+- **Host Worker Identity**: Host participation runs as a separate worker identity/process so local capacity is visible and schedulable like any other node
+- **mDNS Discovery**: zeroconf-based advertisement and browsing with interface enumeration, stale-entry handling, and manual fallback
+- **Dashboard Process APIs**: Start/stop/status endpoints for managed coordinator and worker processes; setup state persisted across restarts
+- **Guided Setup Integration**: Coordinator and worker wizards use the same process manager and validate environment, connectivity, and auth token
+
+### Verification
+- `go build ./...`: PASS
+- Unit tests: PASS
+- Manual dashboard process start/stop and discovery flow: PASS
 
 ---
 
-## M12: Plugin System - PENDING
+## M12: Universal Workload Runtime & Adapter SDK - COMPLETE
 
-### Required Implementation
-- [ ] **Plugin Interface**: Go plugin API for workloads
-- [ ] **Dynamic Loading**: Load `.so`/`.dll` at runtime
-- [ ] **Plugin Registry**: Discover and register plugins
-- [ ] **Isolation**: Plugin sandboxing (optional)
-- [ ] **Distribution**: Plugin marketplace / sharing
+### Completed Work
+- **Public SDK**: `pkg/adapter/` outside `internal/` with stable `ApplicationAdapter`, `AdapterManifest`, `WorkloadRequest`, `WorkloadPlan`, `TaskDefinition`, `ApplicationResult`, and capability constants
+- **Manifest Validation**: Reverse-DNS IDs, required fields, supported workload types, OS/arch, capability advertisement, and strict API version compatibility
+- **Adapter Registry**: Thread-safe registration, version conflict detection, enable/disable, lookup by ID or workload type, ambiguity detection, stats
+- **Workload Runtime**: Plan → validate → submit → poll → aggregate lifecycle with terminal states, panic guards, cancellation, callback notifications, and explicit `PollOnce` for deterministic tests
+- **Scheduler Bridge**: `CreatePlannedJob` submits adapter tasks through the existing task queue, leases, retries, and fair-share scheduling; no second queue, `job_id = workload_id`
+- **Input Assets**: SHA-256 content-addressed cache with `http`/`https`/`file`/relative-path sources, size limits, traversal protection, and optional dependency handling
+- **Resource and Dependency Metadata**: Per-task CPU/memory/disk/GPU/OS/arch/tags, retry policy, DAG validation, and input dependency digests carried into job configuration
+- **HTTP API**: Adapter listing/detail/discovery, workload submission/list/status/result/cancel endpoints
+- **Dashboard**: "Workload Integrations" section with adapter catalog, live workload progress, result viewer, and cancel action
+- **Example Adapter**: `examples/adapters/batch-text-analysis` with discovery, per-file tasks, worker handler, aggregation, sample data, and plan/submit CLI
+- **Documentation**: `docs/ADAPTER_SDK.md`, `docs/WORKLOAD_RUNTIME.md`, `docs/ADAPTER_DEVELOPMENT.md`
+- **Tests**: SDK unit tests for manifests, registry, plans, assets, runtime, cancellation, ambiguity, and panic recovery; end-to-end integration test through coordinator, SQLite, leases, two logical workers, aggregation, and HTTP API
+- **Lease Reservation Fix**: Anonymous slot reservations now use a per-worker monotonic sequence instead of colliding timestamps, and failed reservation conversion requeues the task instead of stranding it in `LEASED`
+- **Lock-Order Fix**: Aggregation snapshots task counts before locking a job, removing the `job.mu` → `taskQueue.mu` path that deadlocked against lease scheduling's `taskQueue.mu` → `job.mu` order
+
+### Honest Limitations
+- Adapter/runtime state is in memory; coordinator restart resumes tasks but does not automatically re-aggregate in-flight workloads
+- Task DAGs are validated but not execution-gated; dependent tasks are enqueued immediately
+- Per-task resource requirements are validated and stored but not enforced by the M12 scheduler
+- No dynamic `.so`/`.dll` loading; out-of-tree adapters require a worker build that links their handler
+- Asset cache has no garbage collection or quota management
+- Race detector unavailable in the current Windows environment (no 64-bit GCC); race-sensitive verification is not claimed
+
+### Verification
+- `go test ./tests/unit/... -count=1`: PASS
+- `go test ./tests/integration/... -count=1`: PASS
+- `go test ./tests/... -count=1`: PASS
+- `go vet ./...`: PASS
+- `go build ./...`: PASS
+- Benchmark suite runs successfully
 
 ---
 
@@ -363,13 +394,13 @@ func main() {
 
 | Check | M5 | M6 | M7 | M8 | M9 | M10 | M11 | M12 | M13 | M14 |
 |-------|----|----|----|----|----|-----|-----|-----|-----|-----|
-| `go build ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | | | |
-| `go test ./tests/... -count=1` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | | | |
-| `go vet ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | | | |
-| Race tests | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | | | | |
-| Manual E2E | [DONE] | [DONE] | N/A | [DONE] | [DONE] | [DONE] | | | | |
-| Docs updated | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | | | |
-| Physical LAN test | [PENDING] | [PENDING] | N/A | [PENDING] | [PENDING] | [PENDING] | | | | |
+| `go build ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
+| `go test ./tests/... -count=1` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
+| `go vet ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
+| Race tests | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | | |
+| Manual E2E | [DONE] | [DONE] | N/A | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
+| Docs updated | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
+| Physical LAN test | [PENDING] | [PENDING] | N/A | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] | | |
 
 [SKIP] = Requires CGO (not available on Windows build env)  
 [PENDING] = Pending (requires 4 physical laptops)
@@ -378,29 +409,27 @@ func main() {
 
 ## Next Actions
 
-### Immediate (M11 - Real Host/Worker & Cluster Management)
-1. Windows application enumeration (registry, Start Menu, running processes)
-2. Process grouping by application identity
-3. CPU/memory monitoring per process via gopsutil
-4. GPU telemetry where supported (NVIDIA NVML, AMD ADL, Intel Level Zero)
-5. Application status detection (running, idle, busy, foreground)
-5. Host resource reservation for foreground applications
-
-### Short-term (M12 - Universal Workload Runtime & Adapter SDK)
-1. Define stable `ApplicationAdapter` plugin interface
-2. Dynamic loading of `.so`/`.dll` adapters at runtime
-3. Adapter registry and discovery
-4. Sandboxed execution (optional)
-
-### Medium-term (M13 - Security, Permissions & Execution Isolation)
+### Immediate (M13 - Security, Permissions & Execution Isolation)
 1. TLS/mTLS for gRPC (certificate generation, rotation, verification)
 2. Dashboard authentication (API keys, session tokens, OAuth)
 3. Admin API (cluster management, user management, audit logs)
 4. Token rotation (automated expiry and renewal)
-5. Execution isolation (sandboxing, resource limits, namespace separation)
+5. Execution isolation (sandboxing, per-task resource limits, namespace separation)
 6. RBAC (role-based access control)
 
-### Long-term (M14 - M21)
+### Short-term (post-M13)
+1. Dynamic adapter plugin loading where safe (`.so`/`.dll` or out-of-process)
+2. Persist workload runtime metadata to resume aggregation after coordinator restart
+3. DAG-aware task scheduling so dependencies gate execution
+4. Asset distribution from coordinator cache to workers
+5. Physical LAN validation for M6/M11 with four laptops
+
+### Medium-term (M14 desktop, M15 discovery)
+1. Windows desktop app with Wails (tray, auto-start, installer, notifications)
+2. Windows application enumeration, process grouping, per-process metrics, GPU telemetry
+3. Host resource reservation for foreground applications
+
+### Long-term (M16 - M21)
 1. Windows desktop app with Wails (tray, auto-start, installer, notifications)
 2. Application & process discovery (M15)
 3. Workload intelligence & offloading compatibility (M16)

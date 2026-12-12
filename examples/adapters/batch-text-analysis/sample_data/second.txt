@@ -1,0 +1,3 @@
+Distributed workloads run on workers.
+Adapters plan tasks; the coordinator schedules them.
+

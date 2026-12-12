@@ -45,6 +45,8 @@ func BenchmarkTaskLease(b *testing.B) {
 		b.Fatalf("CreateJob failed: %v", err)
 	}
 
+	registerBenchWorkerRange(b, coord, "bench-worker", 100, 1_000_000)
+
 	b.ResetTimer()
 	b.ReportAllocs()
 
@@ -85,6 +87,7 @@ func BenchmarkResultSubmission(b *testing.B) {
 	if err != nil {
 		b.Fatalf("RegisterWorker failed: %v", err)
 	}
+	registerBenchWorker(b, coord, "bench-worker-submit", 10)
 
 	// Pre-create job and lease tasks
 	jobID := "bench-submit-job"
@@ -179,6 +182,9 @@ func BenchmarkConcurrentWorkers(b *testing.B) {
 
 	result := createPiResult(785398, 1000000)
 
+	// Register more workers than RunParallel can create goroutines.
+	registerBenchWorkerRange(b, coord, "bench-worker", 512, 1_000_000)
+
 	b.ResetTimer()
 	b.ReportAllocs()
 
@@ -243,6 +249,7 @@ func BenchmarkTaskQueueDequeue(b *testing.B) {
 // BenchmarkLeaseManagerOperations measures lease creation and validation
 func BenchmarkLeaseManagerOperations(b *testing.B) {
 	coord := setupBenchCoordinator(b)
+	registerBenchWorker(b, coord, "bench-worker-lease", 10)
 
 	jobID := "bench-lease-mgr-job"
 	config := map[string]any{"samples": float64(10000000)}
@@ -275,6 +282,7 @@ func BenchmarkLeaseManagerOperations(b *testing.B) {
 // BenchmarkAggregatorOperations measures job aggregation throughput
 func BenchmarkAggregatorOperations(b *testing.B) {
 	coord := setupBenchCoordinator(b)
+	registerBenchWorker(b, coord, "bench-worker-agg-pre", 10)
 
 	jobID := "bench-agg-job"
 	config := map[string]any{"samples": float64(10000000)}
@@ -313,7 +321,7 @@ func BenchmarkAggregatorOperations(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		t := leased[idx%len(leased)]
 		_, err := coord.Scheduler().SubmitResult(context.Background(), &v1.SubmitResultRequest{
-			WorkerId:        "bench-worker-agg",
+			WorkerId:        "bench-worker-agg-pre",
 			TaskId:          t.taskID,
 			LeaseId:         t.leaseID,
 			Result:          result,
@@ -406,6 +414,7 @@ func BenchmarkSchedulerRecovery(b *testing.B) {
 		}
 
 		// Lease some tasks
+		registerBenchWorkerRange(b, coord, "bench-worker-rec", 50, 1_000_000)
 		for j := 0; j < 50; j++ {
 			resp, err := coord.Scheduler().LeaseTask(context.Background(), &v1.LeaseTaskRequest{
 				WorkerId:           fmt.Sprintf("bench-worker-rec-%d", j),
@@ -470,6 +479,7 @@ func BenchmarkFullJobLifecycle(b *testing.B) {
 		if err := coord.Scheduler().CreateJob(context.Background(), jobID, "monte_carlo_pi", config, int(taskBatchSize)); err != nil {
 			b.Fatalf("CreateJob failed: %v", err)
 		}
+		registerBenchWorker(b, coord, "bench-worker-full", 1_000_000)
 
 		// Complete all tasks
 		for {
@@ -516,6 +526,8 @@ func BenchmarkConcurrentJobs(b *testing.B) {
 	}
 
 	result := createPiResult(785398, 1000000)
+
+	registerBenchWorkerRange(b, coord, "bench-worker-cj", jobCount, 1_000_000)
 
 	b.ResetTimer()
 	b.ReportAllocs()

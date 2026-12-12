@@ -1,0 +1,4 @@
+Hello NEXUS adapter world.
+This file is analyzed by the example adapter.
+Batch text analysis computes counts and frequencies.
+

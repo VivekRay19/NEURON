@@ -39,6 +39,8 @@ The architecture is organized into six layers representing the evolution from cu
 | **Worker** | Independent agent that connects to coordinator, pulls tasks, executes them, returns results |
 | **gRPC/Protobuf** | High-performance binary RPC for worker-coordinator communication |
 | **HTTP/WebSocket** | Dashboard API for job submission, monitoring, and real-time updates |
+| **Adapter SDK** | Public `pkg/adapter` contract for application-specific planning and aggregation |
+| **Workload Runtime** | Converts adapter plans into coordinator jobs and aggregates results |
 | **SQLite** | Persistent storage for jobs, tasks, workers, and execution history |
 
 ### Core Modules (Implemented)
@@ -51,6 +53,8 @@ The architecture is organized into six layers representing the evolution from cu
 | Lease Manager | `internal/coordinator/lease_manager.go` | Lease creation, expiry, renewal, recovery |
 | Aggregator | `internal/coordinator/aggregator.go` | Job progress, result aggregation, persistence |
 | Worker Registry | `internal/coordinator/registry.go` | Worker registration, heartbeats, capacity tracking |
+| Adapter Bridge | `internal/coordinator/planned_job.go` | Planned-job creation, adapter registry/runtime bridge |
+| Adapter HTTP API | `internal/dashboard/adapters.go` | Adapter catalog, discovery, workload endpoints |
 | Config | `internal/coordinator/config.go` | Configuration struct and defaults |
 
 ### Worker Modules (Implemented)
@@ -68,6 +72,7 @@ The architecture is organized into six layers representing the evolution from cu
 |---------|-----------|-------------|
 | Pi | `monte_carlo_pi` | Monte Carlo Pi estimation with checkpointing |
 | Mandelbrot | `mandelbrot` | Fractal tile rendering with HSV coloring |
+| Batch text analysis (example) | `batch-text-analysis-task` | Word/line/character statistics per file, adapter SDK reference |
 
 ---
 
@@ -106,17 +111,23 @@ The following layers represent the architectural evolution from current implemen
 - Application status (running, idle, busy)
 - Supported application registry
 
-### Layer 3 — Workload Intelligence 🟡 PARTIAL / PLANNED
+### Layer 3 — Workload Intelligence 🟡 PARTIAL (SDK implemented in M12)
 
-**Current:** Two built-in workloads (`monte_carlo_pi`, `mandelbrot`) with hardcoded task generation and aggregation.
+**Current (M12):** Built-in `monte_carlo_pi` and `mandelbrot` workloads plus the public adapter SDK for application-specific workloads.
 
-**Planned:**
-- **Application Adapters:** Plugin interface for application-specific workload extraction
-- **Workload Discovery:** Adapters declare task types, input schemas, output schemas
-- **Task Compatibility:** Match tasks to worker capabilities (CPU, memory, GPU, ISAs)
-- **Input Dependencies:** Track file/assets required by tasks
-- **Offloading Eligibility:** Cost model (compute vs. transfer) to decide what to distribute
-- **Expected-Benefit Estimation:** Predict speedup before offloading
+- **Application Adapter SDK:** `pkg/adapter` defines manifests, plans, tasks, resources, dependencies, aggregation, registry, and runtime
+- **Workload Discovery:** Adapters declare discoverable workloads and supported task types
+- **Workload Plans:** Adapters produce explicit task definitions with retry policies, resource metadata, and dependency graphs
+- **Input Dependencies:** SHA-256 verified, content-addressed asset cache with traversal protection
+- **Result Aggregation:** Adapter-defined aggregation after every task reaches a terminal state
+- **Example Integration:** `examples/adapters/batch-text-analysis` (discovery, planning, worker handler, aggregation, CLI)
+
+**Still Planned:**
+- Automatic Windows/macOS/Linux application enumeration and process discovery
+- Task compatibility matching against detailed worker capabilities (ISA, GPU, installed tools)
+- Offloading eligibility cost model (compute vs. transfer)
+- Expected-benefit estimation before offloading
+- DAG-aware scheduling and per-task resource enforcement
 
 ### Layer 4 — Adaptive Scheduling ✅ IMPLEMENTED (M9)
 
@@ -146,19 +157,22 @@ Config{
 - GPU-aware scheduling
 - Manual/hybrid allocation modes
 
-### Layer 5 — Distributed Execution ✅ IMPLEMENTED (M5, M8, M10)
+### Layer 5 — Distributed Execution ✅ IMPLEMENTED (M5, M8, M10, M12)
 
 **Current Implementation:**
 - **Worker-Pull Task Assignment:** Workers request tasks via `LeaseTask`
 - **Lease-Based Fault Tolerance:** Configurable lease duration, expiry, recovery
 - **Task State Machine:** QUEUED → LEASED → COMPLETED/FAILED/CANCELLED
 - **Checkpointing (M10):** `CheckpointableTaskHandler` interface, `SaveCheckpoint` RPC, Monte Carlo Pi implementation
-- **Asset Distribution:** Payload in task, result in response (planned: external asset store)
+- **Adapter Workloads (M12):** Plans submitted through the same queue/lease path, adapter aggregation after terminal task states
+- **Asset Cache (M12):** SHA-256 content-addressed inputs with size limits and traversal protection
 - **Result Validation:** Aggregator verifies task completion, updates job status
 - **Artifact Management:** `job_artifacts` table for images/files
 
 **Planned Evolution:**
-- External asset store (S3-compatible, local file share)
+- External asset store (S3-compatible, local file share) and asset distribution to workers
+- DAG-aware task gating
+- Per-task resource enforcement and sandboxing (M13)
 - Streaming results for long-running tasks
 - GPU task execution support
 
@@ -188,6 +202,7 @@ Config{
 ### HTTP + WebSocket (Dashboard)
 
 - REST endpoints: `/api/jobs`, `/api/workers`, `/api/cluster`, `/api/activity`
+- Adapter/workload endpoints: `/api/adapters`, `/api/adapters/{id}/discover`, `/api/adapters/workloads`, `/api/workloads`, `/api/workloads/{id}`, `/api/workloads/{id}/result`, `/api/workloads/{id}/cancel`
 - WebSocket: `/ws` for real-time state updates
 - Template rendering via `html/template`
 

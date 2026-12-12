@@ -121,50 +121,57 @@ message MandelbrotPayload {
 
 ## Application Adapters
 
-### Interface (Planned M12)
+### Interface (Implemented M12)
+
+The public SDK lives in `pkg/adapter` and is importable outside the NEXUS
+repository.
 
 ```go
 type ApplicationAdapter interface {
-    // Unique identifier for this adapter
-    AdapterID() string
-
-    // Human-readable name
-    DisplayName() string
-
-    // Supported task types this adapter can produce
-    SupportedTaskTypes() []compute.TaskType
-
-    // Discover workloads in the running application
-    Discover(ctx context.Context, appState ApplicationState) ([]DiscoveredWorkload, error)
-
-    // Extract tasks from a discovered workload
-    ExtractTasks(ctx context.Context, workload DiscoveredWorkload) ([]Task, error)
-
-    // Aggregate task results into application-level result
-    AggregateResults(ctx context.Context, results []TaskResult) (ApplicationResult, error)
-
-    // Validate worker compatibility for this adapter's tasks
-    ValidateCompatibility(worker WorkerCapabilities) bool
-
-    // Optional: estimate benefit of offloading
-    EstimateBenefit(workload DiscoveredWorkload, cluster ClusterState) BenefitEstimate
+    Manifest() AdapterManifest
+    OptionalCapabilities() []AdapterCapability
+    Discover(ctx context.Context, scope ApplicationScope) ([]DiscoveredWorkload, error)
+    Plan(ctx context.Context, request WorkloadRequest) (WorkloadPlan, error)
+    Validate(ctx context.Context, plan WorkloadPlan) error
+    AggregateResults(ctx context.Context, plan WorkloadPlan, results []TaskResult) (ApplicationResult, error)
+    OnWorkloadStateChange(ctx context.Context, workloadID string, oldState, newState WorkloadState) error
 }
 ```
 
-### Current Built-in Handlers
+`BaseAdapter` supplies defaults. An adapter produces explicit `TaskDefinition`s
+with task type, payload, resource requirements, retry policy, and optional
+dependency references. The `WorkloadRuntime` validates the plan, submits it
+through `CreatePlannedJob`, polls progress, and calls `AggregateResults` once
+every task is terminal.
+
+See [ADAPTER_SDK.md](ADAPTER_SDK.md), [WORKLOAD_RUNTIME.md](WORKLOAD_RUNTIME.md),
+and [ADAPTER_DEVELOPMENT.md](ADAPTER_DEVELOPMENT.md) for the full contract.
+
+### Current Built-in and Example Handlers
 
 | Handler | Task Types | Description |
 |---------|------------|-------------|
 | `MonteCarloPiHandler` | `monte_carlo_pi` | Parallel Pi estimation with checkpointing |
 | `MandelbrotHandler` | `mandelbrot` | Tile-based fractal rendering |
+| `BatchTextAnalysisTaskHandler` | `batch-text-analysis-task` | Example adapter worker: word/line/character statistics per file |
 
-### Registration (Worker Side)
+### Registration (Coordinator and Worker)
 
 ```go
+// Coordinator: adapter catalog entry.
+if err := coord.RegisterAdapter(batchtext.NewAdapter()); err != nil {
+    log.Fatal().Err(err).Msg("register adapter")
+}
+
+// Worker: execution handler.
 registry := compute.NewRegistry()
 registry.Register(compute.NewMonteCarloPiHandler())
 registry.Register(compute.NewMandelbrotHandler())
+registry.Register(batchtext.NewBatchTextAnalysisTaskHandler())
 ```
+
+There is no second queue: adapter tasks enter the existing `TaskQueue`, are
+leased by workers, retried on failure, and counted by the existing aggregator.
 
 ---
 
@@ -182,19 +189,31 @@ For workloads requiring external assets (textures, models, datasets):
 
 ```go
 type InputDependency struct {
-    Name        string
-    URI         string          // file://, http://, s3://
-    SHA256      string          // integrity verification
-    SizeBytes   int64
-    Required    bool
+    Name      string
+    Path      string // relative path resolved against the asset base directory
+    URL       string // http://, https://, or file://
+    SHA256    string // required lowercase hex digest
+    SizeBytes int64  // optional size check
+    Required  bool
 }
 ```
 
-### Asset Distribution (Planned)
+The M12 `AssetCache` imports local files or downloads URLs, verifies SHA-256 and
+optional size, and stores content by digest at `<root>/<first-two-hex>/<digest>`.
+Path traversal, absolute paths, and unsupported URL schemes are rejected.
+Required dependencies fail submission; optional dependencies are skipped.
 
-- Content-addressed storage (CAS) by SHA256
+### Asset Distribution (Current vs Planned)
+
+**Current (M12):**
+- Content-addressed storage by SHA-256
+- Coordinator-side verification and caching
+- Resolved paths recorded in `ActiveWorkload.ResolvedAssets`
+
+**Planned:**
 - Worker asset cache with LRU eviction
 - Coordinator tracks asset availability per worker
+- Asset transfer protocol and integrity re-verification on workers
 - Pre-fetch assets before task lease
 
 ---
@@ -472,6 +491,18 @@ CREATE TABLE job_artifacts (
 ## Extension Interfaces
 
 ### Adding a New Workload
+
+#### Preferred: application adapter (M12+)
+
+1. **Implement an adapter** using `pkg/adapter` (manifest, plan, validation, aggregation)
+2. **Implement a worker task handler** in `internal/compute` or your adapter package
+3. **Register the adapter** with the coordinator and the handler with workers
+4. **Test** planning, validation, aggregation, and an end-to-end lease/result flow
+5. **Document** required inputs, worker capabilities, and limitations
+
+See [ADAPTER_DEVELOPMENT.md](ADAPTER_DEVELOPMENT.md) for the complete guide.
+
+#### Built-in workload (legacy path)
 
 1. **Define Protobuf messages** in `api/nexus/v1/cluster.proto`
 2. **Regenerate gRPC code**: `protoc ...`

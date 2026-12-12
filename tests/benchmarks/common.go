@@ -1,6 +1,8 @@
 package benchmarks
 
 import (
+	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -69,6 +71,51 @@ func setupFastBenchCoordinator(b *testing.B) *coordinator.Server {
 		time.Sleep(50 * time.Millisecond) // Allow Windows file handle release
 	})
 	return coord
+}
+
+// startBenchCoordinator starts a fast-config coordinator and registers cleanup
+// so the SQLite database is closed before b.TempDir() removes the directory.
+// Without this, Windows keeps the database file open and cleanup fails.
+func startBenchCoordinator(b *testing.B) *coordinator.Server {
+	b.Helper()
+	db, _ := openBenchDB(b)
+	coord := coordinator.NewServer(makeFastBenchConfig(), db)
+	if err := coord.Start(); err != nil {
+		b.Fatalf("Coordinator start failed: %v", err)
+	}
+	b.Cleanup(func() {
+		coord.Shutdown()
+		db.Close()
+		time.Sleep(50 * time.Millisecond) // Allow Windows file handle release
+	})
+	return coord
+}
+
+// registerBenchWorker registers a worker with enough slots for benchmarks that
+// lease without submitting results immediately. LeaseTask requires a
+// registered, online worker.
+func registerBenchWorker(b *testing.B, coord *coordinator.Server, workerID string, slots int32) {
+	b.Helper()
+	response, err := coord.RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:           workerID,
+		Hostname:           "bench-host",
+		CpuCores:           4,
+		MaxConcurrentTasks: slots,
+		AuthToken:          "bench-token",
+	})
+	if err != nil {
+		b.Fatalf("RegisterWorker %s failed: %v", workerID, err)
+	}
+	if !response.Success {
+		b.Fatalf("RegisterWorker %s rejected: %s", workerID, response.Message)
+	}
+}
+
+func registerBenchWorkerRange(b *testing.B, coord *coordinator.Server, prefix string, count int, slots int32) {
+	b.Helper()
+	for i := 0; i < count; i++ {
+		registerBenchWorker(b, coord, fmt.Sprintf("%s-%d", prefix, i), slots)
+	}
 }
 
 func createPiPayload(samples int64) []byte {

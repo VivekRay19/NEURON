@@ -163,10 +163,19 @@ func (s *Scheduler) LeaseTask(ctx context.Context, req *v1.LeaseTaskRequest) (*v
 
 	// Convert anonymous reservation to lease-specific reservation
 	if !s.server.workerRegistry.ConvertReservation(req.WorkerId, anonReservationID, lease.LeaseID) {
-		// This should not happen, but if it does, release the anonymous reservation
+		// This should not happen, but if it does, release the anonymous
+		// reservation and put the task back in the queue. Releasing only the
+		// lease would leave the task stranded in LEASED with no active worker.
 		s.server.workerRegistry.ReleaseAnonymous(req.WorkerId, anonReservationID)
-		// Also release the lease since we couldn't reserve the slot
 		s.server.leaseManager.ReleaseLease(lease.LeaseID)
+		if status, requeued := s.server.taskQueue.RequeueTask(task.TaskID, "slot reservation conversion failed"); !requeued {
+			log.Error().
+				Str("worker_id", req.WorkerId).
+				Str("task_id", task.TaskID).
+				Str("lease_id", lease.LeaseID).
+				Str("status", string(status)).
+				Msg("Failed to convert reservation and could not requeue task")
+		}
 		log.Error().Str("worker_id", req.WorkerId).Str("lease_id", lease.LeaseID).Msg("Failed to convert reservation to lease")
 		return &v1.LeaseTaskResponse{
 			HasTask:      false,
