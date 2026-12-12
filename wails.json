@@ -1,9 +1,10 @@
 {
   "name": "NEXUS",
   "outputfilename": "nexus-desktop",
-  "frontend:install": "npm install",
-  "frontend:build": "npm run build",
-  "frontend:dev:watcher": "npm run dev",
+  "binary": "main.go",
+  "frontend:install": "powershell -Command \"cd desktop/frontend; npm install\"",
+  "frontend:build": "powershell -Command \"cd desktop/frontend; npm run build\"",
+  "frontend:dev:watcher": "powershell -Command \"cd desktop/frontend; npm run dev\"",
   "frontend:dev:serverUrl": "auto",
   "author": {
     "name": "Vivek Ray",

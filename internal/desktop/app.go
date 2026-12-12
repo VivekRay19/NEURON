@@ -14,9 +14,12 @@ import (
 	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
 	"github.com/rs/zerolog/log"
+	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/menu/keys"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 )
 
 //go:embed all:assets
@@ -58,14 +61,6 @@ func (a *App) Run(ctx context.Context) error {
 	// Update context
 	a.ctx = ctx
 
-	// Create menu
-	a.createMenu()
-
-	// Set up runtime event handlers
-	wailsRuntime.EventsOn(ctx, "desktop:shutdown", func(data ...interface{}) {
-		a.Shutdown()
-	})
-
 	// Start the application
 	go func() {
 		<-ctx.Done()
@@ -78,6 +73,14 @@ func (a *App) Run(ctx context.Context) error {
 // Startup is called when the app starts
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+
+	// Create menu
+	a.createMenu()
+
+	// Set up runtime event handlers
+	wailsRuntime.EventsOn(ctx, "desktop:shutdown", func(data ...interface{}) {
+		a.Shutdown(ctx)
+	})
 
 	// Set up single instance check
 	a.setupSingleInstance()
@@ -100,7 +103,7 @@ func (a *App) Startup(ctx context.Context) {
 }
 
 // Shutdown gracefully shuts down the application
-func (a *App) Shutdown() {
+func (a *App) Shutdown(ctx context.Context) {
 	log.Info().Msg("Shutting down NEXUS desktop application")
 	a.service.Shutdown()
 	a.cancel()
@@ -427,4 +430,31 @@ func (a *App) ShowNotification(title, message string) {
 		"title":   title,
 		"message": message,
 	})
+}
+
+// RunDesktop runs the NEXUS desktop application
+func RunDesktop(service *Service) error {
+	app := NewApp(service)
+	opts := &options.App{
+		Title:             "NEXUS Desktop",
+		Width:             1280,
+		Height:            800,
+		MinWidth:          800,
+		MinHeight:         600,
+		AssetServer: &assetserver.Options{
+			Assets: assets,
+		},
+		Menu:              app.menu,
+		OnStartup:         app.Startup,
+		OnDomReady:        app.OnDomReady,
+		OnShutdown:        app.Shutdown,
+		OnBeforeClose:     app.OnWindowClose,
+		Bind: []interface{}{
+			app,
+		},
+		DisableResize: false,
+		Fullscreen:    false,
+		Frameless:     false,
+	}
+	return wails.Run(opts)
 }
