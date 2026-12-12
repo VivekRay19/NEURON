@@ -1,0 +1,112 @@
+{
+  "name": "NEXUS",
+  "outputfilename": "nexus-desktop",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Vivek Ray",
+    "email": "vivekray19@example.com"
+  },
+  "info": {
+    "companyName": "NEXUS",
+    "productName": "NEXUS Desktop",
+    "productVersion": "0.13.0",
+    "copyright": "Copyright © 2026 Vivek Ray. All rights reserved.",
+    "comments": "NEXUS Distributed Computing Platform - Desktop Application"
+  },
+  "windows": {
+    "webviewInstallMode": {
+      "mode": "download",
+      "silent": true
+    },
+    "nsis": {
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "licenseFile": "LICENSE",
+      "headerImage": "build/header.bmp",
+      "welcomeImage": "build/welcome.bmp",
+      "enableWebViewInstall": true,
+      "webView2Version": "1.0.1724.37",
+      "allowElevatedProcess": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "NEXUS",
+      "uninstallDisplayName": "NEXUS",
+      "uninstallDisplayIcon": "build/icon.ico",
+      "allowToChangeInstallationDirectory": true,
+      "installerIconUrl": "",
+      "uninstallerIconUrl": "",
+      "installerHeaderIconUrl": "",
+      "licenseFileUrl": "",
+      "headerImageUrl": "",
+      "welcomeImageUrl": "",
+      "multiUser": false,
+      "perMachine": true,
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createUninstallRegKey": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true
+    }
+  },
+  "mac": {
+    "appIcon": "build/icon.icns",
+    "category": "public.app-category.developer-tools",
+    "minimumSystemVersion": "10.15",
+    "signing": {
+      "identity": "",
+      "provisioningProfile": ""
+    },
+    "hardenedRuntime": true,
+    "gatekeeperAssess": false,
+    "entitlements": "build/entitlements.plist",
+    "parentalControl": false,
+    "updateUrl": "https://github.com/VivekRay19/NEXUS/releases",
+    "supportUrl": "https://github.com/VivekRay19/NEXUS",
+    "privacyUrl": "https://github.com/VivekRay19/NEXUS"
+  },
+  "linux": {
+    "icon": "build/icon.png",
+    "category": "Development",
+    "maintainer": "Vivek Ray <vivekray19@example.com>",
+    "license": "MIT",
+    "depends": [
+      "libwebkit2gtk-4.0-37",
+      "libgtk-3-0",
+      "libayatana-appindicator3-1",
+      "librsvg2-2"
+    ],
+    "recommends": [],
+    "suggests": [],
+    "conflicts": [],
+    "provides": [],
+    "replaces": [],
+    "section": "devel",
+    "priority": "optional",
+    "homepage": "https://github.com/VivekRay19/NEXUS",
+    "description": "NEXUS Distributed Computing Platform - Desktop Application",
+    "vendor": "NEXUS",
+    "architecture": "amd64",
+    "section": "devel",
+    "priority": "optional"
+  },
+  "updater": {
+    "active": true,
+    "endpoint": "https://github.com/VivekRay19/NEXUS/releases",
+    "pubkey": "",
+    "checkInterval": 86400,
+    "verifySignature": true
+  },
+  "bundle": {
+    "webview2": {
+      "version": "1.0.1724.37",
+      "bootstrapperUrl": "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+      "installMode": "download",
+      "silent": true
+    }
+  }
+}
