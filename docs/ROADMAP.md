@@ -1,0 +1,314 @@
+# NEXUS Roadmap
+
+## Target Milestones
+
+| Milestone | Objective | Status |
+|---|---|---|
+| M5 | Cluster stability and dashboard reliability | ✅ Complete |
+| M6 | Multi-worker cluster readiness and validation | 🟡 Partial (physical validation pending) |
+| M7 | Benchmarking and performance measurement | ✅ Complete |
+| M8 | Distributed Mandelbrot workload | ✅ Complete |
+| M9 | Advanced scheduling and resource-aware matching | ✅ Complete |
+| M10 | Fault tolerance and checkpoint recovery | ✅ Complete |
+| M11 | Real host/worker and cluster management | 🟡 Planned |
+| M12 | Universal workload runtime and application adapter SDK | 🟡 Planned |
+| M13 | Security, permissions and execution isolation | 🟡 Planned |
+| M14 | Desktop application | 🟡 Planned |
+| M15 | Application and process discovery | 🟡 Planned |
+| M16 | Workload intelligence and offloading compatibility | 🟡 Planned |
+| M17 | System-wide automatic, manual and hybrid distribution | 🟡 Planned |
+| M18 | Native application integrations | 🟡 Planned |
+| M19 | Distributed image and 3D rendering | 🟡 Planned |
+| M20 | Distributed video rendering | 🟡 Planned |
+| M21 | Distributed AI workloads | 🟡 Planned |
+
+---
+
+## Milestone Details
+
+### M5: Cluster Stability and Dashboard Reliability ✅ COMPLETE
+
+**Verified Implementation:**
+- Core coordinator rewrite with proper lifecycle management
+- Job state machine: QUEUED → RUNNING → COMPLETED/FAILED/CANCELLED
+- Cancellation releases leases, rejects late results
+- Idempotent duplicate result handling
+- Startup recovery: expired leases requeued, counters reconciled
+- SQLite single-connection deadlock fixes
+- Real CPU/memory metrics via gopsutil v4
+- 9 new reliability tests + WebSocket test
+
+**Tests:** `go test ./tests/unit/... -run "TestJobLifecycle|TestCancel|TestDuplicate|TestRestart" -v`
+
+---
+
+### M6: Multi-Worker Cluster Readiness and Validation 🟡 PARTIAL
+
+**Verified Implementation:**
+- Welcome screen with role selection
+- Coordinator Setup Wizard (4 steps)
+- Worker Setup Wizard (4 steps with mDNS discovery)
+- Real-time cluster dashboard with WebSocket
+- Process management (start/stop/restart via UI)
+- Embedded assets (HTMX + Alpine.js) — single binary deployment
+- mDNS/DNS-SD coordinator discovery
+
+**Physical Validation Required:**
+- LAN-01: Coordinator + 1 physical worker [PENDING]
+- LAN-02: Coordinator + 2 physical workers [PENDING]
+- LAN-03: Coordinator + 3 physical workers [PENDING]
+- LAN-04: Worker Wi-Fi disconnect/reconnect [PENDING]
+- LAN-05: Worker process crash mid-job [PENDING]
+- LAN-06: Coordinator restart with active jobs [PENDING]
+- LAN-07: Invalid authentication token [PENDING]
+- LAN-08: Worker registration with duplicate ID [PENDING]
+- LAN-09: Large distributed Monte Carlo Pi (60M samples) [PENDING]
+- LAN-10: Simultaneous task requests [PENDING]
+
+**Requirements:** 4 Windows laptops on same trusted Wi-Fi, firewall rule for port 50051 (Private, LocalSubnet)
+
+---
+
+### M7: Benchmarking and Performance Measurement ✅ COMPLETE
+
+**Verified Implementation:**
+- Coordinator benchmarks (12): Job creation, task leasing, result submission, concurrent workers, queue operations, lease management, aggregation, worker registration, heartbeat processing, scheduler recovery, database operations, full job lifecycle
+- Worker benchmarks (5): Monte Carlo Pi computation at various scales, cancellation handling, math operations
+- Integration benchmarks (6): Single/multi-worker end-to-end, large jobs, failure handling, coordinator restart recovery, network latency simulation
+- Benchmark runner script (`scripts/run-benchmarks.ps1`)
+- Documentation (`docs/BENCHMARKS.md`)
+
+**Run:** `cd tests/benchmarks && go test -bench=. -benchmem -count=1`
+
+---
+
+### M8: Distributed Mandelbrot Workload ✅ COMPLETE
+
+**Verified Implementation:**
+- Task generation in `scheduler.go`: `createMandelbrotTasks()` dividing image into configurable tiles
+- Compute handler in `internal/compute/mandelbrot/mandelbrot.go`: `Execute()` rendering tiles with smooth HSV coloring
+- Result aggregation in `aggregator.go`: `aggregateMandelbrot()` combining tiles into final image
+- Worker integration: Mandelbrot handler registered in worker
+- Tests updated: `TestUnsupportedWorkloadRejection` and `TestAPIWorkloadRejection` accept mandelbrot
+
+**Validation:** Manual E2E: 800x600 Mandelbrot (16 tiles) completed successfully in ~6 seconds across 2 workers
+
+---
+
+### M9: Advanced Scheduling and Resource-Aware Matching ✅ COMPLETE
+
+**Verified Implementation:**
+- **Fair-Share Scheduling:** Weighted Deficit Round Robin with virtual runtime tracking
+- **Priority Aging:** Lower-priority jobs age up over time (cap at 10), only newly-eligible intervals counted
+- **Resource-Aware Matching:** Worker suitability scoring (0-100) based on available slots, CPU/memory utilization, CPU cores
+- **Lease-Specific Reservations:** Atomic per-lease reservations with heartbeat reconciliation (prevents double-counting)
+- **Persistence:** Virtual runtime, LastScheduledAt, EffectivePriority, ShareWeight persisted per task assignment
+- **Dashboard:** Priority (0-10) and Share Weight (1-10) inputs; job cards show priority, effective priority, share weight, queue wait time
+
+**Tests:** 6 fair-share/priority aging tests in `tests/unit/scheduler_fairshare_test.go`
+
+---
+
+### M10: Fault Tolerance and Checkpoint Recovery ✅ COMPLETE
+
+**Verified Implementation:**
+- **Lease Reliability:** `CreateLease()` returns nil on DB failure; `RenewLease()` validates expiration; `RenewWorkerLeases()` returns acknowledged renewals with persistence errors surfaced
+- **Lease Fencing:** Lease IDs as fencing tokens; `ValidateLease()` checks ownership and expiration; stale leases rejected on SubmitResult/ReportTaskFailure/SaveCheckpoint
+- **Heartbeat Renewal Protocol:** Workers report active lease IDs; coordinator validates, renews, persists, returns `LeaseRenewal` in response; workers update local lease expiration and use coordinator time
+- **Task Checkpointing:** Backward-compatible `CheckpointableTaskHandler` with `ExecuteWithCheckpoint(ctx, payload, checkpoint, reporter)`; SQLite columns for checkpoint_data, version, sequence, updated_at; max 1MB checkpoint size; monotonically increasing sequence numbers
+- **Monte Carlo Pi Checkpointing:** Deterministic RNG replay from seed; saves next_sample + points_inside every 100k samples; resumes correctly after worker failure — no duplicate samples counted
+- **Checkpoint gRPC:** `SaveCheckpoint` RPC with worker_id, task_id, lease_id, sequence, version, data; coordinator validates ownership, sequence monotonicity, size limits
+- **Network Partition Handling:** Worker stops task requests on disconnect; continues only while lease valid; exponential backoff reconnect; coordinator marks suspect→offline, recovers leases via `ExpireWorkerLeases()`, preserves checkpoints
+- **Stale Worker Fencing:** New lease invalidates old; `ValidateLease()` rejects expired/foreign leases; `CheckWorkerLeases()` returns expired for heartbeat rejection
+- **Faster Dead Worker Detection:** `checkWorkerHealth()` uses consistent snapshots; immediate lease recovery on offline detection; no double requeue; atomic reservation release
+- **Coordinator Restart Recovery:** Startup loads workers/leases/tasks/jobs; `RecoverNow()` expires stale leases; `ReconcileJobs()` rebuilds counters; completed tasks preserved; checkpoints preserved
+- **Dashboard:** Worker cards show status (online/suspect/offline), last heartbeat, active leases, recovered tasks; job cards show attempt/max_attempts, last failure, checkpoint availability, recovery status; activity events for suspect/offline, lease renew/expire, task requeue/recover, checkpoint save/restore, stale rejection, job recovery
+
+---
+
+### M11: Real Host/Worker and Cluster Management 🟡 PLANNED
+
+**Objectives:**
+- Host application discovery (Layer 2)
+- Real-time host resource monitoring (CPU, memory, GPU)
+- Worker capability advertisement (ISAs, GPU, specialized hardware)
+- Cluster membership management (join, leave, health)
+- Resource reservation for host foreground applications
+- Manual workload allocation controls
+
+**Dependencies:** M10 complete, Layer 2 design finalized
+
+---
+
+### M12: Universal Workload Runtime and Application Adapter SDK 🟡 PLANNED
+
+**Objectives:**
+- Define stable `ApplicationAdapter` plugin interface
+- Dynamic loading of `.so`/`.dll` adapters at runtime
+- Adapter registry and discovery
+- Sandboxed execution (optional)
+- Workload versioning and compatibility
+- SDK documentation and examples
+
+**Interfaces to Define:**
+```go
+type ApplicationAdapter interface {
+    Discover() ([]DiscoveredWorkload, error)
+    ExtractTasks(appState ApplicationState) ([]Task, error)
+    AggregateResults(taskResults []TaskResult) (ApplicationResult, error)
+    ValidateCompatibility(worker WorkerCapabilities) bool
+}
+```
+
+---
+
+### M13: Security, Permissions and Execution Isolation 🟡 PLANNED
+
+**Objectives:**
+- TLS/mTLS for gRPC (certificate generation, rotation, verification)
+- Dashboard authentication (API keys, session tokens, OAuth)
+- Admin API (cluster management, user management, audit logs)
+- Token rotation (automated expiry and renewal)
+- Execution isolation (sandboxing, resource limits, namespace separation)
+- RBAC (role-based access control)
+
+---
+
+### M14: Desktop Application 🟡 PLANNED
+
+**Objectives:**
+- Framework selection (Wails v2 or Tauri v2)
+- Embedded coordinator binary
+- System tray with status icon
+- Windows auto-start registration
+- MSIX/NSIS installer
+- Built-in update mechanism
+- Native notifications (job completion, worker status)
+
+---
+
+### M15: Application and Process Discovery 🟡 PLANNED
+
+**Objectives:**
+- Windows application enumeration (registry, Start Menu, running processes)
+- Process grouping by application identity
+- CPU/memory monitoring per process
+- GPU telemetry where supported (NVIDIA NVML, AMD ADL, Intel Level Zero)
+- Application status detection (running, idle, busy, foreground)
+- Supported application registry with version detection
+
+---
+
+### M16: Workload Intelligence and Offloading Compatibility 🟡 PLANNED
+
+**Objectives:**
+- Application adapter framework (from M12)
+- Workload discovery: adapters declare task types, input/output schemas
+- Task compatibility matching: CPU features, memory, GPU, specialized ISAs
+- Input dependency tracking: files, assets, environment required
+- Offloading eligibility: cost model (compute intensity vs. transfer cost)
+- Expected-benefit estimation: predict speedup before committing to distribution
+
+---
+
+### M17: System-wide Automatic, Manual and Hybrid Distribution 🟡 PLANNED
+
+**Objectives:**
+- **Manual Mode:** User selects specific applications to accelerate
+- **Automatic Mode:** NEXUS monitors all supported applications, distributes eligible work
+- **Hybrid Mode:** User preferences + dynamic allocation based on real-time capacity
+- Host resource protection: reserve capacity for foreground applications
+- Network-aware scheduling: account for transfer costs
+- Dynamic rebalancing: migrate work when worker conditions change
+
+---
+
+### M18: Native Application Integrations 🟡 PLANNED
+
+**Priority Applications:**
+
+| Application | Workload Type | Integration Approach |
+|-------------|---------------|---------------------|
+| Blender | 3D rendering (tiles, frames) | Python API, render farm protocol |
+| DaVinci Resolve / Premiere | Video encoding (frames) | Panel/plugin, frame server |
+| FFmpeg | Video/audio transcoding | Argument-parallel, filter graph splitting |
+| Python (PyTorch/TensorFlow) | AI inference, training | Custom operators, data parallelism |
+| VS Code / JetBrains | Build, test parallelization | Task API, custom runners |
+
+---
+
+### M19: Distributed Image and 3D Rendering 🟡 PLANNED
+
+**Objectives:**
+- Renderer detection (Blender, Cycles, Eevee, Octane, Redshift)
+- Blender executable configuration & version detection
+- Render configuration validation
+- Scene asset management (textures, models, caches)
+- Render task generation (frame-based, tile-based, sample-based)
+- Worker compatibility checks (GPU, VRAM, CUDA/OptiX support)
+- Render output collection & validation
+- Final artifact storage
+
+---
+
+### M20: Distributed Video Rendering 🟡 PLANNED
+
+**Objectives:**
+- Video project configuration (Blender project, frame range, frame rate, resolution)
+- Render engine, samples, output format
+- Video codec, container, audio input
+- Frame distribution (individual frames or frame ranges as tasks)
+- Scheduler allocates work by worker capacity
+- Frame dependency handling (physics, particles, caches)
+- FFmpeg assembly of frame sequence
+- Frame validation (dimensions, format, ordering)
+- Encoding with configured codec/container
+- Audio inclusion when configured
+
+---
+
+### M21: Distributed AI Workloads 🟡 PLANNED
+
+**Objectives:**
+- Independent tasks across workers (different prompts/batches)
+- GPU memory discovery & inference runtime detection
+- Model compatibility validation (ONNX, TensorRT, PyTorch, TensorFlow)
+- Open-source models/runtimes only
+- Model asset management & caching
+- Explicit user approval for large model downloads
+- Distributed inference (data parallelism)
+- Feasibility investigation for distributed training (future)
+
+**Acceptance Criteria:**
+- Independent AI generation tasks across compatible workers
+- Distributed model inference investigated after independent execution is reliable
+- Clear distinction between prototype and production-ready distributed AI
+
+---
+
+## Verification Status
+
+| Check | M5 | M6 | M7 | M8 | M9 | M10 | M11+ |
+|-------|----|----|----|----|----|-----|------|
+| `go build ./...` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| `go test ./tests/unit/... -count=1` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| `go test ./tests/integration/... -count=1` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| `go vet ./...` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Race tests | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | — |
+| Physical LAN test | ❌ | ❌ | N/A | ❌ | ❌ | ❌ | — |
+| Docs updated | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+
+**Race Detector Note:** Cannot run on Windows development environment — requires 64-bit GCC toolchain (`cc1.exe: sorry, unimplemented: 64-bit mode not compiled in`). Documented limitation.
+
+---
+
+## Next Actions Priority
+
+1. **M6 Physical Validation** — Complete LAN tests with 4 laptops
+2. **M11 Host/Worker Management** — Application discovery, resource monitoring
+3. **M12 Adapter SDK** — Stable plugin interface for application integrations
+4. **M13 Security** — TLS/mTLS, dashboard auth, audit logging
+5. **M14 Desktop App** — Wails wrapper with embedded coordinator
+6. **M15-16 Discovery & Intelligence** — Application enumeration, workload extraction
+7. **M17-18 Distribution Modes & Integrations** — Automatic/hybrid modes, Blender/FFmpeg adapters
+8. **M19-21 Rendering & AI** — Blender, video, AI workload implementations

@@ -1,0 +1,39 @@
+{{define "worker-card"}}
+<article class="worker-card">
+  <div class="worker-card-header">
+    <div class="worker-info">
+      <p class="worker-name">{{.Name}}</p>
+      <p class="worker-hostname">{{.Hostname}}</p>
+    </div>
+    <div class="worker-status {{.Status | lower}}" role="status" aria-label="Worker status: {{.Status}}">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>{{.Status}}</span>
+    </div>
+  </div>
+  
+  <div class="worker-metrics">
+    <div class="metric">
+      <p class="metric-value {{if eq .CPU -1}}unavailable{{end}}">{{if eq .CPU -1}}N/A{{else}}{{.CPU}}%{{end}}</p>
+      <p class="metric-label">CPU</p>
+    </div>
+    <div class="metric">
+      <p class="metric-value">{{.MaxConcurrentTasks}}</p>
+      <p class="metric-label">Slots</p>
+    </div>
+    <div class="metric">
+      <p class="metric-value">{{.ActiveTaskCount}}</p>
+      <p class="metric-label">Tasks</p>
+    </div>
+  </div>
+  
+  <div class="mt-4 pt-4 border-t border-slate-200 flex items-center justify-between">
+    <div class="flex items-center gap-2 text-sm text-slate-500">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+      <span>{{.LastHeartbeatFormatted}}</span>
+    </div>
+    <button class="btn btn-ghost btn-sm btn-icon" hx-get="/api/workers/{{.ID}}/details" hx-target="#modal-container" hx-swap="innerHTML" aria-label="View details for {{.Name}}">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 5.943 7.523 0 12 0c4.478 0 8.268 5.943 11.095 12M12 18.81A8.114 8.114 0 0112 19.598"></path></svg>
+    </button>
+  </div>
+</article>
+{{end}}

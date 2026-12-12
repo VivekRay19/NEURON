@@ -1,0 +1,919 @@
+package coordinator
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/nexus/api/nexus/v1"
+	"github.com/rs/zerolog/log"
+	"google.golang.org/protobuf/proto"
+)
+
+// TaskStatus represents the status of a task.
+type TaskStatus string
+
+const (
+	TaskStatusQueued    TaskStatus = "QUEUED"
+	TaskStatusLeased    TaskStatus = "LEASED"
+	TaskStatusCompleted TaskStatus = "COMPLETED"
+	TaskStatusFailed    TaskStatus = "FAILED"
+	TaskStatusCancelled TaskStatus = "CANCELLED"
+)
+
+var (
+	// ErrTaskNotFound is returned when a task no longer exists.
+	ErrTaskNotFound = errors.New("task not found")
+	// ErrTaskNotLeased is returned when a result arrives for a task that is not leased.
+	ErrTaskNotLeased = errors.New("task not in leased state")
+	// ErrLeaseMismatch is returned when a result arrives with the wrong lease.
+	ErrLeaseMismatch = errors.New("lease mismatch")
+	// ErrTaskAlreadyCompleted indicates that a duplicate result arrived for a task
+	// that was already completed.
+	ErrTaskAlreadyCompleted = errors.New("task already completed")
+)
+
+// Task represents a computational task.
+type Task struct {
+	TaskID          string
+	JobID           string
+	TaskType        string
+	Priority        int
+	Payload         []byte
+	Status          TaskStatus
+	AssignedWorker  string
+	LeaseID         string
+	LeaseExpiresAt  time.Time
+	Attempt         int
+	MaxAttempts     int
+	Result          []byte
+	ExecutionTimeMs int64
+	LastError       string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	// Checkpoint fields (M10)
+	CheckpointData      []byte
+	CheckpointVersion   int32
+	CheckpointSequence  int64
+	CheckpointUpdatedAt time.Time
+}
+
+// TaskCounts holds aggregate task counts for a job.
+type TaskCounts struct {
+	Queued    int
+	Leased    int
+	Completed int
+	Failed    int
+	Cancelled int
+}
+
+// Terminal returns the number of tasks that will not execute again.
+func (c TaskCounts) Terminal() int {
+	return c.Completed + c.Failed + c.Cancelled
+}
+
+// TaskQueue manages the task queue.
+type TaskQueue struct {
+	mu       sync.RWMutex
+	tasks    map[string]*Task
+	jobTasks map[string][]string // jobID -> taskIDs
+	server   *Server
+}
+
+// NewTaskQueue creates a new task queue.
+func NewTaskQueue(server *Server) *TaskQueue {
+	return &TaskQueue{
+		tasks:    make(map[string]*Task),
+		jobTasks: make(map[string][]string),
+		server:   server,
+	}
+}
+
+// EnqueueTask adds a task to the queue.
+func (q *TaskQueue) EnqueueTask(task *Task) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	if task.TaskID == "" {
+		return errors.New("task ID is required")
+	}
+	if _, exists := q.tasks[task.TaskID]; exists {
+		return fmt.Errorf("task already exists: %s", task.TaskID)
+	}
+	if task.Status == "" {
+		task.Status = TaskStatusQueued
+	}
+	if task.MaxAttempts <= 0 {
+		task.MaxAttempts = q.server.config.MaxRetries
+	}
+	if task.CreatedAt.IsZero() {
+		task.CreatedAt = time.Now()
+	}
+	if task.UpdatedAt.IsZero() {
+		task.UpdatedAt = task.CreatedAt
+	}
+
+	q.tasks[task.TaskID] = task
+	q.jobTasks[task.JobID] = append(q.jobTasks[task.JobID], task.TaskID)
+
+	return q.persistTask(task)
+}
+
+// DequeueTask atomically claims a task for a worker. It implements
+// either priority-aware FIFO or weighted fair-share scheduling depending
+// on the configured SchedulingPolicy.
+// When resource scoring is enabled and the worker supports multiple task types,
+// the worker's suitability for each task type is considered.
+func (q *TaskQueue) DequeueTask(workerID string, supportedTypes []string, leaseDuration time.Duration, maxRetries int) (*Task, *Lease, error) {
+	supported := make(map[string]bool, len(supportedTypes))
+	for _, t := range supportedTypes {
+		supported[t] = true
+	}
+
+	q.mu.Lock()
+
+	var candidates []*Task
+	for _, task := range q.tasks {
+		if task.Status != TaskStatusQueued || !supported[task.TaskType] {
+			continue
+		}
+		if task.MaxAttempts > 0 && task.Attempt >= task.MaxAttempts {
+			continue
+		}
+		candidates = append(candidates, task)
+	}
+
+	if len(candidates) == 0 {
+		q.mu.Unlock()
+		return nil, nil, nil
+	}
+
+	// Get scheduling policy
+	policy := q.server.config.SchedulingPolicy
+
+	var task *Task
+	if policy == SchedulingPolicyFairShare {
+		// Fair-share scheduling: group by job, select job with lowest virtual runtime
+		// among jobs with highest effective priority
+		task = q.selectTaskFairShare(candidates, workerID)
+	} else {
+		// Legacy priority-aware FIFO
+		// If resource scoring is enabled and multiple task types are supported,
+		// consider worker suitability
+		if q.server.config.EnableResourceScoring && len(supportedTypes) > 1 {
+			task = q.selectTaskPriorityFIFOWithResource(candidates, workerID)
+		} else {
+			sort.Slice(candidates, func(i, j int) bool {
+				if candidates[i].Priority != candidates[j].Priority {
+					return candidates[i].Priority > candidates[j].Priority
+				}
+				if candidates[i].CreatedAt.Equal(candidates[j].CreatedAt) {
+					return candidates[i].TaskID < candidates[j].TaskID
+				}
+				return candidates[i].CreatedAt.Before(candidates[j].CreatedAt)
+			})
+			task = candidates[0]
+		}
+	}
+
+	if task == nil {
+		q.mu.Unlock()
+		return nil, nil, nil
+	}
+
+	// Verify job is still eligible (not cancelled, etc.)
+	job, ok := q.server.aggregator.GetJob(task.JobID)
+	if !ok {
+		q.mu.Unlock()
+		return nil, nil, nil
+	}
+	job.mu.Lock()
+	if job.Status == JobStatusCancelled {
+		job.mu.Unlock()
+		q.mu.Unlock()
+		return nil, nil, nil
+	}
+	job.mu.Unlock()
+
+	task.Status = TaskStatusLeased
+	task.AssignedWorker = workerID
+	task.Attempt++
+	task.UpdatedAt = time.Now()
+
+	if task.MaxAttempts <= 0 {
+		task.MaxAttempts = maxRetries
+	}
+
+	lease := q.server.leaseManager.CreateLease(
+		task.TaskID,
+		task.JobID,
+		workerID,
+		task.TaskType,
+		task.Payload,
+		task.Attempt,
+		leaseDuration,
+	)
+
+	task.LeaseID = lease.LeaseID
+	task.LeaseExpiresAt = lease.ExpiresAt
+
+	if err := q.updateTask(task); err != nil {
+		q.mu.Unlock()
+		return nil, nil, err
+	}
+
+	attempt := *task
+	q.mu.Unlock()
+
+	// The lease and task are committed; progress and audit writes happen
+	// outside the queue lock to avoid lock-order inversions.
+	q.server.aggregator.MarkJobRunning(task.JobID)
+
+	// Update fair-share state for the job and persist it
+	if policy == SchedulingPolicyFairShare {
+		q.server.scheduler.updateFairShareState(job)
+		// Persist the updated fair-share state (virtual runtime, last scheduled time, effective priority)
+		if err := q.server.aggregator.persistJob(job); err != nil {
+			log.Error().Err(err).Str("job_id", task.JobID).Msg("Failed to persist fair-share state after scheduling")
+		}
+	}
+
+	if err := q.recordTaskAttempt(&attempt, lease, "STARTED", ""); err != nil {
+		log.Debug().Err(err).Str("task_id", task.TaskID).Msg("Failed to record task attempt")
+	}
+
+	log.Info().
+		Str("task_id", task.TaskID).
+		Str("job_id", task.JobID).
+		Str("worker_id", workerID).
+		Str("lease_id", lease.LeaseID).
+		Int("attempt", task.Attempt).
+		Msg("Task leased to worker")
+
+	return task, lease, nil
+}
+
+// selectTaskFairShare selects a task using weighted fair-share scheduling.
+// It groups candidates by job, finds the job with the lowest virtual runtime
+// among those with the highest effective priority, and returns the oldest task from that job.
+// When resource scoring is enabled, it considers worker suitability for the task type.
+func (q *TaskQueue) selectTaskFairShare(candidates []*Task, workerID string) *Task {
+	// Group tasks by job
+	jobTasks := make(map[string][]*Task)
+	for _, task := range candidates {
+		jobTasks[task.JobID] = append(jobTasks[task.JobID], task)
+	}
+
+	if len(jobTasks) == 0 {
+		return nil
+	}
+
+	// Find the highest effective priority among jobs with queued tasks
+	maxEffectivePriority := -1
+	for jobID := range jobTasks {
+		job, ok := q.server.aggregator.GetJob(jobID)
+		if !ok {
+			continue
+		}
+		job.mu.Lock()
+		effPri := job.EffectivePriority
+		job.mu.Unlock()
+		if effPri > maxEffectivePriority {
+			maxEffectivePriority = effPri
+		}
+	}
+
+	// Filter to jobs with the highest effective priority
+	type jobCandidate struct {
+		jobID          string
+		virtualRuntime int64
+		createdAt      time.Time
+		task           *Task
+		suitability    float64 // Worker suitability score for this task type
+	}
+
+	var eligible []jobCandidate
+	for jobID, tasks := range jobTasks {
+		job, ok := q.server.aggregator.GetJob(jobID)
+		if !ok {
+			continue
+		}
+		job.mu.Lock()
+		effPri := job.EffectivePriority
+		vr := job.VirtualRuntime
+		job.mu.Unlock()
+
+		if effPri == maxEffectivePriority {
+			// Find oldest task in this job
+			oldest := tasks[0]
+			for _, t := range tasks {
+				if t.CreatedAt.Before(oldest.CreatedAt) {
+					oldest = t
+				}
+			}
+
+			// Calculate worker suitability for this task type
+			suitability := 50.0 // Neutral default
+			if q.server.config.EnableResourceScoring {
+				suit := q.server.scheduler.scoreWorkerSuitabilityForTask(workerID, oldest.TaskType)
+				suitability = suit.Score
+			}
+
+			eligible = append(eligible, jobCandidate{
+				jobID:          jobID,
+				virtualRuntime: vr,
+				createdAt:      oldest.CreatedAt,
+				task:           oldest,
+				suitability:    suitability,
+			})
+		}
+	}
+
+	if len(eligible) == 0 {
+		return nil
+	}
+
+	// Select job with lowest virtual runtime (has received least service relative to weight)
+	// When resource scoring is enabled, use suitability as a tiebreaker (higher is better)
+	sort.Slice(eligible, func(i, j int) bool {
+		if eligible[i].virtualRuntime != eligible[j].virtualRuntime {
+			return eligible[i].virtualRuntime < eligible[j].virtualRuntime
+		}
+		// Tiebreaker: higher suitability score preferred
+		if q.server.config.EnableResourceScoring {
+			return eligible[i].suitability > eligible[j].suitability
+		}
+		return eligible[i].createdAt.Before(eligible[j].createdAt)
+	})
+
+	return eligible[0].task
+}
+
+// selectTaskPriorityFIFOWithResource selects a task using priority FIFO
+// but considers worker suitability when multiple task types are available.
+func (q *TaskQueue) selectTaskPriorityFIFOWithResource(candidates []*Task, workerID string) *Task {
+	// Group by task type to evaluate suitability per type
+	type taskCandidate struct {
+		task        *Task
+		suitability float64
+	}
+
+	var typedCandidates []taskCandidate
+	for _, task := range candidates {
+		suitability := 50.0 // Neutral default
+		if q.server.config.EnableResourceScoring {
+			suit := q.server.scheduler.scoreWorkerSuitabilityForTask(workerID, task.TaskType)
+			suitability = suit.Score
+		}
+		typedCandidates = append(typedCandidates, taskCandidate{
+			task:        task,
+			suitability: suitability,
+		})
+	}
+
+	// Sort by priority first, then suitability, then creation time
+	sort.Slice(typedCandidates, func(i, j int) bool {
+		if typedCandidates[i].task.Priority != typedCandidates[j].task.Priority {
+			return typedCandidates[i].task.Priority > typedCandidates[j].task.Priority
+		}
+		// Higher suitability preferred
+		if typedCandidates[i].suitability != typedCandidates[j].suitability {
+			return typedCandidates[i].suitability > typedCandidates[j].suitability
+		}
+		if typedCandidates[i].task.CreatedAt.Equal(typedCandidates[j].task.CreatedAt) {
+			return typedCandidates[i].task.TaskID < typedCandidates[j].task.TaskID
+		}
+		return typedCandidates[i].task.CreatedAt.Before(typedCandidates[j].task.CreatedAt)
+	})
+
+	return typedCandidates[0].task
+}
+
+// GetTask returns a copy of a task by ID.
+func (q *TaskQueue) GetTask(taskID string) (*Task, bool) {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+	task, ok := q.tasks[taskID]
+	if !ok {
+		return nil, false
+	}
+	return copyTask(task), true
+}
+
+// CompleteTask marks a task as completed with a result. The returned task is a
+// snapshot that is safe to use after the call.
+func (q *TaskQueue) CompleteTask(taskID, leaseID string, result []byte, executionTimeMs int64) (*Task, error) {
+	q.mu.Lock()
+
+	task, ok := q.tasks[taskID]
+	if !ok {
+		q.mu.Unlock()
+		return nil, fmt.Errorf("%w: %s", ErrTaskNotFound, taskID)
+	}
+	if task.Status == TaskStatusCompleted {
+		q.mu.Unlock()
+		return copyTask(task), ErrTaskAlreadyCompleted
+	}
+	if task.Status != TaskStatusLeased {
+		q.mu.Unlock()
+		return copyTask(task), fmt.Errorf("%w: %s", ErrTaskNotLeased, task.Status)
+	}
+	if task.LeaseID != leaseID {
+		q.mu.Unlock()
+		return copyTask(task), ErrLeaseMismatch
+	}
+
+	previousLeaseID := task.LeaseID
+	task.Status = TaskStatusCompleted
+	task.Result = append([]byte(nil), result...)
+	task.ExecutionTimeMs = executionTimeMs
+	task.LeaseID = ""
+	task.LeaseExpiresAt = time.Time{}
+	task.UpdatedAt = time.Now()
+	snapshot := copyTask(task)
+
+	err := q.updateTask(task)
+	q.mu.Unlock()
+
+	if err != nil {
+		return snapshot, err
+	}
+
+	q.server.leaseManager.ReleaseLease(previousLeaseID)
+	// Release the lease-specific reservation for this worker
+	q.server.workerRegistry.ReleaseLease(task.AssignedWorker, previousLeaseID)
+	attemptRecord := *snapshot
+	attemptRecord.LeaseID = previousLeaseID
+	_ = q.recordTaskAttempt(&attemptRecord, nil, "COMPLETED", "")
+	q.server.aggregator.OnTaskCompleted(task.JobID, snapshot)
+
+	log.Info().
+		Str("task_id", taskID).
+		Str("job_id", task.JobID).
+		Int64("execution_time_ms", executionTimeMs).
+		Msg("Task completed")
+
+	return snapshot, nil
+}
+
+// FailTask marks a task as failed. If retryable and attempts remain, the task
+// is requeued and willRetry is true.
+func (q *TaskQueue) FailTask(taskID, leaseID, errorMsg string, retryable bool) (bool, error) {
+	q.mu.Lock()
+
+	task, ok := q.tasks[taskID]
+	if !ok {
+		q.mu.Unlock()
+		return false, fmt.Errorf("%w: %s", ErrTaskNotFound, taskID)
+	}
+	if task.Status != TaskStatusLeased {
+		q.mu.Unlock()
+		return false, fmt.Errorf("%w: %s", ErrTaskNotLeased, task.Status)
+	}
+	if task.LeaseID != leaseID {
+		q.mu.Unlock()
+		return false, ErrLeaseMismatch
+	}
+
+	previousLeaseID := task.LeaseID
+	previousWorker := task.AssignedWorker
+	task.LastError = errorMsg
+	task.LeaseID = ""
+	task.LeaseExpiresAt = time.Time{}
+	task.UpdatedAt = time.Now()
+
+	retry := retryable && task.Attempt < task.MaxAttempts
+	if retry {
+		task.Status = TaskStatusQueued
+		task.AssignedWorker = ""
+	} else {
+		task.Status = TaskStatusFailed
+	}
+	snapshot := copyTask(task)
+
+	err := q.updateTask(task)
+	q.mu.Unlock()
+
+	if err != nil {
+		return false, err
+	}
+
+	q.server.leaseManager.ReleaseLease(previousLeaseID)
+	// Release the lease-specific reservation for this worker
+	if previousWorker != "" {
+		q.server.workerRegistry.ReleaseLease(previousWorker, previousLeaseID)
+	}
+
+	if retry {
+		_ = q.recordTaskAttempt(snapshot, nil, "RETRY", errorMsg)
+		log.Info().
+			Str("task_id", taskID).
+			Str("job_id", task.JobID).
+			Int("attempt", task.Attempt).
+			Int("max_attempts", task.MaxAttempts).
+			Msg("Task requeued for retry")
+		return true, nil
+	}
+
+	_ = q.recordTaskAttempt(snapshot, nil, "FAILED", errorMsg)
+	q.server.aggregator.OnTaskFailed(task.JobID, snapshot)
+
+	log.Warn().
+		Str("task_id", taskID).
+		Str("job_id", task.JobID).
+		Str("error", errorMsg).
+		Msg("Task failed permanently")
+
+	return false, nil
+}
+
+// RequeueTask requeues a leased task, or marks it failed when attempts are
+// exhausted. It is used when a worker disconnects or a lease expires.
+// It returns the resulting task state and whether the task was requeued.
+func (q *TaskQueue) RequeueTask(taskID, reason string) (TaskStatus, bool) {
+	q.mu.Lock()
+
+	task, ok := q.tasks[taskID]
+	if !ok {
+		q.mu.Unlock()
+		return "", false
+	}
+	if task.Status != TaskStatusLeased {
+		status := task.Status
+		q.mu.Unlock()
+		return status, false
+	}
+
+	// Capture original worker and lease ID BEFORE modifying the task
+	originalWorker := task.AssignedWorker
+	originalLeaseID := task.LeaseID
+
+	task.LastError = reason
+	task.AssignedWorker = ""
+	task.LeaseID = ""
+	task.LeaseExpiresAt = time.Time{}
+	task.UpdatedAt = time.Now()
+
+	requeued := task.Attempt < task.MaxAttempts
+	if requeued {
+		task.Status = TaskStatusQueued
+	} else {
+		task.Status = TaskStatusFailed
+	}
+	snapshot := copyTask(task)
+	err := q.updateTask(task)
+	q.mu.Unlock()
+
+	if err != nil {
+		log.Error().Err(err).Str("task_id", taskID).Msg("Failed to requeue task")
+		return snapshot.Status, false
+	}
+
+	// Release the lease-specific reservation for this worker using captured original values
+	if originalWorker != "" && originalLeaseID != "" {
+		q.server.workerRegistry.ReleaseLease(originalWorker, originalLeaseID)
+	}
+
+	if !requeued {
+		q.server.aggregator.OnTaskFailed(snapshot.JobID, snapshot)
+	}
+	return snapshot.Status, requeued
+}
+
+// CancelJobTasks cancels every queued or leased task for a job. It returns the
+// number of affected tasks and the lease IDs that must be released by the
+// caller.
+func (q *TaskQueue) CancelJobTasks(jobID string) (int, []string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	cancelled := 0
+	var leases []string
+	for _, taskID := range q.jobTasks[jobID] {
+		task, ok := q.tasks[taskID]
+		if !ok {
+			continue
+		}
+		if task.Status != TaskStatusQueued && task.Status != TaskStatusLeased {
+			continue
+		}
+		assignedWorker := task.AssignedWorker
+		leaseID := task.LeaseID
+		if leaseID != "" {
+			leases = append(leases, leaseID)
+		}
+		task.Status = TaskStatusCancelled
+		task.AssignedWorker = ""
+		task.LeaseID = ""
+		task.LeaseExpiresAt = time.Time{}
+		task.UpdatedAt = time.Now()
+		if err := q.updateTask(task); err != nil {
+			log.Error().Err(err).Str("task_id", task.TaskID).Msg("Failed to cancel task")
+			continue
+		}
+		// Release lease-specific reservation if task was leased
+		if assignedWorker != "" && leaseID != "" {
+			q.server.workerRegistry.ReleaseLease(assignedWorker, leaseID)
+		}
+		cancelled++
+	}
+	return cancelled, leases
+}
+
+// GetJobTasks returns copies of all tasks for a job ordered by creation time
+// and task ID.
+func (q *TaskQueue) GetJobTasks(jobID string) []*Task {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+
+	fmt.Printf("GetJobTasks: jobID=%s, jobTasks map has %d entries for this job\n", jobID, len(q.jobTasks[jobID]))
+
+	taskIDs := q.jobTasks[jobID]
+	tasks := make([]*Task, 0, len(taskIDs))
+	for _, id := range taskIDs {
+		fmt.Printf("  Looking up task %s\n", id)
+		if task, ok := q.tasks[id]; ok {
+			fmt.Printf("    Found task: ID=%s, Status=%s\n", task.TaskID, task.Status)
+			tasks = append(tasks, copyTask(task))
+		} else {
+			fmt.Printf("    Task NOT FOUND in tasks map: %s\n", id)
+		}
+	}
+	sort.Slice(tasks, func(i, j int) bool {
+		if tasks[i].CreatedAt.Equal(tasks[j].CreatedAt) {
+			return tasks[i].TaskID < tasks[j].TaskID
+		}
+		return tasks[i].CreatedAt.Before(tasks[j].CreatedAt)
+	})
+	fmt.Printf("GetJobTasks: returning %d tasks\n", len(tasks))
+	return tasks
+}
+
+// GetQueuedTaskCount returns the number of queued tasks for a job.
+func (q *TaskQueue) GetQueuedTaskCount(jobID string) int {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+
+	count := 0
+	for _, id := range q.jobTasks[jobID] {
+		if task, ok := q.tasks[id]; ok && task.Status == TaskStatusQueued {
+			count++
+		}
+	}
+	return count
+}
+
+// GetTaskCounts returns task counts by status for a job.
+func (q *TaskQueue) GetTaskCounts(jobID string) TaskCounts {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+
+	var counts TaskCounts
+	for _, id := range q.jobTasks[jobID] {
+		if task, ok := q.tasks[id]; ok {
+			switch task.Status {
+			case TaskStatusQueued:
+				counts.Queued++
+			case TaskStatusLeased:
+				counts.Leased++
+			case TaskStatusCompleted:
+				counts.Completed++
+			case TaskStatusFailed:
+				counts.Failed++
+			case TaskStatusCancelled:
+				counts.Cancelled++
+			}
+		}
+	}
+	return counts
+}
+
+// LoadTasks loads tasks from the database on startup. Leased tasks without a
+// live lease are returned to the queue so they cannot become orphaned.
+func (q *TaskQueue) LoadTasks() error {
+	rows, err := q.server.db.Query(`
+		SELECT task_id, job_id, assigned_worker, status, lease_id, lease_expires_at,
+		       attempt, max_attempts, task_type, payload_json, result_json,
+		       execution_time_ms, COALESCE(last_error, ''), COALESCE(priority, 0),
+		       created_at, updated_at,
+		       COALESCE(checkpoint_data, ''), COALESCE(checkpoint_version, 0), COALESCE(checkpoint_sequence, 0), COALESCE(checkpoint_updated_at, 0)
+		FROM tasks
+		ORDER BY created_at, task_id
+	`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	// Repairs are written after the result set closes: SQLite is configured
+	// with a single connection, so writing while reading would deadlock.
+	var repairs []*Task
+
+	now := time.Now()
+	rowCount := 0
+	for rows.Next() {
+		rowCount++
+		task := &Task{}
+		var assignedWorker, leaseID, taskType, payloadJSON, resultJSON, lastError, checkpointData sql.NullString
+		var leaseExpiresAt, executionTimeMs, checkpointUpdatedAt sql.NullInt64
+		var createdAt, updatedAt, checkpointVersion, checkpointSequence int64
+
+		if err := rows.Scan(
+			&task.TaskID, &task.JobID, &assignedWorker, &task.Status, &leaseID, &leaseExpiresAt,
+			&task.Attempt, &task.MaxAttempts, &taskType, &payloadJSON, &resultJSON, &executionTimeMs,
+			&lastError, &task.Priority, &createdAt, &updatedAt,
+			&checkpointData, &checkpointVersion, &checkpointSequence, &checkpointUpdatedAt,
+		); err != nil {
+			return err
+		}
+
+		if assignedWorker.Valid {
+			task.AssignedWorker = assignedWorker.String
+		}
+		if leaseID.Valid {
+			task.LeaseID = leaseID.String
+		}
+		if leaseExpiresAt.Valid {
+			task.LeaseExpiresAt = time.UnixMilli(leaseExpiresAt.Int64)
+		}
+		if payloadJSON.Valid {
+			task.Payload = []byte(payloadJSON.String)
+		}
+		if resultJSON.Valid {
+			task.Result = []byte(resultJSON.String)
+		}
+		if taskType.Valid && taskType.String != "" && taskType.String != "unknown" {
+			task.TaskType = taskType.String
+		} else {
+			task.TaskType = extractTaskType(task.Payload)
+		}
+		if executionTimeMs.Valid {
+			task.ExecutionTimeMs = executionTimeMs.Int64
+		}
+		if lastError.Valid {
+			task.LastError = lastError.String
+		}
+		if task.MaxAttempts <= 0 {
+			task.MaxAttempts = q.server.config.MaxRetries
+		}
+		task.CreatedAt = time.UnixMilli(createdAt)
+		task.UpdatedAt = time.UnixMilli(updatedAt)
+
+		// Load checkpoint fields
+		if checkpointData.Valid {
+			task.CheckpointData = []byte(checkpointData.String)
+		}
+		task.CheckpointVersion = int32(checkpointVersion)
+		task.CheckpointSequence = checkpointSequence
+		if checkpointUpdatedAt.Valid && checkpointUpdatedAt.Int64 > 0 {
+			task.CheckpointUpdatedAt = time.UnixMilli(checkpointUpdatedAt.Int64)
+		}
+
+		// A task persisted as LEASED without a usable lease is orphaned. Put it
+		// back in the queue rather than waiting for a worker that may never
+		// return. Tasks that have exhausted their attempts are failed so their
+		// job can be finalized instead of waiting forever.
+		if task.Status == TaskStatusLeased && (task.LeaseID == "" || task.LeaseExpiresAt.IsZero() || now.After(task.LeaseExpiresAt)) {
+			if task.MaxAttempts > 0 && task.Attempt >= task.MaxAttempts {
+				task.Status = TaskStatusFailed
+				if task.LastError == "" {
+					task.LastError = "attempts exhausted during coordinator restart"
+				}
+			} else {
+				task.Status = TaskStatusQueued
+			}
+			task.AssignedWorker = ""
+			task.LeaseID = ""
+			task.LeaseExpiresAt = time.Time{}
+			task.UpdatedAt = now
+			repairs = append(repairs, task)
+		}
+
+		q.tasks[task.TaskID] = task
+		q.jobTasks[task.JobID] = append(q.jobTasks[task.JobID], task.TaskID)
+	}
+
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+
+	fmt.Printf("LoadTasks: scanned %d rows, loaded %d tasks, %d repairs\n", rowCount, len(q.tasks), len(repairs))
+
+	for _, task := range repairs {
+		if err := q.updateTask(task); err != nil {
+			log.Error().Err(err).Str("task_id", task.TaskID).Msg("Failed to repair orphaned task")
+		}
+	}
+
+	return nil
+}
+
+// persistTask saves a task to the database.
+func (q *TaskQueue) persistTask(task *Task) error {
+	result, err := q.server.db.Exec(`
+		INSERT INTO tasks (task_id, job_id, assigned_worker, status, lease_id, lease_expires_at,
+		                  attempt, max_attempts, task_type, priority, payload_json, result_json,
+		                  execution_time_ms, last_error, created_at, updated_at,
+		                  checkpoint_data, checkpoint_version, checkpoint_sequence, checkpoint_updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, task.TaskID, task.JobID, task.AssignedWorker, task.Status, task.LeaseID,
+		nullTime(task.LeaseExpiresAt), task.Attempt, task.MaxAttempts, task.TaskType, task.Priority,
+		string(task.Payload), string(task.Result), task.ExecutionTimeMs, task.LastError,
+		task.CreatedAt.UnixMilli(), task.UpdatedAt.UnixMilli(),
+		task.CheckpointData, task.CheckpointVersion, task.CheckpointSequence, nullTime(task.CheckpointUpdatedAt))
+	if err != nil {
+		return err
+	}
+	rowsAffected, _ := result.RowsAffected()
+	fmt.Printf("persistTask: task_id=%s rows_affected=%d\n", task.TaskID, rowsAffected)
+	return err
+}
+
+// updateTask updates a task in the database.
+func (q *TaskQueue) updateTask(task *Task) error {
+	_, err := q.server.db.Exec(`
+		UPDATE tasks SET assigned_worker=?, status=?, lease_id=?, lease_expires_at=?,
+		                 attempt=?, max_attempts=?, task_type=?, priority=?, payload_json=?,
+		                 result_json=?, execution_time_ms=?, last_error=?, updated_at=?,
+		                 checkpoint_data=?, checkpoint_version=?, checkpoint_sequence=?, checkpoint_updated_at=?
+		WHERE task_id=?
+	`, task.AssignedWorker, task.Status, task.LeaseID, nullTime(task.LeaseExpiresAt),
+		task.Attempt, task.MaxAttempts, task.TaskType, task.Priority, string(task.Payload),
+		string(task.Result), task.ExecutionTimeMs, task.LastError, task.UpdatedAt.UnixMilli(),
+		task.CheckpointData, task.CheckpointVersion, task.CheckpointSequence, nullTime(task.CheckpointUpdatedAt), task.TaskID)
+	return err
+}
+
+// recordTaskAttempt records a task attempt in the database.
+func (q *TaskQueue) recordTaskAttempt(task *Task, lease *Lease, status, errorMsg string) error {
+	attemptID := fmt.Sprintf("attempt-%s-%d-%s", task.TaskID, task.Attempt, status)
+	workerID := task.AssignedWorker
+	leaseID := ""
+	startedAt := task.UpdatedAt
+	if lease != nil {
+		leaseID = lease.LeaseID
+		workerID = lease.WorkerID
+		startedAt = lease.CreatedAt
+	} else if task.LeaseID != "" {
+		leaseID = task.LeaseID
+	}
+	if startedAt.IsZero() {
+		startedAt = task.CreatedAt
+	}
+
+	_, err := q.server.db.Exec(`
+		INSERT OR REPLACE INTO task_attempts
+			(attempt_id, task_id, worker_id, lease_id, status, error_message, started_at, completed_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, attemptID, task.TaskID, workerID, leaseID, status, errorMsg,
+		startedAt.UnixMilli(), time.Now().UnixMilli())
+	return err
+}
+
+// extractTaskType extracts the task type from the payload for legacy rows.
+func extractTaskType(payload []byte) string {
+	var piPayload v1.MonteCarloPiPayload
+	if proto.Unmarshal(payload, &piPayload) == nil && piPayload.Samples > 0 {
+		return "monte_carlo_pi"
+	}
+	var mandelbrotPayload v1.MandelbrotPayload
+	if proto.Unmarshal(payload, &mandelbrotPayload) == nil && mandelbrotPayload.TileWidth > 0 {
+		return "mandelbrot"
+	}
+	var matrixPayload v1.MatrixMultiplyPayload
+	if proto.Unmarshal(payload, &matrixPayload) == nil && matrixPayload.BlockSize > 0 {
+		return "matrix_multiply"
+	}
+	return "unknown"
+}
+
+func copyTask(task *Task) *Task {
+	if task == nil {
+		return nil
+	}
+	clone := *task
+	if task.Payload != nil {
+		clone.Payload = append([]byte(nil), task.Payload...)
+	}
+	if task.Result != nil {
+		clone.Result = append([]byte(nil), task.Result...)
+	}
+	if task.CheckpointData != nil {
+		clone.CheckpointData = append([]byte(nil), task.CheckpointData...)
+	}
+	return &clone
+}
+
+func nullTime(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return t.UnixMilli()
+}

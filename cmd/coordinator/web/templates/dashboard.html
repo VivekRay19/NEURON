@@ -1,0 +1,729 @@
+{{define "content"}}
+<div class="app-layout" x-data="dashboard()" x-init="init()">
+  <!-- Header -->
+  <header class="app-header" role="banner">
+    <div class="header-left">
+      <a href="/dashboard" class="logo" aria-label="NEXUS Dashboard">
+        <div class="logo-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+          </svg>
+        </div>
+        <span>NEXUS</span>
+      </a>
+      
+      <nav class="hidden md:flex items-center gap-1" aria-label="Main navigation">
+        <a href="/dashboard" class="btn btn-ghost btn-sm" aria-current="page">Overview</a>
+        <a href="/dashboard/workers" class="btn btn-ghost btn-sm">Workers</a>
+        <a href="/dashboard/jobs" class="btn btn-ghost btn-sm">Jobs</a>
+      </nav>
+    </div>
+    
+    <div class="header-right">
+      <div class="mode-toggle" @click="$store.dashboard.toggleMode()" :aria-pressed="$store.dashboard.mode === 'advanced'" title="Toggle Advanced Mode">
+        <span class="mode-indicator" :class="{ 'bg-green-500': $store.dashboard.mode === 'simple', 'bg-amber-500': $store.dashboard.mode === 'advanced' }" aria-hidden="true"></span>
+        <span x-text="$store.dashboard.mode === 'simple' ? 'Simple' : 'Advanced'"></span>
+      </div>
+      
+      <div class="flex items-center gap-3">
+        <div class="relative" x-data="{ open: false }">
+          <button @click="open = !open" class="btn btn-ghost btn-sm btn-icon relative" aria-label="Notifications" aria-expanded="false" aria-haspopup="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            <span x-show="$store.dashboard.notifications.length > 0" class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs font-medium rounded-full flex items-center justify-center" x-text="$store.dashboard.notifications.length"></span>
+          </button>
+          
+          <div x-show="open" @click.outside="open = false" x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-75" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" class="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-slate-200 py-2">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h4 class="font-semibold text-slate-900">Notifications</h4>
+              <button @click="clearAll()" class="text-xs text-primary hover:text-primary-hover">Clear all</button>
+            </div>
+            <div class="max-h-64 overflow-y-auto">
+              <template x-for="notification in $store.dashboard.notifications" :key="notification.id">
+                <div class="px-4 py-3 border-b border-slate-100 hover:bg-slate-50" :class="notification.type === 'success' ? 'text-green-800' : notification.type === 'error' ? 'text-red-800' : notification.type === 'warning' ? 'text-amber-800' : 'text-blue-800'">
+                  <p class="text-sm" x-text="notification.message"></p>
+                </div>
+              </template>
+              <div x-show="$store.dashboard.notifications.length === 0" class="px-4 py-6 text-center text-slate-500 text-sm">No notifications</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main" id="app-content" role="main">
+    <!-- Cluster Overview -->
+    <section aria-labelledby="cluster-overview-heading" class="mb-8">
+      <div class="flex items-center justify-between mb-6">
+        <h1 id="cluster-overview-heading" class="text-2xl font-bold text-slate-900">Cluster Overview</h1>
+        <div class="flex items-center gap-3">
+          <span class="px-3 py-1 text-sm font-medium rounded-full" :class="clusterStatus === 'running' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'" x-text="clusterStatus.toUpperCase()"></span>
+        </div>
+      </div>
+
+      <div class="grid grid-4 mb-8" role="region" aria-label="Cluster statistics">
+        <article class="card">
+          <div class="card-body">
+            <p class="text-sm text-slate-500 mb-1">Total Workers</p>
+            <p class="text-3xl font-bold text-slate-900" x-text="totalWorkers"></p>
+            <p class="text-sm text-slate-500 mt-1"><span class="font-medium" x-text="onlineWorkers"></span> online, <span class="font-medium" x-text="offlineWorkers"></span> offline</p>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-body">
+            <p class="text-sm text-slate-500 mb-1">Computing Slots</p>
+            <p class="text-3xl font-bold text-slate-900" x-text="totalSlots"></p>
+            <p class="text-sm text-slate-500 mt-1"><span class="font-medium" x-text="availableSlots"></span> available</p>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-body">
+            <p class="text-sm text-slate-500 mb-1">Active Jobs</p>
+            <p class="text-3xl font-bold text-primary" x-text="activeJobs"></p>
+            <p class="text-sm text-slate-500 mt-1"><span class="font-medium" x-text="completedJobs"></span> completed</p>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-body">
+            <p class="text-sm text-slate-500 mb-1">Cluster Health</p>
+            <p class="text-3xl font-bold" :class="healthScore >= 80 ? 'text-green-600' : healthScore >= 50 ? 'text-amber-600' : 'text-red-600'" x-text="healthScore + '%'"></p>
+            <p class="text-sm text-slate-500 mt-1">Based on worker connectivity</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="grid grid-2 lg:grid-3 gap-6 mb-8">
+        <!-- Submit Job -->
+        <section class="card" aria-labelledby="submit-job-heading">
+          <div class="card-header">
+            <h2 id="submit-job-heading" class="card-title">Submit Job</h2>
+          </div>
+          <div class="card-body">
+            <form class="job-form" @submit.prevent="submitJob">
+              <div class="form-group">
+                <label class="form-label">Workload Type</label>
+                <select class="form-select" name="job_type" x-model="jobType" required>
+                  <option value="monte_carlo_pi">Monte Carlo Pi Estimation</option>
+                </select>
+                <p class="form-hint">Only Monte Carlo Pi is currently implemented</p>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Preset</label>
+                <div class="job-presets" role="group" aria-label="Job size presets">
+                  <button type="button" class="preset-btn" @click="setPreset('quick')" :class="{ active: preset === 'quick' }">Quick Test (1M samples)</button>
+                  <button type="button" class="preset-btn" @click="setPreset('normal')" :class="{ active: preset === 'normal' }">Normal (30M samples)</button>
+                  <button type="button" class="preset-btn" @click="setPreset('large')" :class="{ active: preset === 'large' }">Large (100M samples)</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Total Samples</label>
+                <input type="number" class="form-input" name="samples" x-model.number="samples" min="100000" max="1000000000" required placeholder="30000000">
+                <p class="form-hint">Total random samples across all tasks. Higher = more accurate but slower.</p>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Samples per Task (Batch Size)</label>
+                <input type="number" class="form-input" name="task_batch_size" x-model.number="taskBatchSize" min="10000" max="10000000" required placeholder="1000000">
+                <p class="form-hint">Samples per task. More tasks = better distribution but more overhead.</p>
+              </div>
+
+              <div class="pt-4 border-t border-slate-200 flex justify-end gap-3">
+                <button type="button" class="btn btn-secondary" @click="resetForm()">Reset</button>
+                <button type="submit" class="btn btn-primary" :disabled="submitting">
+                  <span class="loading-spinner mr-2" x-show="submitting" aria-hidden="true"></span>
+                  <span x-show="!submitting">Start Job</span>
+                  <span x-show="submitting">Starting...</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Recent Activity -->
+        <section class="card" aria-labelledby="activity-heading">
+          <div class="card-header">
+            <h2 id="activity-heading" class="card-title">Recent Activity</h2>
+          </div>
+          <div class="card-body p-0">
+            <div class="activity-feed" id="activity-feed">
+              <template x-for="activity in activities" :key="activity.id">
+                <div class="activity-item">
+                  <time class="activity-time" x-text="activity.time"></time>
+                  <div class="activity-content">
+                    <p class="activity-message" x-text="activity.message"></p>
+                    <span class="activity-type" :class="'activity-type-' + activity.type" x-text="activity.type"></span>
+                  </div>
+                </div>
+              </template>
+              <div x-show="activities.length === 0" class="empty-state p-6">
+                <div class="empty-state-icon" aria-hidden="true">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <p class="empty-state-title">No activity yet</p>
+                <p class="empty-state-desc">Submit your first job to see activity here</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Workers Section -->
+      <section id="workers" aria-labelledby="workers-heading" class="mb-8">
+        <div class="flex items-center justify-between mb-6">
+          <h2 id="workers-heading" class="text-xl font-bold text-slate-900">Workers</h2>
+          <div class="flex items-center gap-3">
+            <button class="btn btn-secondary btn-sm" @click="refreshWorkers()" :disabled="refreshing">
+              <span class="loading-spinner mr-2" x-show="refreshing" aria-hidden="true"></span>
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-2 lg:grid-3 gap-4" id="worker-list" x-show="workers.length > 0">
+          <template x-for="worker in workers" :key="worker.id">
+            <article class="worker-card">
+              <div class="worker-card-header">
+                <div class="worker-info">
+                  <p class="worker-name" x-text="worker.name"></p>
+                  <p class="worker-hostname" x-text="worker.hostname"></p>
+                </div>
+                <div class="worker-status" :class="worker.status.toLowerCase()" role="status" :aria-label="'Worker status: ' + worker.status">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span x-text="worker.status"></span>
+                </div>
+              </div>
+              
+              <div class="worker-metrics">
+                <div class="metric">
+                  <p class="metric-value" :class="{ unavailable: worker.cpu === -1 }" x-text="worker.cpu === -1 ? 'N/A' : worker.cpu + '%'"></p>
+                  <p class="metric-label">CPU</p>
+                </div>
+                <div class="metric">
+                  <p class="metric-value" x-text="worker.slots"></p>
+                  <p class="metric-label">Slots</p>
+                </div>
+                <div class="metric">
+                  <p class="metric-value" x-text="worker.activeTasks"></p>
+                  <p class="metric-label">Tasks</p>
+                </div>
+              </div>
+              
+              <div class="mt-4 pt-4 border-t border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-sm text-slate-500">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                  <span x-text="formatTime(worker.lastHeartbeat)"></span>
+                </div>
+                <button class="btn btn-ghost btn-sm btn-icon" @click="viewWorkerDetails(worker)" aria-label="View details for worker">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 5.943 7.523 0 12 0c4.478 0 8.268 5.943 11.095 12M12 18.81A8.114 8.114 0 0112 19.598"></path></svg>
+                </button>
+              </div>
+            </article>
+          </template>
+        </div>
+
+        <div x-show="workers.length === 0" class="empty-state">
+          <div class="empty-state-icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+          </div>
+          <p class="empty-state-title">No workers connected</p>
+          <p class="empty-state-desc">Start a worker on another laptop to join this cluster</p>
+          <a href="/setup/worker" class="btn btn-primary mt-4" hx-get="/setup/worker" hx-target="#app-content" hx-push-url="true">Add Worker</a>
+        </div>
+      </section>
+
+      <!-- Jobs Section -->
+      <section id="jobs" aria-labelledby="jobs-heading">
+        <div class="flex items-center justify-between mb-6">
+          <h2 id="jobs-heading" class="text-xl font-bold text-slate-900">Jobs</h2>
+          <button class="btn btn-secondary btn-sm" @click="refreshJobs()" :disabled="refreshingJobs">
+            <span class="loading-spinner mr-2" x-show="refreshingJobs" aria-hidden="true"></span>
+            Refresh
+          </button>
+        </div>
+
+        <div id="job-list" class="space-y-4">
+          <template x-for="job in jobs" :key="job.id">
+            <article class="card">
+              <div class="card-body">
+                <div class="flex items-start justify-between mb-4">
+                  <div>
+                    <h3 class="font-semibold text-slate-900" x-text="job.type"></h3>
+                    <p class="text-sm text-slate-500 font-mono" x-text="job.id"></p>
+                  </div>
+                  <span class="badge" :class="statusClass(job.status)" x-text="job.status"></span>
+                </div>
+
+                <div class="job-progress mb-4">
+                  <div class="progress-header">
+                    <h4 class="progress-title">Progress</h4>
+                    <div class="progress-stats">
+                      <span class="progress-stat"><span class="progress-stat-value" x-text="job.completed"></span> / <span x-text="job.total"></span> tasks</span>
+                      <span class="progress-stat" x-show="job.failed > 0"><span class="progress-stat-value text-red-600" x-text="job.failed"></span> failed</span>
+                    </div>
+                  </div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" :style="'width: ' + progressPercent(job) + '%'"></div>
+                  </div>
+                  <div class="progress-steps">
+                    <span class="progress-step completed">Queued</span>
+                    <span class="progress-step" :class="job.status === 'RUNNING' ? 'active' : job.status === 'COMPLETED' ? 'completed' : ''">Running</span>
+                    <span class="progress-step" :class="job.status === 'COMPLETED' ? 'completed' : ''">Aggregating</span>
+                    <span class="progress-step" :class="job.status === 'COMPLETED' ? 'completed' : ''">Complete</span>
+                  </div>
+                </div>
+
+                <div x-show="job.result" class="mt-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
+                  <h4 class="font-medium text-slate-900 mb-2">Result</h4>
+                  <div class="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p class="text-slate-500">Pi Estimate</p>
+                      <p class="font-mono font-semibold text-primary" x-text="job.result.pi_estimate || 'N/A'"></p>
+                    </div>
+                    <div>
+                      <p class="text-slate-500">Error</p>
+                      <p class="font-mono font-semibold" :class="job.result.pi_error < 0.001 ? 'text-green-600' : 'text-amber-600'" x-text="job.result.pi_error || 'N/A'"></p>
+                    </div>
+                    <div>
+                      <p class="text-slate-500">Samples</p>
+                      <p class="font-mono font-semibold text-slate-900" x-text="job.result.total_samples || 'N/A'"></p>
+                    </div>
+                    <div>
+                      <p class="text-slate-500">Points Inside</p>
+                      <p class="font-mono font-semibold text-slate-900" x-text="job.result.total_points_inside || 'N/A'"></p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-4 border-t border-slate-200">
+                  <button class="btn btn-ghost btn-sm" @click="viewJobDetails(job)">View Details</button>
+                  <button class="btn btn-danger btn-sm" @click="cancelJob(job.id)" x-show="['QUEUED','PENDING','RUNNING'].includes(job.status)">Cancel</button>
+                </div>
+              </div>
+            </article>
+          </template>
+        </div>
+
+        <div x-show="jobs.length === 0" class="empty-state">
+          <div class="empty-state-icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2v4m-6 10l-3 3m6-3l3 3m-3-3h18"></path></svg>
+          </div>
+          <p class="empty-state-title">No jobs yet</p>
+          <p class="empty-state-desc">Submit your first computing job to get started</p>
+        </div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<script>
+function dashboard() {
+  return {
+    clusterStatus: 'stopped',
+    totalWorkers: 0,
+    onlineWorkers: 0,
+    offlineWorkers: 0,
+    totalSlots: 0,
+    availableSlots: 0,
+    activeJobs: 0,
+    completedJobs: 0,
+    failedJobs: 0,
+    healthScore: 0,
+    workers: [],
+    jobs: [],
+    activities: [],
+    submitting: false,
+    refreshing: false,
+    refreshingJobs: false,
+    preset: 'normal',
+    jobType: 'monte_carlo_pi',
+    samples: 30000000,
+    taskBatchSize: 1000000,
+    socket: null,
+
+    async init() {
+      await this.loadAll();
+      this.startPolling();
+      this.connectWebSocket();
+      this.focusFromPath();
+    },
+
+    async loadAll() {
+      await Promise.all([
+        this.loadCluster(),
+        this.loadWorkers(),
+        this.loadJobs(),
+        this.loadActivity()
+      ]);
+    },
+
+    async loadCluster() {
+      try {
+        const data = await this.fetchJSON('/api/cluster');
+        this.applyCluster(data);
+      } catch (e) {
+        console.error('Failed to load cluster:', e);
+      }
+    },
+
+    applyCluster(data) {
+      if (!data) return;
+      this.totalWorkers = data.total_workers || 0;
+      this.onlineWorkers = data.online_workers || 0;
+      this.offlineWorkers = data.offline_workers || 0;
+      this.totalSlots = data.total_slots || 0;
+      this.availableSlots = data.available_slots || 0;
+      this.activeJobs = data.active_jobs || 0;
+      this.completedJobs = data.completed_jobs || 0;
+      this.failedJobs = data.failed_jobs || 0;
+      this.clusterStatus = this.onlineWorkers > 0 ? 'running' : 'stopped';
+      this.healthScore = this.totalWorkers > 0 ? Math.round((this.onlineWorkers / this.totalWorkers) * 100) : 0;
+    },
+
+    async loadWorkers() {
+      try {
+        const data = await this.fetchJSON('/api/workers');
+        this.workers = (Array.isArray(data) ? data : []).map(this.normalizeWorker);
+      } catch (e) {
+        console.error('Failed to load workers:', e);
+      }
+    },
+
+    async loadJobs() {
+      try {
+        const data = await this.fetchJSON('/api/jobs');
+        this.jobs = (Array.isArray(data) ? data : []).map(this.normalizeJob);
+      } catch (e) {
+        console.error('Failed to load jobs:', e);
+      }
+    },
+
+    async loadActivity() {
+      try {
+        const data = await this.fetchJSON('/api/activity?limit=50');
+        this.activities = (Array.isArray(data) ? data : []).map(entry => ({
+          id: entry.id,
+          time: this.formatClock(entry.timestamp),
+          message: entry.message,
+          type: entry.type,
+          severity: entry.severity
+        }));
+      } catch (e) {
+        console.error('Failed to load activity:', e);
+      }
+    },
+
+    async fetchJSON(url, options) {
+      const response = await fetch(url, options);
+      if (!response.ok) {
+        let message = 'HTTP ' + response.status;
+        try {
+          const body = await response.json();
+          if (body && body.error) message = body.error;
+        } catch (e) { /* not JSON */ }
+        throw new Error(message);
+      }
+      return response.json();
+    },
+
+    normalizeWorker(w) {
+      return {
+        id: w.worker_id,
+        name: w.worker_id,
+        hostname: w.hostname,
+        status: w.status || 'UNKNOWN',
+        cpu: typeof w.cpu_utilization === 'number' ? Math.round(w.cpu_utilization) : -1,
+        memory: typeof w.memory_utilization === 'number' ? Math.round(w.memory_utilization) : -1,
+        cpuCores: w.cpu_cores || 0,
+        slots: w.max_concurrent_tasks || 0,
+        maxConcurrentTasks: w.max_concurrent_tasks || 0,
+        availableSlots: w.available_slots || 0,
+        activeTasks: w.active_tasks || 0,
+        activeTaskIds: Array.isArray(w.active_task_ids) ? w.active_task_ids : [],
+        lastHeartbeat: w.last_heartbeat || 0,
+        registeredAt: w.registered_at || 0
+      };
+    },
+
+    normalizeJob(j) {
+      return {
+        id: j.job_id,
+        type: j.job_type,
+        status: j.status || 'QUEUED',
+        completed: j.completed_tasks || 0,
+        total: j.total_tasks || 0,
+        failed: j.failed_tasks || 0,
+        result: j.result,
+        configuration: j.configuration,
+        lastError: j.last_error || '',
+        createdAt: j.created_at || 0,
+        completedAt: j.completed_at || 0
+      };
+    },
+
+    statusClass(status) {
+      switch (status) {
+        case 'COMPLETED': return 'badge-success';
+        case 'RUNNING': return 'badge-info';
+        case 'QUEUED':
+        case 'PENDING': return 'badge-warning';
+        default: return 'badge-danger';
+      }
+    },
+
+    setPreset(preset) {
+      this.preset = preset;
+      switch (preset) {
+        case 'quick':
+          this.samples = 1000000;
+          this.taskBatchSize = 100000;
+          break;
+        case 'normal':
+          this.samples = 30000000;
+          this.taskBatchSize = 1000000;
+          break;
+        case 'large':
+          this.samples = 100000000;
+          this.taskBatchSize = 2000000;
+          break;
+      }
+    },
+
+    resetForm() {
+      this.setPreset('normal');
+    },
+
+    async submitJob() {
+      this.submitting = true;
+
+      // Send the JSON structure expected by POST /api/jobs
+      const payload = {
+        job_type: this.jobType,
+        config: {
+          samples: Number(this.samples)
+        },
+        task_batch_size: Number(this.taskBatchSize)
+      };
+
+      try {
+        const data = await this.fetchJSON('/api/jobs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        this.$store.dashboard.addNotification('Job queued: ' + data.job_id, 'success');
+        await Promise.all([this.loadJobs(), this.loadCluster(), this.loadActivity()]);
+      } catch (e) {
+        this.$store.dashboard.addNotification('Failed to start job: ' + e.message, 'error');
+      } finally {
+        this.submitting = false;
+      }
+    },
+
+    async refreshWorkers() {
+      this.refreshing = true;
+      await this.loadWorkers();
+      this.refreshing = false;
+    },
+
+    async refreshJobs() {
+      this.refreshingJobs = true;
+      await this.loadJobs();
+      this.refreshingJobs = false;
+    },
+
+    startPolling() {
+      setInterval(() => this.loadAll(), 5000);
+    },
+
+    connectWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+      const ws = new WebSocket(protocol + window.location.host + '/ws');
+      this.socket = ws;
+      ws.onmessage = (event) => {
+        let data;
+        try {
+          data = JSON.parse(event.data);
+        } catch (e) {
+          return;
+        }
+        if (data.type === 'state_update') {
+          this.updateFromWebSocket(data);
+        }
+      };
+      ws.onclose = () => {
+        this.socket = null;
+        setTimeout(() => this.connectWebSocket(), 5000);
+      };
+      ws.onerror = () => {
+        // onclose schedules the reconnect.
+        ws.close();
+      };
+    },
+
+    updateFromWebSocket(data) {
+      if (data.cluster) {
+        this.applyCluster(data.cluster);
+      }
+      if (Array.isArray(data.workers)) {
+        this.workers = data.workers.map(this.normalizeWorker);
+      }
+      if (Array.isArray(data.jobs)) {
+        this.jobs = data.jobs.map(this.normalizeJob);
+      }
+      if (Array.isArray(data.activity)) {
+        this.activities = data.activity.map(entry => ({
+          id: entry.id,
+          time: this.formatClock(entry.timestamp),
+          message: entry.message,
+          type: entry.type,
+          severity: entry.severity
+        }));
+      }
+    },
+
+    progressPercent(job) {
+      if (!job.total || job.total === 0) return 0;
+      return Math.round((job.completed / job.total) * 100);
+    },
+
+    formatClock(timestamp) {
+      if (!timestamp) return '';
+      return new Date(timestamp).toLocaleTimeString();
+    },
+
+    formatTime(timestamp) {
+      if (!timestamp) return 'Never';
+      const date = new Date(timestamp);
+      const now = new Date();
+      const diff = now - date;
+      if (diff < 60000) return 'Just now';
+      if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
+      if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
+      return date.toLocaleDateString();
+    },
+
+    escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    },
+
+    viewWorkerDetails(worker) {
+      const activeTasks = worker.activeTaskIds.length === 0
+        ? '<p class="text-sm text-slate-500">No active tasks</p>'
+        : worker.activeTaskIds.map(id =>
+            `<p class="font-mono text-sm text-slate-900">${this.escapeHtml(id)}</p>`).join('');
+
+      this.$store.modal.show('Worker Details', `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div><p class="text-sm text-slate-500">Worker ID</p><p class="font-mono text-slate-900">${this.escapeHtml(worker.id)}</p></div>
+            <div><p class="text-sm text-slate-500">Hostname</p><p class="font-mono text-slate-900">${this.escapeHtml(worker.hostname)}</p></div>
+            <div><p class="text-sm text-slate-500">Status</p><p class="text-slate-900">${this.escapeHtml(worker.status)}</p></div>
+            <div><p class="text-sm text-slate-500">CPU Cores</p><p class="text-slate-900">${worker.cpuCores}</p></div>
+            <div><p class="text-sm text-slate-500">CPU Usage</p><p class="text-slate-900">${worker.cpu < 0 ? 'N/A' : worker.cpu + '%'}</p></div>
+            <div><p class="text-sm text-slate-500">Memory Usage</p><p class="text-slate-900">${worker.memory < 0 ? 'N/A' : worker.memory + '%'}</p></div>
+            <div><p class="text-sm text-slate-500">Slots</p><p class="text-slate-900">${worker.availableSlots} / ${worker.maxConcurrentTasks} available</p></div>
+            <div><p class="text-sm text-slate-500">Last Heartbeat</p><p class="text-slate-900">${this.escapeHtml(this.formatTime(worker.lastHeartbeat))}</p></div>
+          </div>
+          <div class="pt-4 border-t border-slate-200">
+            <p class="font-medium text-slate-900 mb-2">Active Tasks</p>
+            ${activeTasks}
+          </div>
+        </div>
+      `, '<button class="btn btn-secondary" onclick="Alpine.store(\'modal\').close()">Close</button>');
+    },
+
+    async viewJobDetails(job) {
+      let detail = job;
+      let tasks = [];
+      try {
+        detail = this.normalizeJob(await this.fetchJSON('/api/jobs/' + encodeURIComponent(job.id)));
+        tasks = await this.fetchJSON('/api/jobs/' + encodeURIComponent(job.id) + '/tasks');
+      } catch (e) {
+        this.$store.dashboard.addNotification('Failed to load job details: ' + e.message, 'error');
+        return;
+      }
+
+      const rows = tasks.slice(0, 200).map(task => `
+        <tr class="border-b border-slate-100">
+          <td class="py-1 pr-3 font-mono text-xs">${this.escapeHtml(task.task_id)}</td>
+          <td class="py-1 pr-3 text-xs">${this.escapeHtml(task.status)}</td>
+          <td class="py-1 pr-3 text-xs">${this.escapeHtml(task.assigned_worker || '—')}</td>
+          <td class="py-1 pr-3 text-xs">${task.attempt || 0}/${task.max_attempts || 0}</td>
+          <td class="py-1 text-xs">${this.escapeHtml(task.last_error || '')}</td>
+        </tr>`).join('');
+
+      const result = detail.result ? `
+        <div class="pt-4 border-t border-slate-200">
+          <p class="font-medium text-slate-900 mb-2">Result</p>
+          <pre class="text-xs bg-slate-50 p-3 rounded overflow-auto">${this.escapeHtml(JSON.stringify(detail.result, null, 2))}</pre>
+        </div>` : '';
+
+      const error = detail.lastError ? `
+        <div class="pt-4 border-t border-slate-200">
+          <p class="font-medium text-red-700 mb-2">Last Error</p>
+          <p class="text-sm text-red-600">${this.escapeHtml(detail.lastError)}</p>
+        </div>` : '';
+
+      this.$store.modal.show('Job Details', `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div><p class="text-sm text-slate-500">Job ID</p><p class="font-mono text-sm text-slate-900">${this.escapeHtml(detail.id)}</p></div>
+            <div><p class="text-sm text-slate-500">Type</p><p class="text-slate-900">${this.escapeHtml(detail.type)}</p></div>
+            <div><p class="text-sm text-slate-500">Status</p><p class="text-slate-900">${this.escapeHtml(detail.status)}</p></div>
+            <div><p class="text-sm text-slate-500">Progress</p><p class="text-slate-900">${detail.completed} / ${detail.total} completed, ${detail.failed} failed</p></div>
+          </div>
+          ${result}
+          ${error}
+          <div class="pt-4 border-t border-slate-200">
+            <p class="font-medium text-slate-900 mb-2">Tasks (${tasks.length})</p>
+            <div class="max-h-64 overflow-auto">
+              <table class="w-full text-left">
+                <thead><tr class="border-b border-slate-200">
+                  <th class="py-1 pr-3 text-xs text-slate-500">Task</th>
+                  <th class="py-1 pr-3 text-xs text-slate-500">Status</th>
+                  <th class="py-1 pr-3 text-xs text-slate-500">Worker</th>
+                  <th class="py-1 pr-3 text-xs text-slate-500">Attempt</th>
+                  <th class="py-1 text-xs text-slate-500">Error</th>
+                </tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `, '<button class="btn btn-secondary" onclick="Alpine.store(\'modal\').close()">Close</button>');
+    },
+
+    async cancelJob(jobId) {
+      if (!confirm('Are you sure you want to cancel this job?')) return;
+      try {
+        await this.fetchJSON('/api/jobs/' + encodeURIComponent(jobId) + '/cancel', { method: 'POST' });
+        this.$store.dashboard.addNotification('Job cancelled', 'success');
+        await Promise.all([this.loadJobs(), this.loadCluster(), this.loadActivity()]);
+      } catch (e) {
+        this.$store.dashboard.addNotification('Failed to cancel job: ' + e.message, 'error');
+      }
+    },
+
+    clearAll() {
+      this.$store.dashboard.notifications = [];
+    },
+
+    focusFromPath() {
+      if (window.location.pathname.endsWith('/workers')) {
+        document.getElementById('workers')?.scrollIntoView();
+      } else if (window.location.pathname.endsWith('/jobs')) {
+        document.getElementById('jobs')?.scrollIntoView();
+      }
+    }
+  }
+}
+</script>
+{{end}}

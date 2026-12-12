@@ -1,0 +1,43 @@
+# Build outputs
+bin/
+*.exe
+
+# Go
+vendor/
+
+# Database
+data/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Configuration (secrets)
+configs/config.yaml
+.env
+*.key
+*.pem
+
+# Test outputs
+coverage.out
+test-results/
+
+# Generated protobuf files (if not committed)
+# api/nexus/v1/*.pb.go

@@ -1,0 +1,556 @@
+package coordinator
+
+import (
+	"context"
+	"crypto/subtle"
+	"fmt"
+	"math/rand/v2"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/nexus/api/nexus/v1"
+	"github.com/nexus/internal/compute"
+	"github.com/nexus/internal/storage"
+	"github.com/rs/zerolog/log"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+)
+
+// Server is the main coordinator gRPC server.
+type Server struct {
+	v1.UnimplementedNexusClusterServer
+
+	config         Config
+	db             *storage.DB
+	workerRegistry *WorkerRegistry
+	leaseManager   *LeaseManager
+	taskQueue      *TaskQueue
+	scheduler      *Scheduler
+	aggregator     *Aggregator
+	activity       *ActivityLog
+	supportedTypes []compute.TaskType
+
+	mu      sync.Mutex
+	started bool
+}
+
+// NewServer creates a new coordinator server.
+func NewServer(config Config, db *storage.DB) *Server {
+	// Apply defaults for scheduling configuration
+	if config.SchedulingPolicy == "" {
+		config.SchedulingPolicy = SchedulingPolicyPriorityFIFO
+	}
+	if config.PriorityAgingInterval <= 0 {
+		config.PriorityAgingInterval = 30 * time.Second
+	}
+	if config.DefaultShareWeight <= 0 {
+		config.DefaultShareWeight = 1
+	}
+	if config.MaxShareWeight <= 0 {
+		config.MaxShareWeight = 10
+	}
+	if config.MaxWorkerCPUUtil <= 0 {
+		config.MaxWorkerCPUUtil = 90.0
+	}
+	if config.MaxWorkerMemoryUtil <= 0 {
+		config.MaxWorkerMemoryUtil = 90.0
+	}
+	if config.WorkerHeartbeatStale <= 0 {
+		config.WorkerHeartbeatStale = 30 * time.Second
+	}
+	if !config.EnableResourceScoring {
+		// Default to false to preserve existing behavior
+		config.EnableResourceScoring = false
+	}
+
+	s := &Server{
+		config:         config,
+		db:             db,
+		activity:       NewActivityLog(200),
+		supportedTypes: []compute.TaskType{compute.TaskTypeMonteCarloPi},
+	}
+
+	s.workerRegistry = NewWorkerRegistry(s)
+	s.leaseManager = NewLeaseManager(s)
+	s.taskQueue = NewTaskQueue(s)
+	s.scheduler = NewScheduler(s)
+	s.aggregator = NewAggregator(s)
+
+	return s
+}
+
+// Start starts the coordinator server.
+func (s *Server) Start() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.started {
+		return nil
+	}
+
+	// Load data from database
+	if err := s.workerRegistry.LoadWorkers(); err != nil {
+		return fmt.Errorf("load workers: %w", err)
+	}
+
+	if err := s.leaseManager.LoadLeases(); err != nil {
+		return fmt.Errorf("load leases: %w", err)
+	}
+
+	if err := s.taskQueue.LoadTasks(); err != nil {
+		return fmt.Errorf("load tasks: %w", err)
+	}
+
+	if err := s.aggregator.LoadJobs(); err != nil {
+		return fmt.Errorf("load jobs: %w", err)
+	}
+
+	// Repair counters and finalize jobs whose tasks finished before a crash.
+	s.aggregator.ReconcileJobs()
+
+	s.scheduler.Start()
+	s.scheduler.RecoverNow()
+	s.started = true
+	s.RecordActivity("system", "info", "Coordinator started")
+
+	log.Info().Msg("Coordinator server started")
+	return nil
+}
+
+// Shutdown gracefully shuts down the coordinator.
+func (s *Server) Shutdown() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !s.started {
+		return
+	}
+
+	s.scheduler.Stop()
+	s.started = false
+
+	log.Info().Msg("Coordinator server shut down")
+}
+
+// AuthInterceptor returns a gRPC unary interceptor for authentication.
+func (s *Server) AuthInterceptor() grpc.UnaryServerInterceptor {
+	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+		// Skip auth for health checks and reflection
+		if info.FullMethod == "/grpc.health.v1.Health/Check" ||
+			info.FullMethod == "/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo" {
+			return handler(ctx, req)
+		}
+
+		// Extract auth token from metadata
+		md, ok := metadata.FromIncomingContext(ctx)
+		if !ok {
+			return nil, status.Error(codes.Unauthenticated, "missing metadata")
+		}
+
+		tokens := md.Get("authorization")
+		if len(tokens) == 0 {
+			return nil, status.Error(codes.Unauthenticated, "missing authorization token")
+		}
+
+		token := tokens[0]
+		// Remove "Bearer " prefix if present
+		if len(token) > 7 && token[:7] == "Bearer " {
+			token = token[7:]
+		}
+
+		if !secureTokenEqual(token, s.config.AuthToken) {
+			return nil, status.Error(codes.Unauthenticated, "invalid authentication token")
+		}
+
+		return handler(ctx, req)
+	}
+}
+
+// RegisterWorker registers a new worker.
+func (s *Server) RegisterWorker(ctx context.Context, req *v1.RegisterWorkerRequest) (*v1.RegisterWorkerResponse, error) {
+	return s.workerRegistry.RegisterWorker(ctx, req)
+}
+
+// Heartbeat processes a worker heartbeat.
+func (s *Server) Heartbeat(ctx context.Context, req *v1.HeartbeatRequest) (*v1.HeartbeatResponse, error) {
+	return s.workerRegistry.Heartbeat(ctx, req)
+}
+
+// LeaseTask allows a worker to request a task.
+func (s *Server) LeaseTask(ctx context.Context, req *v1.LeaseTaskRequest) (*v1.LeaseTaskResponse, error) {
+	return s.scheduler.LeaseTask(ctx, req)
+}
+
+// SubmitResult accepts a task result from a worker.
+func (s *Server) SubmitResult(ctx context.Context, req *v1.SubmitResultRequest) (*v1.SubmitResultResponse, error) {
+	return s.scheduler.SubmitResult(ctx, req)
+}
+
+// ReportTaskFailure handles a task failure report.
+func (s *Server) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFailureRequest) (*v1.ReportTaskFailureResponse, error) {
+	return s.scheduler.ReportTaskFailure(ctx, req)
+}
+
+// UnregisterWorker gracefully unregisters a worker.
+func (s *Server) UnregisterWorker(ctx context.Context, req *v1.UnregisterWorkerRequest) (*v1.UnregisterWorkerResponse, error) {
+	return s.workerRegistry.UnregisterWorker(ctx, req)
+}
+
+// SaveCheckpoint saves a task checkpoint from a worker.
+func (s *Server) SaveCheckpoint(ctx context.Context, req *v1.SaveCheckpointRequest) (*v1.SaveCheckpointResponse, error) {
+	// Validate authentication is done by interceptor
+	if req.WorkerId == "" || req.TaskId == "" || req.LeaseId == "" {
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  "missing required fields",
+		}, nil
+	}
+
+	// Validate lease ownership
+	lease, err := s.leaseManager.ValidateLease(req.LeaseId, req.WorkerId)
+	if err != nil {
+		log.Warn().Err(err).Str("worker_id", req.WorkerId).Str("lease_id", req.LeaseId).Msg("Invalid lease for checkpoint")
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  err.Error(),
+		}, nil
+	}
+
+	if lease.TaskID != req.TaskId {
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  "task ID mismatch",
+		}, nil
+	}
+
+	// Check task status
+	task, ok := s.taskQueue.GetTask(req.TaskId)
+	if !ok {
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  "task not found",
+		}, nil
+	}
+
+	if task.Status != TaskStatusLeased {
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  "task not in leased state",
+		}, nil
+	}
+
+	// Validate sequence number is monotonically increasing
+	if req.Sequence <= task.CheckpointSequence {
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  "checkpoint sequence not increasing",
+		}, nil
+	}
+
+	// Validate checkpoint size (max 1MB)
+	const maxCheckpointSize = 1024 * 1024
+	if len(req.Data) > maxCheckpointSize {
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  "checkpoint data too large",
+		}, nil
+	}
+
+	// Update task with checkpoint data
+	task.CheckpointData = req.Data
+	task.CheckpointVersion = req.Version
+	task.CheckpointSequence = req.Sequence
+	task.CheckpointUpdatedAt = time.Now()
+	task.UpdatedAt = time.Now()
+
+	if err := s.taskQueue.updateTask(task); err != nil {
+		log.Error().Err(err).Str("task_id", req.TaskId).Msg("Failed to persist checkpoint")
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  "failed to persist checkpoint",
+		}, nil
+	}
+
+	log.Debug().
+		Str("task_id", req.TaskId).
+		Str("lease_id", req.LeaseId).
+		Int64("sequence", req.Sequence).
+		Int("size_bytes", len(req.Data)).
+		Msg("Checkpoint saved")
+
+	return &v1.SaveCheckpointResponse{
+		Accepted: true,
+		Message:  "checkpoint saved",
+	}, nil
+}
+
+// CreateJob creates a new computational job (HTTP API).
+func (s *Server) CreateJob(jobType string, config map[string]any, taskBatchSize int) (string, error) {
+	if taskBatchSize <= 0 {
+		taskBatchSize = 1_000_000
+	}
+	jobID := fmt.Sprintf("job-%d-%s", time.Now().UnixMilli(), randomString(8))
+	err := s.scheduler.CreateJob(context.Background(), jobID, jobType, config, taskBatchSize)
+	return jobID, err
+}
+
+// GetClusterStatus returns the current cluster status.
+func (s *Server) GetClusterStatus() map[string]any {
+	workers := s.workerRegistry.GetAllWorkers()
+	onlineWorkers := 0
+	offlineWorkers := 0
+	totalSlots := int32(0)
+	availableSlots := int32(0)
+
+	for _, w := range workers {
+		w.mu.RLock()
+		if w.Status == WorkerStatusOnline {
+			onlineWorkers++
+		} else {
+			offlineWorkers++
+		}
+		totalSlots += w.MaxConcurrentTasks
+		availableSlots += w.AvailableSlots()
+		w.mu.RUnlock()
+	}
+
+	jobs := s.aggregator.GetAllJobs()
+	activeJobs := 0
+	completedJobs := 0
+	failedJobs := 0
+	for _, j := range jobs {
+		j.mu.Lock()
+		if j.Status == JobStatusRunning || j.Status == JobStatusPending || j.Status == JobStatusQueued {
+			activeJobs++
+		} else if j.Status == JobStatusCompleted {
+			completedJobs++
+		} else if j.Status == JobStatusFailed {
+			failedJobs++
+		}
+		j.mu.Unlock()
+	}
+
+	return map[string]any{
+		"total_workers":   len(workers),
+		"online_workers":  onlineWorkers,
+		"offline_workers": offlineWorkers,
+		"total_slots":     totalSlots,
+		"available_slots": availableSlots,
+		"active_jobs":     activeJobs,
+		"completed_jobs":  completedJobs,
+		"failed_jobs":     failedJobs,
+		"queued_tasks":    s.totalQueuedTasks(),
+	}
+}
+
+// totalQueuedTasks returns the cluster-wide queued task count.
+func (s *Server) totalQueuedTasks() int {
+	jobs := s.aggregator.GetAllJobs()
+	total := 0
+	for _, job := range jobs {
+		total += s.taskQueue.GetQueuedTaskCount(job.JobID)
+	}
+	return total
+}
+
+// GetWorkers returns all workers with their status.
+func (s *Server) GetWorkers() []map[string]any {
+	workers := s.workerRegistry.GetAllWorkers()
+	result := make([]map[string]any, 0, len(workers))
+
+	for _, w := range workers {
+		w.mu.RLock()
+		activeTaskIDs := make([]string, 0, len(w.ActiveTaskIDs))
+		for id := range w.ActiveTaskIDs {
+			activeTaskIDs = append(activeTaskIDs, id)
+		}
+		sort.Strings(activeTaskIDs)
+		result = append(result, map[string]any{
+			"worker_id":            w.ID,
+			"hostname":             w.Hostname,
+			"cpu_cores":            w.CPUCores,
+			"max_concurrent_tasks": w.MaxConcurrentTasks,
+			"status":               w.Status,
+			"last_heartbeat":       w.LastHeartbeat.UnixMilli(),
+			"available_slots":      w.AvailableSlots(),
+			"active_tasks":         len(w.ActiveTaskIDs),
+			"active_task_ids":      activeTaskIDs,
+			"cpu_utilization":      w.CPUUtilization,
+			"memory_utilization":   w.MemoryUtilization,
+			"registered_at":        w.RegisteredAt.UnixMilli(),
+		})
+		w.mu.RUnlock()
+	}
+
+	return result
+}
+
+// GetJobs returns all jobs.
+func (s *Server) GetJobs() []map[string]any {
+	jobs := s.aggregator.GetAllJobs()
+	result := make([]map[string]any, 0, len(jobs))
+
+	for _, j := range jobs {
+		j.mu.Lock()
+		result = append(result, jobToMap(j))
+		j.mu.Unlock()
+	}
+
+	return result
+}
+
+// jobToMap converts a job into the dashboard API representation.
+func jobToMap(j *Job) map[string]any {
+	var completedAt any
+	if !j.CompletedAt.IsZero() {
+		completedAt = j.CompletedAt.UnixMilli()
+	}
+	var lastScheduledAt any
+	if !j.LastScheduledAt.IsZero() {
+		lastScheduledAt = j.LastScheduledAt.UnixMilli()
+	}
+	return map[string]any{
+		"job_id":             j.JobID,
+		"job_type":           j.JobType,
+		"status":             j.Status,
+		"priority":           j.Priority,
+		"effective_priority": j.EffectivePriority,
+		"total_tasks":        j.TotalTasks,
+		"completed_tasks":    j.CompletedTasks,
+		"failed_tasks":       j.FailedTasks,
+		"configuration":      j.Configuration,
+		"result":             j.Result,
+		"last_error":         j.LastError,
+		"created_at":         j.CreatedAt.UnixMilli(),
+		"completed_at":       completedAt,
+		"share_weight":       j.ShareWeight,
+		"virtual_runtime":    j.VirtualRuntime,
+		"last_scheduled_at":  lastScheduledAt,
+	}
+}
+
+// GetJob returns a job by ID.
+func (s *Server) GetJob(jobID string) (map[string]any, bool) {
+	job, ok := s.aggregator.GetJob(jobID)
+	if !ok {
+		return nil, false
+	}
+
+	job.mu.Lock()
+	defer job.mu.Unlock()
+
+	return jobToMap(job), true
+}
+
+// GetJobTasks returns all tasks for a job.
+func (s *Server) GetJobTasks(jobID string) []map[string]any {
+	tasks := s.taskQueue.GetJobTasks(jobID)
+	result := make([]map[string]any, 0, len(tasks))
+
+	for _, task := range tasks {
+		var leaseExpiresAt any
+		if !task.LeaseExpiresAt.IsZero() {
+			leaseExpiresAt = task.LeaseExpiresAt.UnixMilli()
+		}
+		result = append(result, map[string]any{
+			"task_id":           task.TaskID,
+			"job_id":            task.JobID,
+			"task_type":         task.TaskType,
+			"priority":          task.Priority,
+			"status":            task.Status,
+			"assigned_worker":   task.AssignedWorker,
+			"lease_id":          task.LeaseID,
+			"lease_expires_at":  leaseExpiresAt,
+			"attempt":           task.Attempt,
+			"max_attempts":      task.MaxAttempts,
+			"execution_time_ms": task.ExecutionTimeMs,
+			"last_error":        task.LastError,
+			"created_at":        task.CreatedAt.UnixMilli(),
+			"updated_at":        task.UpdatedAt.UnixMilli(),
+		})
+	}
+
+	return result
+}
+
+// CancelJob cancels a job.
+func (s *Server) CancelJob(jobID string) error {
+	return s.aggregator.CancelJob(jobID)
+}
+
+// GetSupportedTaskTypes returns the list of supported task types.
+func (s *Server) GetSupportedTaskTypes() []string {
+	result := make([]string, len(s.supportedTypes))
+	for i, t := range s.supportedTypes {
+		result[i] = string(t)
+	}
+	return result
+}
+
+// HealthCheck returns the health status.
+func (s *Server) HealthCheck() map[string]any {
+	return map[string]any{
+		"status":  "healthy",
+		"started": s.started,
+		"time":    time.Now().UnixMilli(),
+	}
+}
+
+// WorkerRegistry returns the worker registry (for testing).
+func (s *Server) WorkerRegistry() *WorkerRegistry {
+	return s.workerRegistry
+}
+
+// LeaseManager returns the lease manager (for testing).
+func (s *Server) LeaseManager() *LeaseManager {
+	return s.leaseManager
+}
+
+// TaskQueue returns the task queue (for testing).
+func (s *Server) TaskQueue() *TaskQueue {
+	return s.taskQueue
+}
+
+// Scheduler returns the scheduler (for testing).
+func (s *Server) Scheduler() *Scheduler {
+	return s.scheduler
+}
+
+// Aggregator returns the aggregator (for testing).
+func (s *Server) Aggregator() *Aggregator {
+	return s.aggregator
+}
+
+func randomString(n int) string {
+	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = letters[rand.Int64()%int64(len(letters))]
+	}
+	return string(b)
+}
+
+// RecordActivity appends a dashboard event. Messages must never contain
+// secrets; they are intended for display.
+func (s *Server) RecordActivity(kind, severity, message string) {
+	if s == nil || s.activity == nil {
+		return
+	}
+	s.activity.Add(kind, severity, message)
+}
+
+// GetActivity returns the most recent activity events, newest first.
+func (s *Server) GetActivity(limit int) []Activity {
+	if s == nil || s.activity == nil {
+		return nil
+	}
+	return s.activity.List(limit)
+}
+
+// secureTokenEqual compares secrets without leaking length or prefix timing.
+func secureTokenEqual(a, b string) bool {
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}

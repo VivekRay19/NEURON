@@ -1,0 +1,116 @@
+{{define "content"}}
+<div class="welcome-screen" x-data="welcomeScreen()">
+  <div class="welcome-icon" aria-hidden="true">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+    </svg>
+  </div>
+  
+  <h1 class="welcome-title">NEXUS Cluster Computing</h1>
+  <p class="welcome-subtitle">
+    Connect multiple computers together and let them work on large computing tasks as a team.
+    No cloud required—just your local network.
+  </p>
+
+  <div class="role-cards" role="group" aria-label="Select your role">
+    <article 
+      class="role-card" 
+      tabindex="0" 
+      role="button" 
+      aria-label="Create a new cluster as Coordinator"
+      @click="selectRole('coordinator')"
+      @keydown.enter.prevent="selectRole('coordinator')"
+      @keydown.space.prevent="selectRole('coordinator')"
+    >
+      <div class="role-card-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+      </div>
+      <h3 class="role-card-title">Create New Cluster</h3>
+      <p class="role-card-desc">
+        This computer will manage the cluster, distribute computing tasks, and collect results.
+      </p>
+      <div class="role-card-features">
+        <div class="role-card-feature">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Automatic worker discovery
+        </div>
+        <div class="role-card-feature">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Secure token authentication
+        </div>
+        <div class="role-card-feature">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Real-time monitoring dashboard
+        </div>
+      </div>
+    </article>
+
+    <article 
+      class="role-card" 
+      tabindex="0" 
+      role="button" 
+      aria-label="Join an existing cluster as Worker"
+      @click="selectRole('worker')"
+      @keydown.enter.prevent="selectRole('worker')"
+      @keydown.space.prevent="selectRole('worker')"
+    >
+      <div class="role-card-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+        </svg>
+      </div>
+      <h3 class="role-card-title">Join Existing Cluster</h3>
+      <p class="role-card-desc">
+        This computer will contribute its computing power to a cluster managed by another computer.
+      </p>
+      <div class="role-card-features">
+        <div class="role-card-feature">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Auto-discover coordinators on network
+        </div>
+        <div class="role-card-feature">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Automatic reconnection on disconnect
+        </div>
+        <div class="role-card-feature">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Configurable compute resources
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div class="welcome-footer">
+    <a href="/setup/coordinator" class="welcome-footer-link" hx-get="/setup/coordinator" hx-target="#app-content" hx-push-url="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"></path></svg>
+      Advanced: Manual coordinator setup
+    </a>
+    <a href="/setup/worker" class="welcome-footer-link" hx-get="/setup/worker" hx-target="#app-content" hx-push-url="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+      Advanced: Manual worker setup
+    </a>
+    <a href="/dashboard" class="welcome-footer-link" hx-get="/dashboard" hx-target="#app-content" hx-push-url="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect></svg>
+      View existing cluster dashboard
+    </a>
+  </div>
+</div>
+
+<script>
+function welcomeScreen() {
+  return {
+    selectRole(role) {
+      if (role === 'coordinator') {
+        window.location.href = '/setup/coordinator';
+      } else {
+        window.location.href = '/setup/worker';
+      }
+    }
+  }
+}
+</script>
+{{end}}

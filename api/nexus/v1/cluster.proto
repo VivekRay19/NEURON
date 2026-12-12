@@ -1,0 +1,197 @@
+syntax = "proto3";
+
+package nexus.v1;
+
+option go_package = "github.com/nexus/api/nexus/v1";
+
+// NexusCluster is the main gRPC service for the NEXUS distributed computing platform.
+service NexusCluster {
+  // RegisterWorker registers a new worker with the coordinator.
+  rpc RegisterWorker(RegisterWorkerRequest) returns (RegisterWorkerResponse);
+
+  // Heartbeat sends periodic health updates from worker to coordinator.
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+
+  // LeaseTask allows a worker to request an available task.
+  rpc LeaseTask(LeaseTaskRequest) returns (LeaseTaskResponse);
+
+  // SubmitResult submits a completed task result.
+  rpc SubmitResult(SubmitResultRequest) returns (SubmitResultResponse);
+
+  // ReportTaskFailure reports a failed task execution.
+  rpc ReportTaskFailure(ReportTaskFailureRequest) returns (ReportTaskFailureResponse);
+
+  // UnregisterWorker gracefully unregisters a worker during shutdown.
+  rpc UnregisterWorker(UnregisterWorkerRequest) returns (UnregisterWorkerResponse);
+
+  // SaveCheckpoint saves a task checkpoint.
+  rpc SaveCheckpoint(SaveCheckpointRequest) returns (SaveCheckpointResponse);
+}
+
+// Worker registration
+message RegisterWorkerRequest {
+  string worker_id = 1;
+  string hostname = 2;
+  int32 cpu_cores = 3;
+  int32 max_concurrent_tasks = 4;
+  string auth_token = 5;
+}
+
+message RegisterWorkerResponse {
+  bool success = 1;
+  string message = 2;
+  string worker_id = 3;
+}
+
+// Heartbeat
+message HeartbeatRequest {
+  string worker_id = 1;
+  repeated string active_task_ids = 2;
+  repeated string active_lease_ids = 3;
+  int32 available_slots = 4;
+  double cpu_utilization = 5;
+  double memory_utilization = 6;
+  int64 timestamp = 7;
+}
+
+message HeartbeatResponse {
+  bool success = 1;
+  repeated string rejected_lease_ids = 2;
+  int64 server_time = 3;
+  int32 retry_delay_ms = 4;
+  // Lease renewals acknowledged by the coordinator
+  repeated LeaseRenewal renewed_leases = 5;
+}
+
+// LeaseRenewal holds information about a renewed lease.
+message LeaseRenewal {
+  string lease_id = 1;
+  int64 new_expires_at = 2; // Unix timestamp in milliseconds
+}
+
+// Task leasing
+message LeaseTaskRequest {
+  string worker_id = 1;
+  int32 available_slots = 2;
+  repeated string supported_task_types = 3;
+}
+
+message LeaseTaskResponse {
+  bool has_task = 1;
+  string task_id = 2;
+  string job_id = 3;
+  string task_type = 4;
+  bytes payload = 5;
+  string lease_id = 6;
+  int32 attempt = 7;
+  int64 lease_expires_at = 8;
+  int32 retry_delay_ms = 9;
+  // Checkpoint data for resuming interrupted tasks
+  bytes checkpoint_data = 10;
+  int64 checkpoint_sequence = 11;
+}
+
+// Result submission
+message SubmitResultRequest {
+  string worker_id = 1;
+  string task_id = 2;
+  string lease_id = 3;
+  bytes result = 4;
+  int64 execution_time_ms = 5;
+}
+
+message SubmitResultResponse {
+  bool accepted = 1;
+  string message = 2;
+}
+
+// Task failure reporting
+message ReportTaskFailureRequest {
+  string worker_id = 1;
+  string task_id = 2;
+  string lease_id = 3;
+  string error_message = 4;
+  bool retryable = 5;
+}
+
+message ReportTaskFailureResponse {
+  bool accepted = 1;
+  string message = 2;
+  bool will_retry = 3;
+}
+
+// Worker unregistration
+message UnregisterWorkerRequest {
+  string worker_id = 1;
+  repeated string active_task_ids = 2;
+  repeated string active_lease_ids = 3;
+}
+
+message UnregisterWorkerResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// Checkpoint operations
+message SaveCheckpointRequest {
+  string worker_id = 1;
+  string task_id = 2;
+  string lease_id = 3;
+  int64 sequence = 4;
+  int32 version = 5;
+  bytes data = 6;
+}
+
+message SaveCheckpointResponse {
+  bool accepted = 1;
+  string message = 2;
+}
+
+// Task payloads for specific computation types
+message MonteCarloPiPayload {
+  int64 samples = 1;
+  int64 seed = 2;
+}
+
+message MonteCarloPiResult {
+  int64 points_inside = 1;
+  int64 total_samples = 2;
+}
+
+message MandelbrotPayload {
+  int32 tile_x = 1;
+  int32 tile_y = 2;
+  int32 tile_width = 3;
+  int32 tile_height = 4;
+  int32 image_width = 5;
+  int32 image_height = 6;
+  double x_min = 7;
+  double x_max = 8;
+  double y_min = 9;
+  double y_max = 10;
+  int32 max_iterations = 11;
+}
+
+message MandelbrotResult {
+  int32 tile_x = 1;
+  int32 tile_y = 2;
+  bytes pixel_data = 3; // RGBA bytes
+}
+
+message MatrixMultiplyPayload {
+  int32 block_row = 1;
+  int32 block_col = 2;
+  int32 block_size = 3;
+  int32 matrix_a_rows = 4;
+  int32 matrix_a_cols = 5;
+  int32 matrix_b_rows = 6;
+  int32 matrix_b_cols = 7;
+  repeated double matrix_a_block = 8;
+  repeated double matrix_b_block = 9;
+}
+
+message MatrixMultiplyResult {
+  int32 block_row = 1;
+  int32 block_col = 2;
+  repeated double result_block = 3;
+}

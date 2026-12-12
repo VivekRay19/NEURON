@@ -1,0 +1,49 @@
+# NEXUS Configuration Example
+# Copy this file to config.yaml and modify as needed
+
+# Coordinator Configuration
+coordinator:
+  # gRPC server address (0.0.0.0 for LAN access)
+  grpc_listen: "0.0.0.0:50051"
+  # HTTP API server address
+  http_listen: "0.0.0.0:8080"
+  # Database path
+  database_path: "./data/nexus.db"
+  # Shared authentication token for worker registration
+  auth_token: "CHANGE_THIS_TO_A_SECURE_RANDOM_TOKEN"
+  # Heartbeat interval in seconds
+  heartbeat_interval_sec: 5
+  # Task lease duration in seconds
+  lease_duration_sec: 20
+  # Maximum task retry attempts
+  max_task_retries: 3
+  # Worker status thresholds
+  worker_suspect_sec: 10
+  worker_offline_sec: 15
+
+# Worker Configuration
+worker:
+  # Worker ID (must be unique across cluster)
+  id: "worker-1"
+  # Coordinator gRPC address
+  coordinator_address: "192.168.1.10:50051"
+  # Shared authentication token (must match coordinator)
+  auth_token: "CHANGE_THIS_TO_A_SECURE_RANDOM_TOKEN"
+  # Maximum concurrent tasks (execution slots)
+  max_concurrent_tasks: 2
+  # Heartbeat interval in seconds
+  heartbeat_interval_sec: 5
+  # Reconnection settings
+  reconnect_initial_delay_sec: 1
+  reconnect_max_delay_sec: 30
+  reconnect_multiplier: 2.0
+  # Supported task types
+  supported_task_types:
+    - "monte_carlo_pi"
+
+# Dashboard Configuration
+dashboard:
+  # WebSocket ping interval
+  ws_ping_interval_sec: 30
+  # Metrics refresh interval
+  metrics_refresh_sec: 2

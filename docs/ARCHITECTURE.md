@@ -1,0 +1,301 @@
+# NEXUS Architecture
+
+## Overview
+
+NEXUS is a distributed computing platform with a **coordinator-worker** architecture. The coordinator manages job scheduling, task distribution, and result aggregation. Workers pull tasks, execute them, and submit results.
+
+The architecture is organized into six layers representing the evolution from current implementation to the long-term vision.
+
+---
+
+## Current Architecture (Implemented)
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                      Wi-Fi Network (LAN)                        │
+│                                                                 │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐     │
+│  │  Laptop 1    │    │  Laptop 2    │    │  Laptop 3    │     │
+│  │  Coordinator │◄───│  Worker 1    │    │  Worker 2    │     │
+│  │  (Port 50051)│    │  (Slots: 2)  │    │  (Slots: 2)  │     │
+│  │  (Port 8080) │    │              │    │              │     │
+│  └──────────────┘    └──────────────┘    └──────────────┘     │
+│         │                                          ▲            │
+│         │                                          │            │
+│         ▼                                          │            │
+│  ┌──────────────┐                                 │            │
+│  │  Laptop 4    │                                 │            │
+│  │  Worker 3    │─────────────────────────────────┘            │
+│  │  (Slots: 2)  │                                                │
+│  └──────────────┘                                                │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Components
+
+| Component | Description |
+|-----------|-------------|
+| **Coordinator** | Central server managing job queue, worker registry, leases, and result aggregation |
+| **Worker** | Independent agent that connects to coordinator, pulls tasks, executes them, returns results |
+| **gRPC/Protobuf** | High-performance binary RPC for worker-coordinator communication |
+| **HTTP/WebSocket** | Dashboard API for job submission, monitoring, and real-time updates |
+| **SQLite** | Persistent storage for jobs, tasks, workers, and execution history |
+
+### Core Modules (Implemented)
+
+| Module | File | Responsibility |
+|--------|------|----------------|
+| Server | `internal/coordinator/server.go` | gRPC server, HTTP/WS endpoints, lifecycle |
+| Scheduler | `internal/coordinator/scheduler.go` | Task selection, fair-share, priority aging, worker eligibility |
+| Task Queue | `internal/coordinator/task_queue.go` | Task state machine (QUEUED→LEASED→COMPLETED/FAILED) |
+| Lease Manager | `internal/coordinator/lease_manager.go` | Lease creation, expiry, renewal, recovery |
+| Aggregator | `internal/coordinator/aggregator.go` | Job progress, result aggregation, persistence |
+| Worker Registry | `internal/coordinator/registry.go` | Worker registration, heartbeats, capacity tracking |
+| Config | `internal/coordinator/config.go` | Configuration struct and defaults |
+
+### Worker Modules (Implemented)
+
+| Module | File | Responsibility |
+|--------|------|----------------|
+| Agent | `internal/worker/agent.go` | gRPC connection, registration, task request loop |
+| Heartbeat | `internal/worker/heartbeat.go` | Periodic heartbeats with active task/lease reporting |
+| Task Runner | `internal/worker/task_runner.go` | Task execution with timeout/cancellation |
+| Config | `internal/worker/config.go` | Worker configuration |
+
+### Compute Handlers (Implemented)
+
+| Handler | Task Type | Description |
+|---------|-----------|-------------|
+| Pi | `monte_carlo_pi` | Monte Carlo Pi estimation with checkpointing |
+| Mandelbrot | `mandelbrot` | Fractal tile rendering with HSV coloring |
+
+---
+
+## Six-Layer Architecture (Evolution)
+
+The following layers represent the architectural evolution from current implementation toward the long-term vision. **Implemented layers are marked; planned layers are clearly identified.**
+
+### Layer 1 — Desktop Experience ✅ IMPLEMENTED
+
+**Current:** Web-based dashboard with HTMX + Alpine.js, served from embedded assets in coordinator binary.
+
+**Features:**
+- Cluster overview (workers, jobs, slots, health)
+- Job submission with workload presets
+- Real-time WebSocket updates
+- Worker cards with CPU/memory, active tasks
+- Job progress, results, cancellation
+- Activity feed
+- Setup wizards for coordinator and worker
+
+**Future Evolution:**
+- Native desktop application (Wails/Tauri)
+- System tray integration
+- Windows auto-start
+- Native notifications
+
+### Layer 2 — Application and Process Discovery 🟡 PARTIAL / PLANNED
+
+**Current:** Manual workload submission via dashboard/API. Worker reports CPU cores, memory, max concurrent tasks.
+
+**Planned:**
+- Windows application enumeration (installed apps, running processes)
+- Process grouping by application
+- CPU/memory monitoring per process
+- GPU telemetry where supported
+- Application status (running, idle, busy)
+- Supported application registry
+
+### Layer 3 — Workload Intelligence 🟡 PARTIAL / PLANNED
+
+**Current:** Two built-in workloads (`monte_carlo_pi`, `mandelbrot`) with hardcoded task generation and aggregation.
+
+**Planned:**
+- **Application Adapters:** Plugin interface for application-specific workload extraction
+- **Workload Discovery:** Adapters declare task types, input schemas, output schemas
+- **Task Compatibility:** Match tasks to worker capabilities (CPU, memory, GPU, ISAs)
+- **Input Dependencies:** Track file/assets required by tasks
+- **Offloading Eligibility:** Cost model (compute vs. transfer) to decide what to distribute
+- **Expected-Benefit Estimation:** Predict speedup before offloading
+
+### Layer 4 — Adaptive Scheduling ✅ IMPLEMENTED (M9)
+
+**Current Implementation:**
+- **Fair-Share Scheduling:** Weighted Deficit Round Robin with virtual runtime
+- **Priority Aging:** Lower-priority jobs age up over time (cap at 10)
+- **Resource-Aware Matching:** Worker suitability scoring (slots, CPU%, memory%, cores)
+- **Lease-Specific Reservations:** Atomic per-lease slot reservations with heartbeat reconciliation
+- **Persistence:** Fair-share state survives coordinator restart
+
+**Configuration:**
+```go
+Config{
+    SchedulingPolicy:       "fair_share" | "priority_fifo",
+    PriorityAgingInterval:  30 * time.Second,
+    DefaultShareWeight:     1,
+    MaxShareWeight:         10,
+    MaxWorkerCPUUtil:       90.0,
+    MaxWorkerMemoryUtil:    90.0,
+    EnableResourceScoring:  false,
+}
+```
+
+**Planned Evolution:**
+- Host interactive performance protection (reserve capacity for foreground apps)
+- Network transfer cost awareness
+- GPU-aware scheduling
+- Manual/hybrid allocation modes
+
+### Layer 5 — Distributed Execution ✅ IMPLEMENTED (M5, M8, M10)
+
+**Current Implementation:**
+- **Worker-Pull Task Assignment:** Workers request tasks via `LeaseTask`
+- **Lease-Based Fault Tolerance:** Configurable lease duration, expiry, recovery
+- **Task State Machine:** QUEUED → LEASED → COMPLETED/FAILED/CANCELLED
+- **Checkpointing (M10):** `CheckpointableTaskHandler` interface, `SaveCheckpoint` RPC, Monte Carlo Pi implementation
+- **Asset Distribution:** Payload in task, result in response (planned: external asset store)
+- **Result Validation:** Aggregator verifies task completion, updates job status
+- **Artifact Management:** `job_artifacts` table for images/files
+
+**Planned Evolution:**
+- External asset store (S3-compatible, local file share)
+- Streaming results for long-running tasks
+- GPU task execution support
+
+### Layer 6 — Feedback and Optimization 🟡 PLANNED
+
+**Current:** Basic metrics (CPU%, memory%, task duration) reported in heartbeats.
+
+**Planned:**
+- **Measured Task Performance:** Actual vs. estimated duration per worker
+- **Network Overhead Tracking:** Transfer time vs. compute time
+- **Worker Contribution Scoring:** Reliability, speed, accuracy history
+- **Host Responsiveness Monitoring:** Impact on foreground applications
+- **Adaptive Redistribution:** Rebalance based on measured results
+- **Predictive Scheduling:** Learn task duration distributions per worker
+
+---
+
+## Communication Protocols
+
+### gRPC (Primary) — Protocol Buffers (`api/nexus/v1`)
+
+- `RegisterWorker` / `UnregisterWorker`
+- `LeaseTask` / `SubmitResult` / `ReportTaskFailure`
+- `Heartbeat` (includes active task/lease IDs, resource utilization, receives `LeaseRenewal` acknowledgements)
+- `SaveCheckpoint` (M10)
+
+### HTTP + WebSocket (Dashboard)
+
+- REST endpoints: `/api/jobs`, `/api/workers`, `/api/cluster`, `/api/activity`
+- WebSocket: `/ws` for real-time state updates
+- Template rendering via `html/template`
+
+---
+
+## Storage
+
+### Database: SQLite (`modernc.org/sqlite` — pure Go, no CGO)
+
+- Single connection with WAL mode
+- Schema migrations on startup
+- Tables: `jobs`, `tasks`, `leases`, `workers`, `task_attempts`, `job_artifacts`, `schema_migrations`
+
+### Key Tables
+
+| Table | Purpose |
+|-------|---------|
+| `jobs` | Job metadata, scheduling state (priority, share_weight, virtual_runtime, effective_priority), result aggregation |
+| `tasks` | Task state, lease info, checkpoint data (M10), payload/result |
+| `leases` | Lease ownership, expiration, renewal |
+| `workers` | Registration, status, last heartbeat |
+| `task_attempts` | Execution history per attempt |
+| `job_artifacts` | Binary artifacts (rendered images, etc.) |
+
+---
+
+## Concurrency Model
+
+### Lock Ordering (Critical)
+
+```
+1. TaskQueue.mu (RWMutex)
+2. Aggregator.mu (RWMutex)
+3. Job.mu (Mutex)
+4. WorkerRegistry.mu (RWMutex)
+5. Worker.mu (RWMutex)
+6. LeaseManager.mu (Mutex)
+```
+
+**Never** acquire locks out of order. Database operations **must** happen outside queue/aggregator locks to avoid SQLite single-connection deadlocks.
+
+### Atomic Operations
+
+- Worker slot reservations: `atomic.Int32` (no mutex)
+- Task state transitions: Under `TaskQueue.mu`
+- Lease operations: Under `LeaseManager.mu`
+
+---
+
+## Deployment
+
+### Single Binary
+
+```
+nexus-coordinator  (server + dashboard assets embedded)
+nexus-worker       (agent + compute handlers)
+```
+
+### Configuration
+
+Environment variables or config file:
+```bash
+NEXUS_AUTH_TOKEN="secure-token"
+NEXUS_COORDINATOR_ADDR=":50051"
+NEXUS_HTTP_ADDR=":8080"
+NEXUS_DB_PATH="./data/nexus.db"
+```
+
+### Network
+
+- gRPC: TCP 50051 (configurable)
+- HTTP/WS: TCP 8080 (configurable)
+- mDNS: UDP 5353 (coordinator discovery)
+
+---
+
+## Security
+
+- Bearer token authentication (shared secret)
+- Constant-time token comparison
+- No TLS in current version (planned M13)
+- Workers authenticate on registration and each RPC
+
+---
+
+## Scalability Considerations
+
+### Current Limits
+
+| Resource | Limit | Reason |
+|----------|-------|--------|
+| Max tasks/job | 50,000 | Memory, scheduling latency |
+| Max samples/job | 1 trillion | 64-bit integer |
+| Workers | ~1000 | Single SQLite connection |
+| Lease duration | 20s default | Balance recovery vs overhead |
+
+### Bottlenecks
+
+1. **SQLite single writer**: All writes serialized
+2. **In-memory job/task maps**: O(N) scans for scheduling
+3. **Single coordinator**: No HA/failover
+
+---
+
+## Known Limitations
+
+1. **Race detector unavailable on Windows** — Requires 64-bit GCC toolchain (`cc1.exe: sorry, unimplemented: 64-bit mode not compiled in`). Cannot run `go test -race`.
+2. **Single coordinator** — No HA/failover or leader election.
+3. **Mandelbrot checkpointing** — Not implemented (tile-based complexity).
+4. **Physical LAN validation** — Requires 4 laptops; documented but not yet executed.
+5. **No application discovery** — Layer 2 not yet implemented.

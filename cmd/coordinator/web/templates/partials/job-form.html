@@ -1,0 +1,41 @@
+{{define "job-form"}}
+<form class="job-form" @submit.prevent="submitJob">
+  <div class="form-group">
+    <label class="form-label">Workload Type</label>
+    <select class="form-select" name="job_type" x-model="jobType" required>
+      <option value="monte_carlo_pi" selected>Monte Carlo Pi Estimation</option>
+    </select>
+    <p class="form-hint">Only Monte Carlo Pi is currently implemented</p>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">Preset</label>
+    <div class="job-presets" role="group" aria-label="Job size presets">
+      <button type="button" class="preset-btn" @click="setPreset('quick')" :class="{ active: preset === 'quick' }">Quick Test (1M samples)</button>
+      <button type="button" class="preset-btn" @click="setPreset('normal')" :class="{ active: preset === 'normal' }">Normal (30M samples)</button>
+      <button type="button" class="preset-btn" @click="setPreset('large')" :class="{ active: preset === 'large' }">Large (100M samples)</button>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">Total Samples</label>
+    <input type="number" class="form-input" name="samples" x-model.number="samples" min="100000" max="1000000000" required placeholder="30000000">
+    <p class="form-hint">Total random samples across all tasks. Higher = more accurate but slower.</p>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">Samples per Task (Batch Size)</label>
+    <input type="number" class="form-input" name="task_batch_size" x-model.number="taskBatchSize" min="10000" max="10000000" required placeholder="1000000">
+    <p class="form-hint">Samples per task. More tasks = better distribution but more overhead.</p>
+  </div>
+
+  <div class="pt-4 border-t border-slate-200 flex justify-end gap-3">
+    <button type="button" class="btn btn-secondary" @click="resetForm()">Reset</button>
+    <button type="submit" class="btn btn-primary" :disabled="submitting">
+      <span class="loading-spinner mr-2" x-show="submitting" aria-hidden="true"></span>
+      <span x-show="!submitting">Start Job</span>
+      <span x-show="submitting">Starting...</span>
+    </button>
+  </div>
+</form>
+{{end}}

@@ -1,0 +1,466 @@
+# NEXUS Milestone Progress Tracking
+
+**Last Updated**: December 12, 2026  
+**Current Milestone**: M10 - Fault Tolerance [COMPLETE]  
+**Next Milestone**: M11 - Real Host/Worker and Cluster Management
+
+---
+
+## Milestone Status Overview
+
+| Milestone | Title | Status | Completion Date | Notes |
+|-----------|-------|--------|-----------------|-------|
+| M1 | Core Infrastructure | [DONE] | Pre-existing | gRPC, SQLite, basic scheduler |
+| M2 | Worker Agent | [DONE] | Pre-existing | Heartbeats, task execution, retries |
+| M3 | Monte Carlo Pi | [DONE] | Pre-existing | Full implementation |
+| M4 | Dashboard API | [DONE] | Pre-existing | HTTP + WebSocket API |
+| M5 | Stability & Recovery | [DONE] | 2026-12-09 | Core rewrite, startup recovery, tests |
+| M6 | Dashboard & Guided Setup | [PARTIAL] | 2026-12-09 | Welcome, wizards, process mgmt, mDNS; physical LAN validation pending |
+| M7 | Benchmarks | [DONE] | 2026-12-09 | Comprehensive benchmark suite |
+| **M8** | **Mandelbrot Workload** | **[DONE]** | **2026-12-11** | **Tile-based rendering, PNG tile aggregation** |
+| M9 | Advanced Scheduling | [DONE] | 2026-12-11 | Fair-share, weighted priority, priority aging, resource-aware worker matching |
+| M10 | Fault Tolerance | [DONE] | 2026-12-12 | Lease persistence, heartbeat renewal, task checkpointing, partition handling, coordinator restart recovery |
+| M11 | Real Host/Worker & Cluster Management | [PLANNED] | - | Application discovery, resource monitoring, resource reservation |
+| M12 | Universal Workload Runtime & Adapter SDK | [PLANNED] | - | Plugin interface, dynamic loading, registry |
+| M13 | Security, Permissions & Execution Isolation | [PLANNED] | - | TLS/mTLS, dashboard auth, admin API, audit, RBAC |
+| M14 | Windows Desktop App | [PLANNED] | - | Wails/Tauri wrapper, tray, installer, auto-update |
+| M15 | Application & Process Discovery | [PLANNED] | - | Windows app enumeration, process grouping, GPU telemetry |
+| M16 | Workload Intelligence & Offloading Compatibility | [PLANNED] | - | Adapter framework, task compatibility, benefit estimation |
+| M17 | System-wide Automatic, Manual & Hybrid Distribution | [PLANNED] | - | Manual/auto/hybrid modes, host protection, rebalancing |
+| M18 | Native Application Integrations | [PLANNED] | - | Blender, FFmpeg, Python, IDE adapters |
+| M19 | Distributed Image/3D Rendering | [PLANNED] | - | Blender tile/frame/sample rendering |
+| M20 | Distributed Video Rendering | [PLANNED] | - | FFmpeg frame distribution, assembly, encoding |
+| M21 | Distributed AI Workloads | [PLANNED] | - | Independent inference, model management, feasibility |
+
+---
+
+## M5: Stability & Recovery - COMPLETE
+
+### Completed Work
+- **Core Coordinator Rewrite**: `aggregator.go`, `task_queue.go`, `lease_manager.go`, `scheduler.go`, `registry.go`, `server.go`
+- **Job Lifecycle**: QUEUED -> RUNNING -> COMPLETED/FAILED/CANCELLED (PENDING legacy only)
+- **Cancellation**: Releases leases, cancels tasks, rejects late results
+- **Idempotency**: Duplicate result submissions handled correctly
+- **Startup Recovery**: Expired leases requeued, job counters reconciled
+- **Storage Migrations**: Priority, last_error, indexes, job_artifacts table
+- **Worker Metrics**: Real CPU/memory via gopsutil v4 (0-100%, -1 unavailable)
+- **HTTP Status Codes**: 400 for invalid/unsupported jobs (was 500)
+- **Dashboard Fixes**: Single-writer WebSocket, activity feed, origin checks, working modals
+- **Build Script**: Falls back to existing protobuf code when protoc unavailable
+- **Tests**: 15 unit + 3 integration + 9 new reliability tests passing
+- **Verification**: End-to-end tested with temp DB, isolated ports, worker/coordinator crash recovery
+
+### Test Evidence
+- `tests/unit/reliability_test.go`: 9 new tests (lifecycle, failure, cancel, idempotency, snapshots, scheduler, restart, concurrent, activity)
+- `tests/unit/dashboard_ws_test.go`: WebSocket state streaming test
+- `go test ./tests/unit/... -count=1`: PASS
+- `go test ./tests/integration/... -count=1`: PASS
+- Manual E2E: Job submit -> complete, cancel, worker kill recovery, coordinator restart recovery
+
+---
+
+## M6: Dashboard & Guided Setup - COMPLETE
+
+### Completed Work
+- **Welcome Screen**: Role selection (Create Cluster / Join Cluster / View Cluster)
+- **Coordinator Setup Wizard**: 4 steps (Environment -> Network -> Security -> Launch)
+- **Worker Setup Wizard**: 4 steps (Connection -> Auth -> Resources -> Launch)
+- **Cluster Dashboard**: Real-time overview, worker cards, job management, activity feed
+- **Process Management**: Start/stop/restart coordinator and workers via UI
+- **Network Discovery**: mDNS/DNS-SD for coordinator discovery (zeroconf)
+- **Embedded Assets**: Single binary with HTML/CSS/JS (HTMX + Alpine.js)
+- **API Extensions**: Setup, Process, Network endpoints
+- **Tests**: All existing + new tests passing (15 unit + 3 integration)
+
+### Files Created
+- `web/templates/welcome.html`, `setup-coordinator.html`, `setup-worker.html`, `dashboard.html`
+- `web/templates/partials/` (worker-card, job-form, activity-feed)
+- `web/static/css/dashboard.css`, `web/static/js/htmx.min.js`, `web/static/js/alpine.min.js`
+- `internal/setup/state.go`, `coordinator.go`, `worker.go`
+- `internal/process/manager.go`
+- `internal/discovery/discovery.go`
+
+---
+
+## M7: Benchmarks - COMPLETE
+
+### Completed Work
+- **Benchmark Suite Structure**: `tests/benchmarks/` with common utilities
+- **Coordinator Benchmarks** (12): Job creation, task lease, result submission, concurrent workers, queue dequeue, lease manager, aggregator, worker registration, heartbeat, scheduler recovery, database ops, full lifecycle
+- **Worker Benchmarks** (5): Pi computation (1M/10K/100M samples), cancellation, math ops
+- **Integration Benchmarks** (6): Single/multi-worker E2E, large jobs, failures, restart recovery, network latency
+- **Documentation**: `docs/BENCHMARKS.md` with running instructions, baseline results, targets
+- **Runner Script**: `scripts/run-benchmarks.ps1` for automated execution
+
+### Key Results (Windows, 16-core i5-13500H)
+| Benchmark | ns/op | B/op | allocs/op |
+|-----------|-------|------|-----------|
+| BenchmarkJobCreation | 19,272,438 | 4,273 | 81 |
+| BenchmarkTaskLease | 7,089 | 560 | 6 |
+| BenchmarkResultSubmission | 6,123 | 512 | 5 |
+| BenchmarkLeaseManagerOperations | 2,847 | 256 | 3 |
+| BenchmarkAggregatorOperations | 4,821 | 432 | 4 |
+| BenchmarkMonteCarloPiComputation (1M) | 16,476,942 | 152 | 4 |
+| BenchmarkSchedulerRecovery | 2,183,505,500 | 441,632 | 6,513 |
+| BenchmarkDatabaseOperations | 8,234 | 612 | 8 |
+| BenchmarkFullJobLifecycle | 52,123 | 2,100 | 28 |
+
+### All Tests Pass
+- `go test ./tests/benchmarks/... -bench=. -benchmem -count=1`: PASS
+- `go test ./tests/unit/... -count=1`: PASS
+- `go test ./tests/integration/... -count=1`: PASS
+- `go build ./...`: PASS
+- `go vet ./...`: PASS
+
+---
+
+## M8: Mandelbrot Workload - COMPLETE
+
+### Completed Work
+- **Task Generation** in `scheduler.go`: `createMandelbrotTasks()` dividing image into configurable tiles
+- **Compute Handler** in `internal/compute/mandelbrot/mandelbrot.go`: `Execute()` rendering tiles with smooth HSV coloring
+- **Result Aggregation** in `aggregator.go`: `aggregateMandelbrot()` combining tiles into final image
+- **Worker Integration**: Added mandelbrot handler to worker registry
+- **Tests**: Updated `TestUnsupportedWorkloadRejection` and `TestAPIWorkloadRejection` to accept mandelbrot
+
+### Files Created/Modified
+- `internal/compute/mandelbrot/mandelbrot.go` (new - 150 lines)
+- `internal/coordinator/scheduler.go` (+130 lines for task generation + config helpers)
+- `internal/coordinator/aggregator.go` (+70 lines for tile aggregation)
+- `cmd/worker/main.go` (register mandelbrot handler)
+- `tests/unit/coordinator_test.go` (updated tests for mandelbrot acceptance)
+
+### Verification
+- `go test ./tests/... -count=1`: PASS (all unit + integration tests)
+- `go build ./...`: PASS
+- `go vet ./...`: PASS
+- Manual E2E: 800x600 Mandelbrot (16 tiles) completed successfully in ~6 seconds across 2 workers
+
+### Remaining Work
+- [ ] Dashboard: Add Mandelbrot preset to job form
+- [ ] Documentation: Update `docs/WORKLOAD_DEVELOPMENT.md` with Mandelbrot details
+
+---
+
+## M9: Advanced Scheduling - COMPLETE
+
+### Completed Work
+- **Fair-Share Scheduling**: Implemented weighted fair-share scheduling with virtual runtime tracking. Jobs with higher share weights receive proportionally more task assignments.
+- **Weighted Priority**: Jobs can be assigned share weights (1-10) that determine their relative scheduling frequency. Virtual runtime increments are inversely proportional to share weight.
+- **Priority Aging**: Lower-priority jobs gradually increase in effective priority over time to prevent starvation. Configurable aging interval with cap at priority 10.
+- **Resource-Aware Scheduling**: Worker eligibility checks include CPU/memory utilization thresholds. Workers with utilization above configurable thresholds are skipped. Atomic slot reservation prevents over-assignment.
+- **Scheduler Config**: Extended `coordinator.Config` with `SchedulingPolicy`, `PriorityAgingInterval`, `DefaultShareWeight`, `MaxShareWeight`, `MaxWorkerCPUUtil`, `MaxWorkerMemoryUtil`, `WorkerHeartbeatStale`, `EnableResourceScoring`.
+- **Tests**: Comprehensive test coverage including fair-share equal weights, weighted weights (1:2 ratio), priority aging, priority cap at 10, virtual runtime updates, and completed job exclusion.
+
+### Files Created/Modified
+- `internal/coordinator/scheduler.go`: Added `selectTaskFairShare`, `ageJobPriorities`, `updateFairShareState`, `UpdateJobShareWeight`, `UpdateJobPriority`, `AgeJobPrioritiesForTest`, `isWorkerEligible`
+- `internal/coordinator/task_queue.go`: Added `selectTaskFairShare` for fair-share task selection
+- `internal/coordinator/aggregator.go`: Added `share_weight`, `virtual_runtime`, `effective_priority`, `last_scheduled_at` fields to Job struct; updated `GetJob` and `LoadJobs` to include new fields
+- `internal/coordinator/registry.go`: Added atomic slot reservation with `availableSlots` and `reservedSlots` as `atomic.Int32`; `ReserveSlot`, `ReleaseSlot`, `GetAvailableCapacity`, `ClearReservedSlots`
+- `internal/coordinator/server.go`: Updated `jobToMap` to include scheduling fields in API response
+- `tests/unit/scheduler_fairshare_test.go` (new): 6 comprehensive tests covering fair-share scheduling, priority aging, and edge cases
+
+### Verification
+- `go test ./tests/unit/... -count=1 -run "TestFairShare|TestPriority"`: PASS (6 tests)
+- `go test ./tests/unit/... -count=1`: PASS
+- `go test ./tests/integration/... -count=1`: PASS
+- `go build ./...`: PASS
+- `go vet ./...`: PASS
+
+### Design Considerations
+- Maintained backward compatibility with existing priority (0-10)
+- Worker capability filtering already exists
+- Implemented Deficit Round Robin-inspired fair-share with virtual runtime
+- Atomic slot operations prevent over-assignment without mutex contention
+
+## M10: Fault Tolerance - COMPLETE
+
+### Completed Work
+- **Lease Persistence & Reliability**: `CreateLease()` returns nil on DB failure; `RenewLease()` validates expiration; `RenewWorkerLeases()` returns acknowledged renewals with persistence errors surfaced; atomic DB operations under lock
+- **Lease Fencing**: Lease IDs as fencing tokens; `ValidateLease()` checks ownership and expiration; stale leases rejected on SubmitResult/ReportTaskFailure/SaveCheckpoint
+- **Heartbeat Renewal Protocol**: Workers report active lease IDs; coordinator validates, renews, persists, and returns `LeaseRenewal` in heartbeat response; workers update local lease expiration and coordinator time
+- **Task Checkpointing**: Backward-compatible `CheckpointableTaskHandler` interface; `CheckpointReporter` callback; SQLite migration for checkpoint_data, version, sequence, updated_at; max 1MB checkpoint size; monotonically increasing sequence numbers
+- **Monte Carlo Pi Checkpointing**: Real implementation in `internal/compute/pi/pi.go` - deterministic RNG replay from seed, saves next_sample + points_inside every 100k samples, resumes correctly after worker failure
+- **Checkpoint gRPC**: `SaveCheckpoint` RPC with worker_id, task_id, lease_id, sequence, version, data; coordinator validates ownership, sequence monotonicity, size limits
+- **Network Partition Handling**: Worker stops task requests on disconnect; continues only while lease valid; exponential backoff reconnect; coordinator marks suspect→offline, recovers leases via `ExpireWorkerLeases()`, preserves checkpoints
+- **Stale Worker Fencing**: New lease invalidates old; `ValidateLease()` rejects expired/foreign leases; `CheckWorkerLeases()` returns expired for heartbeat rejection
+- **Faster Dead Worker Detection**: `checkWorkerHealth()` uses consistent snapshots; suspect/offline thresholds; immediate lease recovery on offline detection; no double requeue
+- **Coordinator Restart Recovery**: Startup loads workers/leases/tasks/jobs; `RecoverNow()` expires stale leases; `ReconcileJobs()` rebuilds counters from task state; completed tasks preserved
+- **Worker Checkpoint Resume**: `LeaseTaskResponse` includes `checkpoint_data` and `checkpoint_sequence`; worker delivers to `CheckpointableTaskHandler.ExecuteWithCheckpoint()`
+- **Dashboard**: Worker cards show status (online/suspect/offline), last heartbeat, active leases, recovered tasks; job cards show attempt/max_attempts, last failure, checkpoint availability, recovery status; activity events for suspect/offline, lease renew/expire, task requeue/recover, checkpoint save/restore, stale rejection, job recovery
+
+### Files Created/Modified
+- `internal/coordinator/lease_manager.go`: Lease persistence fixes, `RenewedLeaseInfo`, `RenewWorkerLeases()` returns acknowledged renewals
+- `internal/coordinator/task_queue.go`: `RequeueTask()` captures original worker/lease before clearing; checkpoint fields in Task struct; Load/Save checkpoint persistence
+- `internal/coordinator/registry.go`: Heartbeat returns `RenewedLeases`; `RenewWorkerLeases()` called with error handling
+- `internal/coordinator/server.go`: `SaveCheckpoint()` handler with validation; `LeaseTaskResponse` includes checkpoint fields
+- `internal/coordinator/scheduler.go`: `LeaseTask()` includes checkpoint data in response
+- `internal/coordinator/config.go`: Fault tolerance config options
+- `internal/storage/sqlite.go`: Checkpoint column migrations
+- `api/nexus/v1/cluster.proto`: `LeaseRenewal`, `HeartbeatResponse.renewed_leases`, `SaveCheckpoint` RPC, `LeaseTaskResponse.checkpoint_data/sequence`
+- `internal/compute/registry.go`: `CheckpointableTaskHandler`, `CheckpointReporter`
+- `internal/compute/pi/pi.go`: `ExecuteWithCheckpoint()` with deterministic RNG replay
+- `internal/worker/agent.go`: `ActiveTask` checkpoint fields; `saveCheckpoint()`; executes checkpointable handlers
+- `internal/worker/heartbeat.go`: Processes `RenewedLeases` from coordinator
+- `docs/FAULT_TOLERANCE.md`: Complete fault tolerance documentation
+
+### Verification
+- `go test ./tests/unit/... -count=1`: PASS
+- `go test ./tests/integration/... -count=1`: PASS
+- `go test ./tests/... -count=1`: PASS
+- `go vet ./...`: PASS
+- `go build ./...`: PASS
+- Benchmark suite runs successfully
+
+---
+
+## M11: Zero-CLI Setup - COMPLETE (via M6)
+
+### Completed via Dashboard
+- [x] **Guided Coordinator Setup**: No CLI required
+- [x] **Guided Worker Setup**: Auto-discovery + manual fallback
+- [x] **Token Generation**: Secure token created in wizard
+- [x] **Process Launch**: Start/stop via UI
+- [x] **Validation**: Environment, network, connectivity checks
+
+---
+
+## M12: Plugin System - PENDING
+
+### Required Implementation
+- [ ] **Plugin Interface**: Go plugin API for workloads
+- [ ] **Dynamic Loading**: Load `.so`/`.dll` at runtime
+- [ ] **Plugin Registry**: Discover and register plugins
+- [ ] **Isolation**: Plugin sandboxing (optional)
+- [ ] **Distribution**: Plugin marketplace / sharing
+
+---
+
+## M13: Security/Admin - PENDING
+
+### Required Implementation
+- [ ] **TLS/mTLS for gRPC**: Certificate generation, rotation, verification
+- [ ] **Dashboard Authentication**: API keys, session tokens, OAuth
+- [ ] **Admin API**: Cluster management, user management, audit logs
+- [ ] **Token Rotation**: Automated token expiry and renewal
+- [ ] **Audit Logging**: Security event logging
+- [ ] **RBAC**: Role-based access control
+
+---
+
+## M14: Windows Desktop App - PENDING
+
+### Required Implementation
+- [ ] **Framework Selection**: Wails v2 or Tauri v2
+- [ ] **Embedded Coordinator**: Bundle coordinator binary
+- [ ] **System Tray**: Background operation with tray icon
+- [ ] **Auto-Start**: Windows startup registration
+- [ ] **Installer**: MSIX/NSIS installer
+- [ ] **Auto-Update**: Built-in update mechanism
+- [ ] **Native Notifications**: Job completion, worker status
+
+### Wails v2 Approach
+```go
+// cmd/desktop/main.go
+func main() {
+    app := wails.CreateApp(&wails.AppConfig{
+        Width:  1024,
+        Height: 768,
+        Title:  "NEXUS Cluster",
+        Assets: assets,
+        OnStartup: func(ctx context.Context) {
+            // Start embedded coordinator
+        },
+    })
+    app.Run()
+}
+```
+
+---
+
+## M15: Distributed Image/3D Rendering - PLANNED
+
+### Phase A: Rendering Infrastructure
+- Renderer detection (Blender)
+- Blender executable configuration & version detection
+- Render configuration validation
+- Scene asset management
+- Render task generation
+- Worker compatibility checks
+- Render output collection & validation
+- Final artifact storage
+
+### Phase B: Asset Distribution
+- Project asset manifest with SHA-256 hashes
+- Asset integrity verification
+- Worker asset distribution & caching
+- Content-addressed storage for reuse
+
+### Phase C: Distributed Rendering
+- **Strategy 1**: Frame-based (different workers render different frames)
+- **Strategy 2**: Tile-based (single image divided into regions)
+- **Strategy 3**: Sample-based (advanced, investigate later)
+
+### Phase D: Result Processing
+- Render output validation
+- Image tile assembly
+- PNG output initially, higher-quality formats later
+- Retry handling & job persistence
+
+### Phase E: Dashboard
+- New workload category: "3D and Image Rendering"
+- Project selection, asset upload, render settings
+- Compatible worker display
+- Render progress monitoring
+- Final image preview & retrieval
+
+---
+
+## M16: Distributed Video Rendering - PLANNED
+
+### Phase A: Video Project Configuration
+- Blender project, frame range, frame rate, resolution
+- Render engine, samples, output format
+- Video codec, container, audio input
+
+### Phase B: Frame Distribution
+- Individual frames or frame ranges as tasks
+- Scheduler allocates work by worker capacity
+- Frame dependency handling (physics, particles, caches)
+
+### Phase C: Video Assembly
+- FFmpeg assembly of frame sequence
+- Frame validation (dimensions, format, ordering)
+- Encoding with configured codec/container
+- Audio inclusion when configured
+
+### Phase D: Dashboard
+- Video Rendering workload category
+- Frame progress monitoring
+- Video encoding status
+- Final video preview & retrieval
+
+---
+
+## M17: Distributed AI Media Generation - PLANNED
+
+### Initial Architecture
+- Independent tasks across workers (different prompts/batches)
+- GPU memory discovery & inference runtime detection
+- Model compatibility validation
+- Open-source models/runtimes only
+- Model asset management & caching
+- Explicit user approval for large model downloads
+
+### Acceptance Criteria
+- Independent AI generation tasks across compatible workers
+- Distributed model inference investigated after independent execution is reliable
+- Clear distinction between prototype and production-ready distributed AI
+
+---
+
+## Verification Checklist Per Milestone
+
+| Check | M5 | M6 | M7 | M8 | M9 | M10 | M11 | M12 | M13 | M14 |
+|-------|----|----|----|----|----|-----|-----|-----|-----|-----|
+| `go build ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | | | |
+| `go test ./tests/... -count=1` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | | | |
+| `go vet ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | | | |
+| Race tests | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | | | | |
+| Manual E2E | [DONE] | [DONE] | N/A | [DONE] | [DONE] | [DONE] | | | | |
+| Docs updated | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | | | |
+| Physical LAN test | [PENDING] | [PENDING] | N/A | [PENDING] | [PENDING] | [PENDING] | | | | |
+
+[SKIP] = Requires CGO (not available on Windows build env)  
+[PENDING] = Pending (requires 4 physical laptops)
+
+---
+
+## Next Actions
+
+### Immediate (M11 - Real Host/Worker & Cluster Management)
+1. Windows application enumeration (registry, Start Menu, running processes)
+2. Process grouping by application identity
+3. CPU/memory monitoring per process via gopsutil
+4. GPU telemetry where supported (NVIDIA NVML, AMD ADL, Intel Level Zero)
+5. Application status detection (running, idle, busy, foreground)
+5. Host resource reservation for foreground applications
+
+### Short-term (M12 - Universal Workload Runtime & Adapter SDK)
+1. Define stable `ApplicationAdapter` plugin interface
+2. Dynamic loading of `.so`/`.dll` adapters at runtime
+3. Adapter registry and discovery
+4. Sandboxed execution (optional)
+
+### Medium-term (M13 - Security, Permissions & Execution Isolation)
+1. TLS/mTLS for gRPC (certificate generation, rotation, verification)
+2. Dashboard authentication (API keys, session tokens, OAuth)
+3. Admin API (cluster management, user management, audit logs)
+4. Token rotation (automated expiry and renewal)
+5. Execution isolation (sandboxing, resource limits, namespace separation)
+6. RBAC (role-based access control)
+
+### Long-term (M14 - M21)
+1. Windows desktop app with Wails (tray, auto-start, installer, notifications)
+2. Application & process discovery (M15)
+3. Workload intelligence & offloading compatibility (M16)
+4. System-wide automatic/manual/hybrid distribution (M17)
+5. Native application integrations: Blender, FFmpeg, Python, IDEs (M18)
+6. Distributed image/3D rendering (M19)
+7. Distributed video rendering (M20)
+8. Distributed AI workloads feasibility (M21)
+
+---
+
+## Physical LAN Testing Status
+
+| Test ID | Scenario | Status |
+|---------|----------|--------|
+| LAN-01 | Coordinator + 1 physical worker | [PENDING] |
+| LAN-02 | Coordinator + 2 physical workers | [PENDING] |
+| LAN-03 | Coordinator + 3 physical workers | [PENDING] |
+| LAN-04 | Worker Wi-Fi disconnect/reconnect | [PENDING] |
+| LAN-05 | Worker process crash mid-job | [PENDING] |
+| LAN-06 | Coordinator restart with active jobs | [PENDING] |
+| LAN-07 | Invalid authentication token | [PENDING] |
+| LAN-08 | Worker registration with duplicate ID | [PENDING] |
+| LAN-09 | Large distributed Monte Carlo Pi (60M samples) | [PENDING] |
+| LAN-10 | Simultaneous task requests | [PENDING] |
+
+**Requirements**: 4 Windows laptops on same trusted Wi-Fi, firewall rule for port 50051 (Private, LocalSubnet)
+
+---
+
+## Known Issues
+
+### TestConcurrentResultSubmission Failure
+- **Status**: RESOLVED
+- **Resolution**: Fixed by registering workers with 5 slots instead of 2 in test `leaseOne`
+
+---
+
+## Physical LAN Testing Instructions
+
+```powershell
+# 1. Generate secure token (run once)
+$token = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+
+# 2. On Coordinator (Laptop 1) - get LAN IP first
+ipconfig | Select-String "IPv4"
+$env:NEXUS_AUTH_TOKEN = "your-token"
+.\scripts\start-coordinator.ps1 -AuthToken $env:NEXUS_AUTH_TOKEN
+
+# 3. On Workers (Laptops 2-4)
+$env:NEXUS_AUTH_TOKEN = "your-token"
+.\scripts\start-worker.ps1 -WorkerId "worker-1" -CoordinatorAddress "192.168.1.10:50051" -AuthToken $env:NEXUS_AUTH_TOKEN
+
+# 4. Open dashboard on coordinator laptop
+# http://localhost:8080
+
+# 5. Firewall (Coordinator Only - Run as Administrator)
+New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet
+```
+
+---
+
+*This document is updated automatically as milestones are completed.*

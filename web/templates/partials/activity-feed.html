@@ -1,0 +1,23 @@
+{{define "activity-feed"}}
+<div class="activity-feed" id="activity-feed">
+  {{range .}}
+  <div class="activity-item">
+    <time class="activity-time">{{.Time}}</time>
+    <div class="activity-content">
+      <p class="activity-message">{{.Message | safeHTML}}</p>
+      <span class="activity-type activity-type-{{.Type}}" data-type="{{.Type}}">{{.Type}}</span>
+    </div>
+  </div>
+  {{else}}
+  <div class="empty-state p-6">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
+    </div>
+    <p class="empty-state-title">No activity yet</p>
+    <p class="empty-state-desc">Submit your first job to see activity here</p>
+  </div>
+  {{end}}
+</div>
+{{end}}

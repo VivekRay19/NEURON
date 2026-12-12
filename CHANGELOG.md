@@ -1,0 +1,284 @@
+# NEXUS Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.10.0] - 2026-12-12
+
+### Added - Milestone 10: Fault Tolerance
+- **Lease Reliability**: `CreateLease()` returns nil on DB failure; `RenewLease()` validates expiration; `RenewWorkerLeases()` returns acknowledged renewals with persistence errors surfaced; atomic DB operations under lock
+- **Lease Fencing**: Lease IDs as fencing tokens; `ValidateLease()` checks ownership and expiration; stale leases rejected on SubmitResult/ReportTaskFailure/SaveCheckpoint
+- **Heartbeat Renewal Protocol**: Workers report active lease IDs; coordinator validates, renews, persists, returns `LeaseRenewal` in heartbeat response; workers update local lease expiration and use coordinator time for clock sync
+- **Task Checkpointing**: Backward-compatible `CheckpointableTaskHandler` interface; `CheckpointReporter` callback; SQLite migration for checkpoint_data, version, sequence, updated_at; max 1MB checkpoint size; monotonically increasing sequence numbers
+- **Monte Carlo Pi Checkpointing**: Real implementation in `internal/compute/pi/pi.go` - deterministic RNG replay from seed, saves next_sample + points_inside every 100k samples, resumes correctly after worker failure
+- **Checkpoint gRPC**: `SaveCheckpoint` RPC with worker_id, task_id, lease_id, sequence, version, data; coordinator validates ownership, sequence monotonicity, size limits
+- **Network Partition Handling**: Worker stops task requests on disconnect; continues only while lease valid; exponential backoff reconnect; coordinator marks suspect→offline, recovers leases via `ExpireWorkerLeases()`, preserves checkpoints
+- **Stale Worker Fencing**: New lease invalidates old; `ValidateLease()` rejects expired/foreign leases; `CheckWorkerLeases()` returns expired for heartbeat rejection
+- **Faster Dead Worker Detection**: `checkWorkerHealth()` uses consistent snapshots; suspect/offline thresholds; immediate lease recovery on offline detection; no double requeue
+- **Coordinator Restart Recovery**: Startup loads workers/leases/tasks/jobs; `RecoverNow()` expires stale leases; `ReconcileJobs()` rebuilds counters from task state; completed tasks preserved
+- **Worker Checkpoint Resume**: `LeaseTaskResponse` includes `checkpoint_data` and `checkpoint_sequence`; worker delivers to `CheckpointableTaskHandler.ExecuteWithCheckpoint()`
+- **Dashboard Observability**: Worker cards show status (online/suspect/offline), last heartbeat, active leases, recovered tasks; job cards show attempt/max_attempts, last failure, checkpoint availability, recovery status; activity events for suspect/offline, lease renew/expire, task requeue/recover, checkpoint save/restore, stale rejection, job recovery
+
+### Added - Milestone 9: Advanced Scheduling
+- **Fair-Share Scheduling**: Weighted Deficit Round Robin with virtual runtime tracking (`scheduler.go`, `task_queue.go`)
+  - Share weights (1-10) determine relative task allocation ratio
+  - Virtual runtime increments inversely proportional to weight
+  - Jobs with lowest virtual runtime scheduled first within same effective priority
+- **Priority Aging**: Lower-priority jobs age up over time to prevent starvation
+  - `effective_priority = min(base_priority + wait_intervals, 10)`
+  - Configurable aging interval (default 30s)
+  - Only counts elapsed intervals since last service (not double-counting)
+- **Resource-Aware Scheduling**: Worker suitability scoring (0-100)
+  - Factors: available slots, CPU/memory utilization, CPU cores
+  - Hard eligibility: offline workers, no capacity, stale heartbeat, utilization > threshold
+  - Soft preference: scores used as tiebreaker in fair-share and priority-FIFO-with-resource modes
+- **Lease-Specific Slot Reservations**: Atomic reservation per lease ID
+  - Anonymous reservation on LeaseTask request, converted to lease-specific after lease creation
+  - Heartbeat reconciliation: worker-reported active leases remove matching reservations
+  - Prevents double-counting (worker counts in AvailableSlots, coordinator in Reservations)
+  - Released on: completion, failure, cancellation, requeue, expiry, unregister
+- **Fair-Share Persistence**: Virtual runtime, LastScheduledAt, EffectivePriority, ShareWeight persisted per task assignment
+  - Survives coordinator restart, reloaded on startup
+- **Dashboard Enhancements**: Priority (0-10) and Share Weight (1-10) inputs on job form
+  - Job cards display: priority, effective priority, share weight, queue wait time
+  - Worker cards show: CPU/memory utilization, available slots, active tasks
+
+### Added - Milestone 8: Mandelbrot Workload
+- Task generation in `scheduler.go`: `createMandelbrotTasks()` dividing image into configurable tiles
+- Compute handler in `internal/compute/mandelbrot/mandelbrot.go`: `Execute()` rendering tiles with smooth HSV coloring
+- Result aggregation in `aggregator.go`: `aggregateMandelbrot()` combining tiles into final image
+- Worker integration: Mandelbrot handler registered in worker
+- Tests updated: `TestUnsupportedWorkloadRejection` and `TestAPIWorkloadRejection` accept mandelbrot
+
+### Added - Milestone 7: Comprehensive benchmarking suite
+- Coordinator benchmarks (12): Job creation, task leasing, result submission, concurrent workers, queue operations, lease management, aggregation, worker registration, heartbeat processing, scheduler recovery, database operations, full job lifecycle
+- Worker benchmarks (5): Monte Carlo Pi computation at various scales, cancellation handling, math operations
+- Integration benchmarks (6): Single/multi-worker end-to-end, large jobs, failure handling, coordinator restart recovery, network latency simulation
+- Benchmark runner script (`scripts/run-benchmarks.ps1`)
+- Documentation (`docs/BENCHMARKS.md`)
+
+### Changed
+- Milestone 5: Core coordinator stability improvements
+  - Job lifecycle: QUEUED -> RUNNING -> COMPLETED/FAILED/CANCELLED (PENDING legacy only)
+  - Cancellation releases leases and rejects late results
+  - Duplicate result submissions handled idempotently
+  - Startup recovery requeues expired leases and reconciles job counters
+  - Lease expiry is state-neutral; task queue decides QUEUED vs FAILED based on retries
+  - HTTP 400 for invalid/unsupported job requests (was 500)
+  - Real CPU/memory metrics via gopsutil v4 (0-100%, -1 unavailable)
+  - Build script falls back to existing protobuf code when protoc unavailable
+
+### Fixed
+- Milestone 5: SQLite single-connection deadlock in LoadLeases/LoadTasks
+  - Deferred database writes until result sets are closed
+- Milestone 5: Alpine.js syntax error in dashboard (`:aria-label` expression)
+- Milestone 5: Duplicate page titles in coordinator routes
+- Worker reconnection: Added mutex to prevent concurrent connection replacement
+- Worker slot accounting: Fixed atomic slot reservation to prevent over-assignment
+- **M9**: Priority aging double-counting elapsed intervals (now uses baseline since last service)
+- **M9**: Worker capacity double-counting (heartbeat AvailableSlots + coordinator Reservations)
+- **M9**: Data races in `isWorkerEligible` (now takes consistent snapshot under read lock)
+- **M9**: Debug print statements removed from production code
+
+## [0.9.0] - 2026-12-11
+
+### Added - Milestone 9: Advanced Scheduling
+- **Fair-Share Scheduling**: Weighted Deficit Round Robin with virtual runtime tracking (`scheduler.go`, `task_queue.go`)
+  - Share weights (1-10) determine relative task allocation ratio
+  - Virtual runtime increments inversely proportional to weight
+  - Jobs with lowest virtual runtime scheduled first within same effective priority
+- **Priority Aging**: Lower-priority jobs age up over time to prevent starvation
+  - `effective_priority = min(base_priority + wait_intervals, 10)`
+  - Configurable aging interval (default 30s)
+  - Only counts elapsed intervals since last service (not double-counting)
+- **Resource-Aware Scheduling**: Worker suitability scoring (0-100)
+  - Factors: available slots, CPU/memory utilization, CPU cores
+  - Hard eligibility: offline workers, no capacity, stale heartbeat, utilization > threshold
+  - Soft preference: scores used as tiebreaker in fair-share and priority-FIFO-with-resource modes
+- **Lease-Specific Slot Reservations**: Atomic reservation per lease ID
+  - Anonymous reservation on LeaseTask request, converted to lease-specific after lease creation
+  - Heartbeat reconciliation: worker-reported active leases remove matching reservations
+  - Prevents double-counting (worker counts in AvailableSlots, coordinator in Reservations)
+  - Released on: completion, failure, cancellation, requeue, expiry, unregister
+- **Fair-Share Persistence**: Virtual runtime, LastScheduledAt, EffectivePriority, ShareWeight persisted per task assignment
+  - Survives coordinator restart, reloaded on startup
+- **Dashboard Enhancements**: Priority (0-10) and Share Weight (1-10) inputs on job form
+  - Job cards display: priority, effective priority, share weight, queue wait time
+  - Worker cards show: CPU/memory utilization, available slots, active tasks
+
+### Added - Milestone 8: Mandelbrot Workload
+- Task generation in `scheduler.go`: `createMandelbrotTasks()` dividing image into configurable tiles
+- Compute handler in `internal/compute/mandelbrot/mandelbrot.go`: `Execute()` rendering tiles with smooth HSV coloring
+- Result aggregation in `aggregator.go`: `aggregateMandelbrot()` combining tiles into final image
+- Worker integration: Mandelbrot handler registered in worker
+- Tests updated: `TestUnsupportedWorkloadRejection` and `TestAPIWorkloadRejection` accept mandelbrot
+
+### Added - Milestone 7: Comprehensive benchmarking suite
+- Coordinator benchmarks (12): Job creation, task leasing, result submission, concurrent workers, queue operations, lease management, aggregation, worker registration, heartbeat processing, scheduler recovery, database operations, full job lifecycle
+- Worker benchmarks (5): Monte Carlo Pi computation at various scales, cancellation handling, math operations
+- Integration benchmarks (6): Single/multi-worker end-to-end, large jobs, failure handling, coordinator restart recovery, network latency simulation
+- Benchmark runner script (`scripts/run-benchmarks.ps1`)
+- Documentation (`docs/BENCHMARKS.md`)
+
+### Changed
+- Milestone 5: Core coordinator stability improvements
+  - Job lifecycle: QUEUED -> RUNNING -> COMPLETED/FAILED/CANCELLED (PENDING legacy only)
+  - Cancellation releases leases and rejects late results
+  - Duplicate result submissions handled idempotently
+  - Startup recovery requeues expired leases and reconciles job counters
+  - Lease expiry is state-neutral; task queue decides QUEUED vs FAILED based on retries
+  - HTTP 400 for invalid/unsupported job requests (was 500)
+  - Real CPU/memory metrics via gopsutil v4 (0-100%, -1 unavailable)
+  - Build script falls back to existing protobuf code when protoc unavailable
+
+### Fixed
+- Milestone 5: SQLite single-connection deadlock in LoadLeases/LoadTasks
+  - Deferred database writes until result sets are closed
+- Milestone 5: Alpine.js syntax error in dashboard (`:aria-label` expression)
+- Milestone 5: Duplicate page titles in coordinator routes
+- Worker reconnection: Added mutex to prevent concurrent connection replacement
+- Worker slot accounting: Fixed atomic slot reservation to prevent over-assignment
+- **M9**: Priority aging double-counting elapsed intervals (now uses baseline since last service)
+- **M9**: Worker capacity double-counting (heartbeat AvailableSlots + coordinator Reservations)
+- **M9**: Data races in `isWorkerEligible` (now takes consistent snapshot under read lock)
+- **M9**: Debug print statements removed from production code
+
+## [0.6.0] - 2026-12-09
+
+### Added - Milestone 6: User-Friendly Dashboard & Guided Setup
+- Welcome screen with role selection (Create Cluster / Join Cluster / View Cluster)
+- Coordinator Setup Wizard (4 steps: Environment -> Network -> Security -> Launch)
+- Worker Setup Wizard (4 steps: Connection -> Auth -> Resources -> Launch)
+- Cluster Dashboard with real-time WebSocket updates
+- Worker cards with live status, CPU/memory, active tasks
+- Job submission UI with Monte Carlo Pi presets
+- Activity feed with live updates
+- Process management (start/stop/restart coordinator and workers)
+- mDNS/DNS-SD coordinator discovery (zeroconf)
+- Network connectivity test endpoint
+- Embedded assets (HTMX 1.9.12, Alpine.js 3.13.5) - single binary deployment
+- Extended HTTP API: Setup, Process, Network endpoints
+
+### Files Created
+- `web/templates/welcome.html`, `setup-coordinator.html`, `setup-worker.html`, `dashboard.html`
+- `web/templates/partials/` (worker-card, job-form, activity-feed)
+- `web/static/css/dashboard.css`, `web/static/js/htmx.min.js`, `web/static/js/alpine.min.js`
+- `internal/setup/state.go`, `coordinator.go`, `worker.go`
+- `internal/process/manager.go`
+- `internal/discovery/discovery.go`
+
+## [0.5.0] - 2026-12-09
+
+### Added - Milestone 5: Stability & Recovery
+- Comprehensive regression test suite (`tests/unit/reliability_test.go`, `tests/unit/dashboard_ws_test.go`)
+- Job lifecycle tests: QUEUED->RUNNING->COMPLETED, all-failed->FAILED, cancel behavior
+- Idempotency tests: duplicate submissions, scheduler start/stop
+- Restart recovery test: expired leases requeued, completed tasks preserved
+- Concurrent result submission test (race detector compatible)
+- Activity feed verification test
+- WebSocket state streaming test
+
+### Changed - Core Coordinator Rewrite
+- `aggregator.go`: Terminal job logic, cancellation, reconciliation, safe access
+- `task_queue.go`: Copy APIs, lock-order fixes, cancellation, attempt IDs, startup repair
+- `lease_manager.go`: Lease copies, expiry, worker lease renewal, ExpireWorkerLeases
+- `scheduler.go`: Idempotent Start/Stop, recovery, health checks, config coercion, task limits
+- `registry.go`: Constant-time token compare, reconnect preserving active tasks, lease renewal
+- `server.go`: Activity API, removed dead HTTP handlers, jobToMap, active_task_ids, queued-task counts
+
+### Storage Migrations
+- Jobs/tasks: `priority` and `last_error` columns
+- Indexes for common queries
+- `job_artifacts` table
+
+### Compute Handler Interface
+- Changed to `Execute(ctx, payload)` with cancellation support
+- Pi computation loop checks context cancellation
+
+### Worker Improvements
+- Synchronized client access
+- Robust TaskRunner.Wait
+- Reconnect/heartbeat lease renewal paths
+- Real metrics in `internal/worker/metrics.go`
+
+### Dashboard Fixes
+- New single-writer WebSocket implementation (`internal/dashboard/ws.go`)
+- `/api/activity` endpoint
+- Proper 400/404/409 responses
+- Origin checks
+- `base.html` malformed `x-data` fixed
+- `dashboard.html` rewritten with real activity, normalized workers/jobs, status badges, working modals, cancel feedback, clearAll, wss support
+- Removed settings placeholder and duplicate worker modal
+- Routes `/dashboard/workers` and `/dashboard/jobs` render dashboard template
+
+### Dependencies
+- Added `github.com/shirou/gopsutil/v4 v4.24.7` for real system metrics
+
+## [0.4.0] - 2026-12-08
+
+### Added
+- Monte Carlo Pi estimation workload (fully implemented)
+- gRPC communication with Protocol Buffers
+- SQLite persistence (modernc.org/sqlite - pure Go)
+- Worker registration, heartbeats, lease-based task scheduling
+- HTTP dashboard API with WebSocket for real-time updates
+- Coordinator restart recovery
+- Task retry logic with configurable max attempts
+- Basic authentication via shared token
+
+### Tests
+- Unit tests: Task scheduling, lease expiration, worker states, auth, aggregation, persistence, retries
+- Integration tests: LAN simulation, worker crash recovery, coordinator restart
+
+## [0.3.0] - 2026-12-07
+
+### Added
+- Initial project structure
+- gRPC service definitions
+- SQLite schema and migrations
+- Basic coordinator and worker binaries
+
+---
+
+## Version History
+
+| Version | Date | Milestone |
+|---------|------|-----------|
+| 0.8.0-dev | 2026-12-11 | M8 Mandelbrot Workload |
+| 0.7.0 | 2026-12-09 | M7 Benchmarks |
+| 0.6.0 | 2026-12-09 | M6 Dashboard & Guided Setup |
+| 0.5.0 | 2026-12-09 | M5 Stability & Recovery |
+| 0.4.0 | 2026-12-08 | Core Implementation |
+| 0.3.0 | 2026-12-07 | Project Foundation |
+
+---
+
+## Upcoming (Milestone 9+)
+
+### M9: Advanced Scheduling
+- Fair-share scheduling
+- Weighted priority allocation
+- Resource-aware worker matching
+- Backpressure handling
+
+### M10: Fault Tolerance
+- Task checkpointing
+- Network partition handling
+- Proactive lease renewal
+- Faster dead worker detection
+
+### M12: Plugin System
+- Dynamic workload loading
+- Plugin API and registry
+
+### M13: Security/Admin
+- TLS/mTLS for gRPC
+- Dashboard authentication
+- Admin API and audit logging
+
+### M14: Windows Desktop App
+- Wails v2 or Tauri v2 wrapper
+- Embedded coordinator
+- System tray, auto-start, installer

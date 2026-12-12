@@ -1,0 +1,290 @@
+package main
+
+import (
+	"context"
+	"embed"
+	"flag"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/nexus/api/nexus/v1"
+	"github.com/nexus/internal/coordinator"
+	"github.com/nexus/internal/dashboard"
+	"github.com/nexus/internal/process"
+	"github.com/nexus/internal/setup"
+	"github.com/nexus/internal/storage"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/reflection"
+)
+
+//go:embed web/static/css/*
+//go:embed web/static/js/*
+//go:embed web/templates/*
+//go:embed web/templates/partials/*
+var webAssets embed.FS
+
+// templateRenderer holds parsed templates and renders pages
+type templateRenderer struct {
+	templates map[string]*template.Template
+}
+
+// templateFuncMap provides custom template functions
+var templateFuncMap = template.FuncMap{
+	"lower":    strings.ToLower,
+	"safeHTML": func(s string) template.HTML { return template.HTML(s) },
+}
+
+// pageTemplates maps page names to their template file paths
+var pageTemplates = map[string][]string{
+	"welcome": {
+		"web/templates/base.html",
+		"web/templates/welcome.html",
+		"web/templates/partials/worker-card.html",
+		"web/templates/partials/job-form.html",
+		"web/templates/partials/activity-feed.html",
+	},
+	"setup-coordinator": {
+		"web/templates/base.html",
+		"web/templates/setup-coordinator.html",
+		"web/templates/partials/worker-card.html",
+		"web/templates/partials/job-form.html",
+		"web/templates/partials/activity-feed.html",
+	},
+	"setup-worker": {
+		"web/templates/base.html",
+		"web/templates/setup-worker.html",
+		"web/templates/partials/worker-card.html",
+		"web/templates/partials/job-form.html",
+		"web/templates/partials/activity-feed.html",
+	},
+	"dashboard": {
+		"web/templates/base.html",
+		"web/templates/dashboard.html",
+		"web/templates/partials/worker-card.html",
+		"web/templates/partials/job-form.html",
+		"web/templates/partials/activity-feed.html",
+	},
+}
+
+func newTemplateRenderer(assets embed.FS) (*templateRenderer, error) {
+	templates := make(map[string]*template.Template)
+
+	for name, files := range pageTemplates {
+		tmpl, err := template.New("base").Funcs(templateFuncMap).ParseFS(assets, files...)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse templates for %s: %w", name, err)
+		}
+		templates[name] = tmpl
+	}
+
+	return &templateRenderer{templates: templates}, nil
+}
+
+func (tr *templateRenderer) render(w http.ResponseWriter, templateName string, data any) error {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	tmpl, ok := tr.templates[templateName]
+	if !ok {
+		return fmt.Errorf("unknown template: %s", templateName)
+	}
+
+	return tmpl.ExecuteTemplate(w, "base", data)
+}
+
+func main() {
+	// Command line flags
+	grpcListen := flag.String("grpc-listen", "0.0.0.0:50051", "gRPC server listen address")
+	httpListen := flag.String("http-listen", "127.0.0.1:8080", "HTTP server listen address")
+	databasePath := flag.String("database-path", "data/nexus.db", "SQLite database path")
+	authToken := flag.String("auth-token", "", "Shared authentication token for workers")
+	heartbeatInterval := flag.Int("heartbeat-interval", 5, "Worker heartbeat interval in seconds")
+	leaseDuration := flag.Int("lease-duration", 20, "Task lease duration in seconds")
+	maxRetries := flag.Int("max-retries", 3, "Maximum task retry attempts")
+	workerSuspectSec := flag.Int("worker-suspect-sec", 10, "Worker suspect threshold in seconds")
+	workerOfflineSec := flag.Int("worker-offline-sec", 15, "Worker offline threshold in seconds")
+	flag.Parse()
+
+	// Configure logging
+	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
+	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.RFC3339})
+
+	// Get auth token from environment if not provided
+	if *authToken == "" {
+		*authToken = os.Getenv("NEXUS_AUTH_TOKEN")
+	}
+	if *authToken == "" {
+		log.Fatal().Msg("Authentication token required. Set NEXUS_AUTH_TOKEN environment variable or use --auth-token flag.")
+	}
+
+	// Open database
+	db, err := storage.Open(*databasePath)
+	if err != nil {
+		log.Fatal().Err(err).Str("path", *databasePath).Msg("Failed to open database")
+	}
+	defer db.Close()
+
+	log.Info().Str("path", *databasePath).Msg("Database opened successfully")
+
+	// Create setup manager
+	setupManager := setup.NewSetupManager()
+
+	// Create process manager
+	procManager := process.NewProcessManager()
+
+	// Create coordinator server
+	coord := coordinator.NewServer(coordinator.Config{
+		AuthToken:              *authToken,
+		HeartbeatInterval:      time.Duration(*heartbeatInterval) * time.Second,
+		LeaseDuration:          time.Duration(*leaseDuration) * time.Second,
+		MaxRetries:             *maxRetries,
+		WorkerSuspectThreshold: time.Duration(*workerSuspectSec) * time.Second,
+		WorkerOfflineThreshold: time.Duration(*workerOfflineSec) * time.Second,
+	}, db)
+
+	// Start coordinator
+	if err := coord.Start(); err != nil {
+		log.Fatal().Err(err).Msg("Failed to start coordinator")
+	}
+
+	// Start gRPC server
+	grpcListener, err := net.Listen("tcp", *grpcListen)
+	if err != nil {
+		log.Fatal().Err(err).Str("address", *grpcListen).Msg("Failed to listen on gRPC address")
+	}
+
+	grpcServer := grpc.NewServer(
+		grpc.UnaryInterceptor(coord.AuthInterceptor()),
+	)
+	v1.RegisterNexusClusterServer(grpcServer, coord)
+	reflection.Register(grpcServer)
+
+	go func() {
+		log.Info().Str("address", *grpcListen).Msg("Starting gRPC server")
+		if err := grpcServer.Serve(grpcListener); err != nil {
+			log.Fatal().Err(err).Msg("gRPC server failed")
+		}
+	}()
+
+	// Create dashboard handler
+	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager)
+
+	// Create template renderer
+	templateRenderer, err := newTemplateRenderer(webAssets)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to parse templates")
+	}
+
+	// Create a combined handler that serves both API and static assets
+	mux := http.NewServeMux()
+
+	// Serve static files from embedded assets
+	staticFS, _ := fs.Sub(webAssets, "web/static")
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))))
+
+	// Serve favicon
+	mux.HandleFunc("/favicon.svg", func(w http.ResponseWriter, r *http.Request) {
+		data, _ := webAssets.ReadFile("web/static/favicon.svg")
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Write(data)
+	})
+
+	// Serve the main dashboard UI for all non-API routes
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		// Check if it's an API or WebSocket request
+		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/ws") {
+			dashboardHandler.ServeHTTP(w, r)
+			return
+		}
+
+		// Route to appropriate page template
+		var templateName string
+		var title string
+
+		switch r.URL.Path {
+		case "/", "/welcome":
+			templateName = "welcome"
+			title = "Welcome"
+		case "/setup/coordinator":
+			templateName = "setup-coordinator"
+			title = "Coordinator Setup"
+		case "/setup/worker":
+			templateName = "setup-worker"
+			title = "Worker Setup"
+		case "/dashboard":
+			templateName = "dashboard"
+			title = "Dashboard"
+		case "/dashboard/workers":
+			templateName = "dashboard"
+			title = "Workers"
+		case "/dashboard/jobs":
+			templateName = "dashboard"
+			title = "Jobs"
+		default:
+			// Default to welcome page for unknown routes (SPA-style)
+			templateName = "welcome"
+			title = "NEXUS"
+		}
+
+		data := map[string]any{
+			"Title": title,
+		}
+
+		if err := templateRenderer.render(w, templateName, data); err != nil {
+			log.Error().Err(err).Str("template", templateName).Msg("Failed to render template")
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		}
+	})
+
+	// Also handle API routes through dashboard handler
+	mux.Handle("/api/", dashboardHandler)
+	mux.Handle("/ws", dashboardHandler)
+
+	httpServer := &http.Server{
+		Addr:    *httpListen,
+		Handler: mux,
+	}
+
+	go func() {
+		log.Info().Str("address", *httpListen).Msg("Starting HTTP server")
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatal().Err(err).Msg("HTTP server failed")
+		}
+	}()
+
+	// Wait for shutdown signal
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	<-sigCh
+
+	log.Info().Msg("Shutting down...")
+
+	// Graceful shutdown
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Shutdown setup manager
+	setupManager.Shutdown()
+
+	// Shutdown process manager
+	procManager.Shutdown()
+
+	coord.Shutdown()
+
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Error().Err(err).Msg("HTTP server shutdown error")
+	}
+
+	grpcServer.GracefulStop()
+
+	log.Info().Msg("Shutdown complete")
+}

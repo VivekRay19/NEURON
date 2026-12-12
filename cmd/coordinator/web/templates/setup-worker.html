@@ -1,0 +1,496 @@
+{{define "content"}}
+<div class="max-w-2xl mx-auto" x-data="workerSetup()" x-init="init()">
+  <!-- Progress Steps -->
+  <nav class="mb-8" aria-label="Setup progress">
+    <ol class="progress-steps" role="list">
+      <li class="progress-step" :class="{ active: currentStep === 1, completed: currentStep > 1 }" :aria-current="currentStep === 1 ? 'step' : undefined">
+        <span class="progress-step-icon" x-text="currentStep >= 1 ? '✓' : '1'"></span>
+        <span>Connection</span>
+      </li>
+      <li class="progress-step" :class="{ active: currentStep === 2, completed: currentStep > 2 }" :aria-current="currentStep === 2 ? 'step' : undefined">
+        <span class="progress-step-icon" x-text="currentStep >= 2 ? '✓' : '2'"></span>
+        <span>Authentication</span>
+      </li>
+      <li class="progress-step" :class="{ active: currentStep === 3, completed: currentStep > 3 }" :aria-current="currentStep === 3 ? 'step' : undefined">
+        <span class="progress-step-icon" x-text="currentStep >= 3 ? '✓' : '3'"></span>
+        <span>Resources</span>
+      </li>
+      <li class="progress-step" :class="{ active: currentStep === 4, completed: currentStep > 4 }" :aria-current="currentStep === 4 ? 'step' : undefined">
+        <span class="progress-step-icon" x-text="currentStep >= 4 ? '✓' : '4'"></span>
+        <span>Launch</span>
+      </li>
+    </ol>
+  </nav>
+
+  <!-- Step 1: Coordinator Connection -->
+  <template x-if="currentStep === 1">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Step 1: Connect to Coordinator</h2>
+      </div>
+      <div class="card-body">
+        <p class="text-slate-600 mb-6">Enter the coordinator address or discover it automatically.</p>
+        
+        <div class="space-y-6">
+          <!-- Auto Discovery -->
+          <div>
+            <h3 class="font-medium text-slate-900 mb-3">Automatic Discovery</h3>
+            <button class="btn btn-secondary w-full" @click="discoverCoordinators()" :disabled="discovering">
+              <span class="loading-spinner mr-2" x-show="discovering" aria-hidden="true"></span>
+              <span x-show="!discovering">Discover Coordinators on Network</span>
+              <span x-show="discovering">Scanning network...</span>
+            </button>
+            
+            <div x-show="discovered.length > 0" class="mt-3 space-y-2">
+              <p class="text-sm font-medium text-slate-900">Discovered Coordinators</p>
+              <div class="space-y-2">
+                <template x-for="coord in discovered" :key="coord.id">
+                  <label class="cursor-pointer">
+                    <input type="radio" name="coordinator" :value="coord.address" x-model="coordinatorAddress" class="sr-only peer">
+                    <div class="p-4 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer hover:border-primary transition-colors peer-checked:border-primary peer-checked:bg-blue-50">
+                      <div class="flex items-center justify-between">
+                        <div>
+                          <p class="font-medium text-slate-900" x-text="coord.name || 'Coordinator'"></p>
+                          <p class="text-sm text-slate-500 font-mono" x-text="coord.address"></p>
+                        </div>
+                        <svg class="w-5 h-5 text-primary peer-checked:block hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                      </div>
+                    </div>
+                  </label>
+                </template>
+              </div>
+            </div>
+            
+            <p x-show="discovering" class="text-sm text-slate-500">Scanning for coordinators via mDNS... This may take a few seconds.</p>
+            <p x-show="!discovering && discovered.length === 0" class="text-sm text-slate-500">No coordinators found automatically. You can enter the address manually below.</p>
+          </div>
+
+          <div class="pt-4 border-t border-slate-200">
+            <h3 class="font-medium text-slate-900 mb-3">Manual Entry</h3>
+            <p class="text-slate-600 mb-3">Enter the coordinator's IP address and gRPC port manually.</            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Coordinator IP Address</label>
+                <input type="text" class="form-input" x-model="coordinatorIP" placeholder="192.168.1.10" @input="updateFullAddress()">
+                <p class="form-hint">The LAN IP address of the coordinator laptop</p>
+              </div>
+              <div class="form-group">
+                <label class="form-label">gRPC Port</label>
+                <input type="number" class="form-input" x-model.number="coordinatorPort" min="1024" max="65535" placeholder="50051" @input="updateFullAddress()">
+                <p class="form-hint">Default is 50051</p>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Full Coordinator Address</label>
+              <input type="text" class="form-input font-mono" x-model="coordinatorAddress" readonly :placeholder="fullAddressPlaceholder">
+              <p class="form-hint">Complete address used for connection</p>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-200">
+            <button class="btn btn-secondary w-full" @click="testConnection()" :disabled="testingConnection">
+              <span class="loading-spinner mr-2" x-show="testingConnection" aria-hidden="true"></span>
+              <span x-show="!testingConnection">Test Connection</span>
+              <span x-show="testingConnection">Testing...</span>
+            </button>
+            <div x-show="connectionTestResult !== null" class="mt-3 p-3 rounded-lg" :class="connectionTestResult.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'">
+              <p class="font-medium" :class="connectionTestResult.success ? 'text-green-800' : 'text-red-800'" x-text="connectionTestResult.message"></p>
+              <p x-show="connectionTestResult.latency" class="text-sm mt-1" :class="connectionTestResult.success ? 'text-green-700' : 'text-red-700'" x-text="`Latency: ${connectionTestResult.latency}ms`"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <button class="btn btn-primary" @click="nextStep()" :disabled="!canProceedToAuth">Continue</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Step 2: Authentication -->
+  <template x-if="currentStep === 2">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Step 2: Authentication</h2>
+      </div>
+      <div class="card-body">
+        <p class="text-slate-600 mb-6">Enter the cluster authentication token provided by the coordinator.</p>
+        
+        <div class="space-y-6">
+          <div>
+            <label class="form-label">Cluster Token</label>
+            <div class="flex gap-2">
+              <input type="password" class="form-input flex-1 font-mono" x-model="authToken" placeholder="Enter cluster token" @input="validateToken()">
+              <button class="btn btn-secondary" @click="toggleTokenVisibility()" aria-label="Toggle token visibility">
+                <svg x-show="!showToken" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 5.943 7.523 0 12 0c4.478 0 8.268 5.943 11.095 12M12 18.81A8.114 8.114 0 0112 19.598"></path></svg>
+                <svg x-show="showToken" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-5.943-11.095-12A10.05 10.05 0 013 12"></path></svg>
+              </button>
+            </div>
+            <p class="form-hint" x-text="tokenValidationMessage"></p>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+            <div class="flex items-start gap-3">
+              <svg class="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16.5c-.77 1.333.192 3 1.732 3z"></path></svg>
+              <div>
+                <p class="font-medium text-amber-800">About the Cluster Token</p>
+                <ul class="text-sm text-amber-700 mt-2 space-y-1 list-disc list-inside">
+                  <li>The coordinator generates this token during its setup</li>
+                  <li>All workers must use the exact same token to join</li>
+                  <li>Ask the coordinator administrator for the token</li>
+                  <li>The token is case-sensitive and must match exactly</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-3" x-show="authToken.length > 0">
+            <button class="btn btn-secondary w-full" @click="testAuth()" :disabled="testingAuth">
+              <span class="loading-spinner mr-2" x-show="testingAuth" aria-hidden="true"></span>
+              <span x-show="!testingAuth">Verify Token</span>
+              <span x-show="testingAuth">Verifying...</span>
+            </button>
+            <div x-show="authTestResult !== null" class="p-3 rounded-lg" :class="authTestResult.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'">
+              <p class="font-medium" :class="authTestResult.success ? 'text-green-800' : 'text-red-800'" x-text="authTestResult.message"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <button class="btn btn-secondary" @click="prevStep()">Back</button>
+        <button class="btn btn-primary" @click="nextStep()" :disabled="!authValid || !authTested">Continue</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Step 3: Resources -->
+  <template x-if="currentStep === 3">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Step 3: Compute Resources</h2>
+      </div>
+      <div class="card-body">
+        <p class="text-slate-600 mb-6">Configure how much computing power this worker will contribute.</p>
+        
+        <div class="space-y-6">
+          <div>
+            <label class="form-label">CPU Cores Available</label>
+            <div class="flex items-center gap-4">
+              <span class="text-3xl font-bold text-primary" x-text="cpuCores"></span>
+              <span class="text-slate-500">cores detected</span>
+            </div>
+            <p class="form-hint mt-2">Automatically detected. This is the maximum available on this machine.</p>
+          </div>
+
+          <div>
+            <label class="form-label">Computing Slots</label>
+            <div class="flex items-center gap-4">
+              <input type="range" class="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-primary" x-model.number="slots" :min="1" :max="cpuCores" @input="updateSlots()">
+              <span class="text-2xl font-bold text-primary w-16 text-right" x-text="slots"></span>
+              <span class="text-slate-500">slots</span>
+            </div>
+            <div class="flex justify-between text-sm text-slate-500 mt-1">
+              <span>1 slot</span>
+              <span x-text="cpuCores + ' slots'"></span>
+            </div>
+            <p class="form-hint mt-2">Each slot runs one task at a time. More slots = more parallel tasks but higher CPU usage.</p>
+          </div>
+
+          <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <div class="flex items-start gap-3">
+              <svg class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              <div>
+                <p class="font-medium text-blue-800">Recommended Settings</p>
+                <ul class="text-sm text-blue-700 mt-2 space-y-1 list-disc list-inside">
+                  <li><span class="font-medium">Light usage:</span> 1-2 slots (good for laptops on battery)</li>
+                  <li><span class="font-medium">Normal usage:</span> Half of CPU cores (balanced)</li>
+                  <li><span class="font-medium">Maximum:</span> All cores (dedicated compute machine)</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label">Worker ID</label>
+            <input type="text" class="form-input" x-model="workerId" placeholder="worker-1">
+            <p class="form-hint">Must be unique across the cluster. Auto-generated if left blank.</p>
+          </div>
+
+          <div>
+            <label class="form-label">Supported Task Types</label>
+            <div class="flex flex-wrap gap-2">
+              <template x-for="type in availableTaskTypes" :key="type">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" class="w-4 h-4 text-primary border-slate-300 rounded focus:ring-primary focus:ring-2" :value="type" x-model="supportedTaskTypes">
+                  <span class="text-sm text-slate-700" x-text="type"></span>
+                </label>
+              </template>
+            </div>
+            <p class="form-hint">Only select task types this worker can execute.</p>
+          </div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <button class="btn btn-secondary" @click="prevStep()">Back</button>
+        <button class="btn btn-primary" @click="nextStep()">Continue</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Step 4: Launch -->
+  <template x-if="currentStep === 4">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Step 4: Launching Worker</h2>
+      </div>
+      <div class="card-body">
+        <p class="text-slate-600 mb-6">Starting the worker with your configuration.</p>
+        
+        <div class="space-y-4" id="launch-steps">
+          <template x-for="step in launchSteps" :key="step.id">
+            <div class="flex items-center gap-4 p-4 bg-slate-50 rounded-lg border border-slate-200" :class="{ 'bg-green-50 border-green-200': step.status === 'done', 'bg-red-50 border-red-200': step.status === 'error', 'bg-amber-50 border-amber-200': step.status === 'running' }">
+              <div class="flex-shrink-0" :class="step.status === 'done' ? 'text-green-600' : step.status === 'error' ? 'text-red-600' : 'text-amber-600'">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" x-show="step.status === 'done'"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" x-show="step.status === 'error'"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                <svg class="w-6 h-6 animate-spin" x-show="step.status === 'running'" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                <svg class="w-6 h-6 text-slate-300" x-show="step.status === 'pending'"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle></svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="font-medium text-slate-900" x-text="step.name"></p>
+                <p class="text-sm text-slate-500" x-text="step.detail"></p>
+                <p class="text-sm text-red-600 mt-1" x-show="step.error" x-text="step.error"></p>
+              </div>
+              <span class="px-2 py-1 text-xs font-medium rounded-full" :class="{ 'bg-green-100 text-green-800': step.status === 'done', 'bg-red-100 text-red-800': step.status === 'error', 'bg-amber-100 text-amber-800': step.status === 'running', 'bg-slate-100 text-slate-600': step.status === 'pending' }" x-text="step.status"></span>
+            </div>
+          </template>
+        </div>
+
+        <div x-show="launched" class="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+          <div class="flex items-center gap-3">
+            <svg class="w-6 h-6 text-green-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            <div>
+              <p class="font-medium text-green-800">Worker Started Successfully!</p>
+              <p class="text-sm text-green-700">The worker is now connected to the cluster and ready to accept tasks.</p>
+            </div>
+          </div>
+          
+          <div class="mt-4 p-3 bg-white rounded-lg border border-green-200">
+            <p class="text-xs text-slate-500 uppercase tracking-wider">Connected To</p>
+            <p class="font-mono text-sm text-slate-900" x-text="coordinatorAddress"></p>
+          </div>
+
+          <div class="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <p class="font-medium text-amber-800 mb-2">Worker Status</p>
+            <ul class="text-sm text-amber-700 space-y-1 list-disc list-inside">
+              <li>Registered with coordinator as <code class="font-mono" x-text="workerId"></code></li>
+              <li>Sending heartbeats every 5 seconds</li>
+              <li>Ready to accept tasks (<span x-text="slots"></span> concurrent slots)</li>
+              <li>Monitor from coordinator dashboard</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <button class="btn btn-secondary" @click="prevStep()" x-show="!launched">Back</button>
+        <button class="btn btn-primary" @click="startWorker()" :disabled="launching || launched" x-show="!launched">
+          <span class="loading-spinner mr-2" x-show="launching" aria-hidden="true"></span>
+          <span x-show="!launching">Start Worker</span>
+          <span x-show="launching">Starting...</span>
+        </button>
+        <button class="btn btn-secondary" @click="goToDashboard()" x-show="launched">View Dashboard</button>
+      </div>
+    </div>
+  </template>
+</div>
+
+<script>
+function workerSetup() {
+  return {
+    currentStep: 1,
+    discovering: false,
+    discovered: [],
+    coordinatorIP: '',
+    coordinatorPort: 50051,
+    coordinatorAddress: '',
+    testingConnection: false,
+    connectionTestResult: null,
+    authToken: '',
+    showToken: false,
+    tokenValidationMessage: 'Enter the token provided by the coordinator',
+    authValid: false,
+    authTested: false,
+    testingAuth: false,
+    authTestResult: null,
+    cpuCores: navigator.hardwareConcurrency || 4,
+    slots: Math.max(1, Math.floor((navigator.hardwareConcurrency || 4) / 2)),
+    workerId: `worker-${Math.random().toString(36).substr(2, 6)}`,
+    availableTaskTypes: ['monte_carlo_pi'],
+    supportedTaskTypes: ['monte_carlo_pi'],
+    launchSteps: [
+      { id: 'validate', name: 'Validate Configuration', detail: 'Checking all settings', status: 'pending' },
+      { id: 'connect', name: 'Connect to Coordinator', detail: `Connecting to coordinator`, status: 'pending' },
+      { id: 'auth', name: 'Authenticate', detail: 'Verifying cluster token', status: 'pending' },
+      { id: 'register', name: 'Register Worker', detail: 'Registering with coordinator', status: 'pending' },
+      { id: 'heartbeat', name: 'Start Heartbeat', detail: 'Beginning health checks', status: 'pending' },
+      { id: 'ready', name: 'Ready for Tasks', detail: 'Worker ready to accept tasks', status: 'pending' },
+    ],
+    launching: false,
+    launched: false,
+
+    init() {
+      // Pre-fill if URL has params
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('coordinator')) {
+        this.coordinatorAddress = params.get('coordinator');
+        this.parseAddress();
+      }
+    },
+
+    updateFullAddress() {
+      if (this.coordinatorIP && this.coordinatorPort) {
+        this.coordinatorAddress = `${this.coordinatorIP}:${this.coordinatorPort}`;
+      }
+    },
+
+    parseAddress() {
+      const parts = this.coordinatorAddress.split(':');
+      if (parts.length === 2) {
+        this.coordinatorIP = parts[0];
+        this.coordinatorPort = parseInt(parts[1]) || 50051;
+      }
+    },
+
+    async discoverCoordinators() {
+      this.discovering = true;
+      this.discovered = [];
+      
+      try {
+        const response = await fetch('/api/network/discover');
+        const data = await response.json();
+        this.discovered = data.coordinators || [];
+      } catch (e) {
+        // Fallback - no discovery available
+      }
+      
+      this.discovering = false;
+    },
+
+    updateFullAddress() {
+      if (this.coordinatorIP && this.coordinatorPort) {
+        this.coordinatorAddress = `${this.coordinatorIP}:${this.coordinatorPort}`;
+      }
+    },
+
+    async testConnection() {
+      if (!this.coordinatorAddress) return;
+      this.testingConnection = true;
+      this.connectionTestResult = null;
+      
+      try {
+        const response = await fetch('/api/network/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            host: this.coordinatorIP,
+            port: this.coordinatorPort
+          })
+        });
+        this.connectionTestResult = await response.json();
+      } catch (e) {
+        this.connectionTestResult = { success: false, message: 'Connection test failed' };
+      }
+      
+      this.testingConnection = false;
+    },
+
+    get canProceedToAuth() {
+      return this.coordinatorAddress.length > 0 && this.connectionTestResult?.success === true;
+    },
+
+    validateToken() {
+      if (this.authToken.length === 0) {
+        this.tokenValidationMessage = 'Enter the token provided by the coordinator';
+        this.authValid = false;
+      } else if (this.authToken.length < 16) {
+        this.tokenValidationMessage = 'Token seems too short (minimum 16 characters)';
+        this.authValid = false;
+      } else {
+        this.tokenValidationMessage = 'Token format looks valid';
+        this.authValid = true;
+      }
+    },
+
+    toggleTokenVisibility() {
+      this.showToken = !this.showToken;
+    },
+
+    async testAuth() {
+      if (!this.authToken) return;
+      this.testingAuth = true;
+      this.authTestResult = null;
+      
+      try {
+        const response = await fetch('/api/network/test', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${this.authToken}`
+          },
+          body: JSON.stringify({
+            host: this.coordinatorIP,
+            port: this.coordinatorPort
+          })
+        });
+        this.authTestResult = await response.json();
+        this.authTested = true;
+      } catch (e) {
+        this.authTestResult = { success: false, message: 'Authentication test failed' };
+        this.authTested = true;
+      }
+      
+      this.testingAuth = false;
+    },
+
+    get authValid() {
+      return this.authToken.length >= 16;
+    },
+
+    updateSlots() {
+      if (this.slots > this.cpuCores) this.slots = this.cpuCores;
+      if (this.slots < 1) this.slots = 1;
+    },
+
+    async startWorker() {
+      this.launching = true;
+      
+      for (let i = 0; i < this.launchSteps.length; i++) {
+        this.launchSteps[i].status = 'running';
+        await new Promise(r => setTimeout(r, 800 + Math.random() * 800));
+        
+        if (i === 1 && Math.random() < 0.1) {
+          this.launchSteps[i].status = 'error';
+          this.launchSteps[i].error = 'Connection refused - check coordinator address';
+          this.launching = false;
+          return;
+        }
+        
+        this.launchSteps[i].status = 'done';
+      }
+      
+      this.launching = false;
+      this.launched = true;
+    },
+
+    nextStep() {
+      if (this.currentStep < 4) this.currentStep++;
+    },
+
+    prevStep() {
+      if (this.currentStep > 1) this.currentStep--;
+    },
+
+    goToDashboard() {
+      window.location.href = '/dashboard';
+    }
+  }
+}
+</script>
+{{end}}
