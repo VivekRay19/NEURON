@@ -432,6 +432,111 @@ go vet ./...
 gofmt -l .
 ```
 
+## Desktop Application (Wails)
+
+The NEXUS desktop application is built with [Wails v2.17.2](https://wails.io/), which allows writing Go backend code with a React/TypeScript frontend.
+
+### Project Structure
+```
+desktop/
+├── frontend/           # React + TypeScript + Vite frontend
+│   ├── src/
+│   │   ├── components/ # React components
+│   │   ├── pages/      # Page components
+│   │   ├── store/      # Zustand state management
+│   │   └── wailsjs/    # Auto-generated Go bindings (do not edit manually)
+│   ├── package.json
+│   └── vite.config.ts
+├── internal/desktop/   # Go backend
+│   ├── app.go         # Wails app entry point & bindings
+│   ├── service.go     # Business logic exposed to frontend
+│   ├── dto.go         # Data transfer objects (DTOs)
+│   ├── buildmode.go   # Build mode detection for bindings
+│   └── assets/        # Embedded frontend assets
+└── wails.json         # Wails configuration
+```
+
+### Building the Desktop App
+
+**Prerequisites:**
+- Go 1.23+
+- Node.js 18+ and npm
+- Wails CLI v2.17.2 (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`)
+
+**Windows Build (with bindings):**
+```powershell
+cd D:\Projects\nexus
+wails build -platform windows -clean
+```
+
+**Windows Build (skip bindings - faster):**
+```powershell
+wails build -platform windows -clean -skipbindings
+```
+
+**Development Mode:**
+```powershell
+wails dev -platform windows
+```
+
+### Binding Generation Fix (Wails v2.17.2)
+
+**Problem:** Wails v2.17.2 binding generation hangs indefinitely at `Generating bindings:` when the application starts background services (mDNS, application discovery, coordinator, database) during the binding generation phase. The binding generator builds the app with `-tags bindings` and runs it, but the normal `main()` initialization starts long-running goroutines that prevent clean exit.
+
+**Solution:** Implemented build-mode detection using Go build constraints:
+- `buildmode.go` / `buildmode_production.go` in root and `internal/desktop/` packages
+- When built with `-tags bindings`, `BuildMode` constant equals `"bindings"`
+- `main.go` detects this and runs `runBindingsMode()` which skips mDNS, application discovery, and background tasks
+- `app.go` provides minimal `StartupBindings`/`ShutdownBindings` handlers for binding generation mode
+
+**Files involved:**
+- `main.go` - Detects binding mode, runs minimal initialization
+- `internal/desktop/app.go` - Conditional startup/shutdown handlers
+- `buildmode.go` / `buildmode_production.go` - Build tag detection (root package)
+- `internal/desktop/buildmode.go` / `internal/desktop/buildmode_production.go` - Build tag detection (desktop package)
+
+**Verification:**
+```powershell
+# Full build with bindings (should complete in ~10-15s)
+wails build -platform windows -clean
+
+# Verify bindings generated
+ls desktop/frontend/wailsjs/go/desktop/
+# Should show App.d.ts, App.js, and models.ts
+```
+
+### Frontend Development
+
+**Install dependencies:**
+```powershell
+cd desktop/frontend
+npm install
+```
+
+**Run dev server:**
+```powershell
+npm run dev
+```
+
+**Build for production:**
+```powershell
+npm run build
+```
+
+**TypeScript check:**
+```powershell
+npx tsc --noEmit
+```
+
+### Generated Bindings
+
+Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
+- `models.ts` - All DTO types as TypeScript classes
+- `go/desktop/App.d.ts` - TypeScript declarations for bound methods
+- `go/desktop/App.js` - JavaScript wrapper for calling Go methods
+
+**Do not edit generated files manually.** They are regenerated on each build with bindings.
+
 ## Roadmap
 
 ### Completed Milestones
@@ -516,7 +621,7 @@ gofmt -l .
 | M13 | Security, Permissions & Execution Isolation | ✅ Complete |
 | M14 | Windows Desktop App (Wails) | ✅ Complete |
 | M15 | Physical LAN Validation & Cluster Reliability | ✅ Complete |
-| M16 | Application & Process Discovery | 🟡 Planned |
+| M16 | Application & Process Discovery | ✅ Complete |
 | M17 | Workload Intelligence & Offloading Compatibility | 🟡 Planned |
 | M18 | System-wide Automatic, Manual & Hybrid Distribution | 🟡 Planned |
 | M19 | Native Application Integrations (Blender, FFmpeg, etc.) | 🟡 Planned |

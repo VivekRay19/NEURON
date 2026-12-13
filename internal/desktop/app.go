@@ -33,7 +33,6 @@ type App struct {
 	coord           *coordinator.Server
 	setupManager    *setup.SetupManager
 	procManager     *process.ProcessManager
-	discoverySvc    *discovery.DiscoveryService
 	sessionMgr      *security.SessionManager
 	config          *Config
 	assets          embed.FS
@@ -171,6 +170,9 @@ func (a *App) createMenu() {
 	viewMenu.AddText("Activity", nil, func(_ *menu.CallbackData) {
 		wailsRuntime.EventsEmit(a.ctx, "view:activity", nil)
 	})
+	viewMenu.AddText("Applications", nil, func(_ *menu.CallbackData) {
+		wailsRuntime.EventsEmit(a.ctx, "view:applications", nil)
+	})
 	viewMenu.AddText("Settings", nil, func(_ *menu.CallbackData) {
 		wailsRuntime.EventsEmit(a.ctx, "view:settings", nil)
 	})
@@ -205,7 +207,8 @@ func (a *App) createMenu() {
 // setupSingleInstance ensures only one instance of the app runs
 func (a *App) setupSingleInstance() {
 	// Create a lock file
-	lockFile := filepath.Join(a.service.GetDataDir(), "nexus.lock")
+	dataDir := a.service.GetDataDir()
+	lockFile := filepath.Join(dataDir.Value, "nexus.lock")
 	if _, err := os.Stat(lockFile); err == nil {
 		// Lock file exists, check if process is still running
 		if _, err := os.ReadFile(lockFile); err == nil {
@@ -229,7 +232,7 @@ func (a *App) setupSingleInstance() {
 // isFirstRun checks if this is the first run
 func (a *App) isFirstRun() bool {
 	configPath := a.service.GetConfigPath()
-	if _, err := os.Stat(configPath); os.IsNotExist(err) {
+	if _, err := os.Stat(configPath.Value); os.IsNotExist(err) {
 		return true
 	}
 	return false
@@ -316,55 +319,55 @@ func (a *App) OnSecondInstanceLaunch(ctx context.Context) {
 }
 
 // Getters for frontend
-func (a *App) GetApplicationStatus() map[string]any {
+func (a *App) GetApplicationStatus() ClusterStatusDTO {
 	return a.service.GetApplicationStatus()
 }
 
-func (a *App) GetClusterStatus() map[string]any {
+func (a *App) GetClusterStatus() ClusterStatusDTO {
 	return a.service.GetClusterStatus()
 }
 
-func (a *App) GetWorkers() []map[string]any {
+func (a *App) GetWorkers() []WorkerDTO {
 	return a.service.GetWorkers()
 }
 
-func (a *App) GetJobs() []map[string]any {
+func (a *App) GetJobs() []JobDTO {
 	return a.service.GetJobs()
 }
 
-func (a *App) GetJob(jobID string) (map[string]any, bool) {
+func (a *App) GetJob(jobID string) (JobDTO, bool) {
 	return a.service.GetJob(jobID)
 }
 
-func (a *App) GetJobTasks(jobID string) []map[string]any {
+func (a *App) GetJobTasks(jobID string) []TaskDTO {
 	return a.service.GetJobTasks(jobID)
 }
 
-func (a *App) SubmitJob(jobType string, config map[string]any, taskBatchSize int) (string, error) {
-	return a.service.SubmitJob(jobType, config, taskBatchSize)
-}
+// func (a *App) SubmitJob(jobType string, config SubmitJobConfig, taskBatchSize int) (string, error) {
+// 	return a.service.SubmitJob(jobType, config, taskBatchSize)
+// }
 
 func (a *App) CancelJob(jobID string) error {
 	return a.service.CancelJob(jobID)
 }
 
-func (a *App) GetAdapters() []map[string]any {
+func (a *App) GetAdapters() []AdapterDTO {
 	return a.service.GetAdapters()
 }
 
-func (a *App) GetSecurityStatus() map[string]any {
+func (a *App) GetSecurityStatus() SecurityStatusDTO {
 	return a.service.GetSecurityStatus()
 }
 
-func (a *App) GetAuditEvents(limit int) []map[string]any {
+func (a *App) GetAuditEvents(limit int) []AuditEventDTO {
 	return a.service.GetAuditEvents(limit)
 }
 
-func (a *App) GetActivity(limit int) []map[string]any {
+func (a *App) GetActivity(limit int) []ActivityEventDTO {
 	return a.service.GetActivity(limit)
 }
 
-func (a *App) StartCoordinator(config map[string]string) (map[string]any, error) {
+func (a *App) StartCoordinator(config map[string]string) (ProcessStatusDTO, error) {
 	return a.service.StartCoordinator(config)
 }
 
@@ -372,7 +375,7 @@ func (a *App) StopCoordinator() error {
 	return a.service.StopCoordinator()
 }
 
-func (a *App) StartHostWorker() (map[string]any, error) {
+func (a *App) StartHostWorker() (ProcessStatusDTO, error) {
 	return a.service.StartHostWorker()
 }
 
@@ -380,20 +383,418 @@ func (a *App) StopHostWorker() error {
 	return a.service.StopHostWorker()
 }
 
-func (a *App) GetSettings() map[string]any {
+func (a *App) GetSettings() AppSettingsDTO {
 	return a.service.GetSettings()
 }
 
-func (a *App) SaveSettings(settings map[string]any) error {
+func (a *App) SaveSettings(settings AppSettingsDTO) error {
 	return a.service.SaveSettings(settings)
 }
 
-func (a *App) CheckForUpdates() (map[string]any, error) {
+func (a *App) CheckForUpdates() (VersionInfoDTO, error) {
 	return a.service.CheckForUpdates()
 }
 
-func (a *App) GetDiscoveredCoordinators() []map[string]any {
+func (a *App) GetDiscoveredCoordinators() []DiscoveredCoordinatorDTO {
 	return a.service.GetDiscoveredCoordinators()
+}
+
+// Discovery service methods
+func (a *App) GetDiscoveredApplications() []DiscoveredApplicationDTO {
+	if a.service.appDiscoverySvc == nil {
+		return []DiscoveredApplicationDTO{}
+	}
+	return a.toDiscoveredApplicationDTOs(a.service.appDiscoverySvc.GetApplicationsWithAssessments())
+}
+
+func (a *App) GetApplicationDetail(exePath string) *DiscoveredApplicationDTO {
+	if a.service.appDiscoverySvc == nil {
+		return nil
+	}
+	detail := a.service.appDiscoverySvc.GetApplicationDetail(exePath)
+	return a.toDiscoveredApplicationDetailDTO(detail)
+}
+
+func (a *App) GetDiscoveryStatus() DiscoveryStatusDTO {
+	if a.service.appDiscoverySvc == nil {
+		return DiscoveryStatusDTO{Started: false}
+	}
+	return a.toDiscoveryStatusDTO(a.service.appDiscoverySvc.GetStatus())
+}
+
+func (a *App) StartDiscovery() error {
+	if a.service.appDiscoverySvc == nil {
+		return nil
+	}
+	return a.service.appDiscoverySvc.Start(a.ctx)
+}
+
+func (a *App) StopDiscovery() error {
+	if a.service.appDiscoverySvc == nil {
+		return nil
+	}
+	return a.service.appDiscoverySvc.Stop()
+}
+
+func (a *App) GetOffloadRecommendations() []OffloadRecommendationDTO {
+	if a.service.appDiscoverySvc == nil {
+		return []OffloadRecommendationDTO{}
+	}
+	wi := a.service.appDiscoverySvc.GetWorkloadIntelligence()
+	if wi == nil {
+		return []OffloadRecommendationDTO{}
+	}
+	assessments := wi.GetOffloadRecommendations(a.ctx)
+	result := make([]OffloadRecommendationDTO, 0, len(assessments))
+	for _, assessment := range assessments {
+		result = append(result, OffloadRecommendationDTO{
+			ApplicationID:       assessment.ApplicationID,
+			ApplicationName:     assessment.ApplicationName,
+			Category:            string(assessment.Category),
+			WorkloadPotential:   WorkloadPotential(assessment.WorkloadPotential),
+			Confidence:          assessment.Confidence,
+			RecommendedAdapters: a.toAdapterInfoDTOs(assessment.RecommendedAdapters),
+			ResourceEstimate:    a.toResourceEstimateDTO(assessment.ResourceEstimate),
+			OffloadBenefits:     a.toOffloadBenefitsDTO(assessment.OffloadBenefits),
+			Constraints:         assessment.Constraints,
+			AssessedAt:          assessment.AssessedAt.Format(time.RFC3339),
+		})
+	}
+	return result
+}
+
+// Conversion methods for discovery types to DTOs
+func (a *App) toAdapterInfoDTOs(adapters []*discovery.AdapterInfo) []AdapterInfoDTO {
+	result := make([]AdapterInfoDTO, 0, len(adapters))
+	for _, ad := range adapters {
+		result = append(result, AdapterInfoDTO{
+			ID:                     ad.ID,
+			Name:                   ad.Name,
+			Version:                ad.Version,
+			Description:            ad.Description,
+			Publisher:              ad.Publisher,
+			Enabled:                ad.Enabled,
+			SupportsDiscovery:      ad.SupportsDiscovery,
+			SupportsAggregation:    ad.SupportsAggregation,
+			SupportsCheckpointing:  ad.SupportsCheckpointing,
+			SupportedWorkloadTypes: ad.SupportedWorkloadTypes,
+			RequiredCapabilities:   ad.RequiredCapabilities,
+			Trusted:                ad.Trusted,
+		})
+	}
+	return result
+}
+
+func (a *App) toResourceEstimateDTO(re *discovery.ResourceEstimate) ResourceEstimateDTO {
+	if re == nil {
+		return ResourceEstimateDTO{}
+	}
+	return ResourceEstimateDTO{
+		EstimatedCPUPercent:    re.EstimatedCPUPercent,
+		EstimatedMemoryMB:      re.EstimatedMemoryMB,
+		EstimatedGPUMemoryMB:   re.EstimatedGPUMemoryMB,
+		EstimatedDiskMB:        re.EstimatedDiskMB,
+		EstimatedNetworkMBps:   re.EstimatedNetworkMBps,
+		EstimatedDurationSec:   re.EstimatedDurationSec,
+		Parallelizability:      re.Parallelizability,
+		Checkpointable:         re.Checkpointable,
+		PreferredWorkerCount:   re.PreferredWorkerCount,
+	}
+}
+
+func (a *App) toOffloadBenefitsDTO(ob *discovery.OffloadBenefits) OffloadBenefitsDTO {
+	if ob == nil {
+		return OffloadBenefitsDTO{}
+	}
+	return OffloadBenefitsDTO{
+		EstimatedSpeedup:      ob.EstimatedSpeedup,
+		EstimatedTimeSavedSec: ob.EstimatedTimeSavedSec,
+		LocalResourceFreed:    ob.LocalResourceFreed,
+		CostEstimate:          ob.CostEstimate,
+		Confidence:            ob.Confidence,
+	}
+}
+
+// Conversion helper methods for discovery service
+func (a *App) toDiscoveredApplicationDTOs(apps []map[string]any) []DiscoveredApplicationDTO {
+	result := make([]DiscoveredApplicationDTO, 0, len(apps))
+	for _, app := range apps {
+		dto := a.toDiscoveredApplicationDTO(app)
+		result = append(result, dto)
+	}
+	return result
+}
+
+func (a *App) toDiscoveredApplicationDTO(app map[string]any) DiscoveredApplicationDTO {
+	dto := DiscoveredApplicationDTO{
+		ID:                getString(app, "id"),
+		Name:              getString(app, "name"),
+		DisplayName:       getString(app, "display_name"),
+		Category:          getString(app, "category"),
+		ExecutablePath:    getString(app, "executable_path"),
+		CategoryLabel:     getString(app, "category_label"),
+		WorkloadPotential: WorkloadPotential(getString(app, "workload_potential")),
+		ProcessCount:      getInt(app, "process_count"),
+		CPUPercent:        getFloat64(app, "cpu_percent"),
+		MemoryPercent:     getFloat64(app, "memory_percent"),
+		LastSeen:          getString(app, "last_seen"),
+	}
+
+	if am, ok := app["adapter_match"].(map[string]any); ok {
+		dto.AdapterMatch = AdapterMatchDTO{
+			AdapterID:       getString(am, "adapter_id"),
+			AdapterName:     getString(am, "adapter_name"),
+			AdapterVersion:  getString(am, "adapter_version"),
+			Trusted:         getBool(am, "trusted"),
+			Compatible:      getBool(am, "compatible"),
+			RequiredCaps:    getStringSlice(am, "required_caps"),
+			AvailableCaps:   getStringSlice(am, "available_caps"),
+			MatchConfidence: getFloat64(am, "match_confidence"),
+			MatchReason:     getString(am, "match_reason"),
+		}
+	}
+
+	if assessment, ok := app["assessment"].(map[string]any); ok {
+		dto.Assessment = a.toWorkloadAssessmentDTO(assessment)
+	}
+
+	if processes, ok := app["processes"].([]any); ok {
+		dto.Processes = make([]DiscoveredProcessDTO, 0, len(processes))
+		for _, p := range processes {
+			if proc, ok := p.(map[string]any); ok {
+				dto.Processes = append(dto.Processes, DiscoveredProcessDTO{
+					PID:            int32(getInt(proc, "pid")),
+					Name:           getString(proc, "name"),
+					ExePath:        getString(proc, "exe_path"),
+					CmdLine:        getString(proc, "cmd_line"),
+					PPID:           int32(getInt(proc, "ppid")),
+					CPUPercent:     getFloat64(proc, "cpu_percent"),
+					MemoryPercent:  getFloat64(proc, "memory_percent"),
+					CreateTime:     getInt64(proc, "create_time"),
+					Status:         getString(proc, "status"),
+					Username:       getString(proc, "username"),
+					Priority:       int32(getInt(proc, "priority")),
+					NumThreads:     int32(getInt(proc, "num_threads")),
+				})
+			}
+		}
+	}
+
+	if adapters, ok := app["compatible_adapters"].([]any); ok {
+		dto.CompatibleAdapters = make([]AdapterInfoDTO, 0, len(adapters))
+		for _, ad := range adapters {
+			if adapter, ok := ad.(map[string]any); ok {
+				dto.CompatibleAdapters = append(dto.CompatibleAdapters, AdapterInfoDTO{
+					ID:                     getString(adapter, "id"),
+					Name:                   getString(adapter, "name"),
+					Version:                getString(adapter, "version"),
+					Description:            getString(adapter, "description"),
+					Publisher:              getString(adapter, "publisher"),
+					Enabled:                getBool(adapter, "enabled"),
+					SupportsDiscovery:      getBool(adapter, "supports_discovery"),
+					SupportsAggregation:    getBool(adapter, "supports_aggregation"),
+					SupportsCheckpointing:  getBool(adapter, "supports_checkpointing"),
+					SupportedWorkloadTypes: getStringSlice(adapter, "supported_workload_types"),
+					RequiredCapabilities:   getStringSlice(adapter, "required_capabilities"),
+					Trusted:                getBool(adapter, "trusted"),
+				})
+			}
+		}
+	}
+
+	return dto
+}
+
+func (a *App) toWorkloadAssessmentDTO(assessment map[string]any) WorkloadAssessmentDTO {
+	dto := WorkloadAssessmentDTO{
+		ApplicationID:   getString(assessment, "application_id"),
+		ApplicationName: getString(assessment, "application_name"),
+		Category:        getString(assessment, "category"),
+		WorkloadPotential: WorkloadPotential(getString(assessment, "workload_potential")),
+		Confidence:      getFloat64(assessment, "confidence"),
+		Constraints:     getStringSlice(assessment, "constraints"),
+		AssessedAt:      getString(assessment, "assessed_at"),
+	}
+
+	if recAdapters, ok := assessment["recommended_adapters"].([]any); ok {
+		dto.RecommendedAdapters = make([]AdapterInfoDTO, 0, len(recAdapters))
+		for _, ad := range recAdapters {
+			if adapter, ok := ad.(map[string]any); ok {
+				dto.RecommendedAdapters = append(dto.RecommendedAdapters, AdapterInfoDTO{
+					ID:                     getString(adapter, "id"),
+					Name:                   getString(adapter, "name"),
+					Version:                getString(adapter, "version"),
+					Description:            getString(adapter, "description"),
+					Publisher:              getString(adapter, "publisher"),
+					Enabled:                getBool(adapter, "enabled"),
+					SupportsDiscovery:      getBool(adapter, "supports_discovery"),
+					SupportsAggregation:    getBool(adapter, "supports_aggregation"),
+					SupportsCheckpointing:  getBool(adapter, "supports_checkpointing"),
+					SupportedWorkloadTypes: getStringSlice(adapter, "supported_workload_types"),
+					RequiredCapabilities:   getStringSlice(adapter, "required_capabilities"),
+					Trusted:                getBool(adapter, "trusted"),
+				})
+			}
+		}
+	}
+
+	if re, ok := assessment["resource_estimate"].(map[string]any); ok {
+		dto.ResourceEstimate = ResourceEstimateDTO{
+			EstimatedCPUPercent:    getFloat64(re, "estimated_cpu_percent"),
+			EstimatedMemoryMB:      getInt64(re, "estimated_memory_mb"),
+			EstimatedGPUMemoryMB:   getInt64(re, "estimated_gpu_memory_mb"),
+			EstimatedDiskMB:        getInt64(re, "estimated_disk_mb"),
+			EstimatedNetworkMBps:   getFloat64(re, "estimated_network_mbps"),
+			EstimatedDurationSec:   getInt64(re, "estimated_duration_sec"),
+			Parallelizability:      getFloat64(re, "parallelizability"),
+			Checkpointable:         getBool(re, "checkpointable"),
+			PreferredWorkerCount:   getInt(re, "preferred_worker_count"),
+		}
+	}
+
+	if ob, ok := assessment["offload_benefits"].(map[string]any); ok {
+		dto.OffloadBenefits = OffloadBenefitsDTO{
+			EstimatedSpeedup:      getFloat64(ob, "estimated_speedup"),
+			EstimatedTimeSavedSec: getInt64(ob, "estimated_time_saved_sec"),
+			LocalResourceFreed:    getString(ob, "local_resource_freed"),
+			CostEstimate:          getFloat64(ob, "cost_estimate"),
+			Confidence:            getFloat64(ob, "confidence"),
+		}
+	}
+
+	return dto
+}
+
+func (a *App) toDiscoveredApplicationDetailDTO(detail map[string]any) *DiscoveredApplicationDTO {
+	if detail == nil {
+		return nil
+	}
+	dto := a.toDiscoveredApplicationDTO(detail)
+	return &dto
+}
+
+func (a *App) toDiscoveryStatusDTO(status map[string]any) DiscoveryStatusDTO {
+	dto := DiscoveryStatusDTO{
+		Started:   getBool(status, "started"),
+		StartedAt: getString(status, "started_at"),
+		Uptime:    getString(status, "uptime"),
+		Config: DiscoveryConfigDTO{
+			RefreshInterval:     getString(status, "refresh_interval"),
+			EnabledCategories:   getStringSlice(status, "enabled_categories"),
+			MinCPUPercent:       getFloat64(status, "min_cpu_percent"),
+			MinMemoryPercent:    getFloat64(status, "min_memory_percent"),
+			IncludeSystemProcs:  getBool(status, "include_system_procs"),
+			EnableAdapterMatch:  getBool(status, "enable_adapter_match"),
+		},
+	}
+
+	if pd, ok := status["process_discovery"].(map[string]any); ok {
+		dto.ProcessDiscovery.ProcessCount = getInt(pd, "process_count")
+		dto.ProcessDiscovery.AppCount = getInt(pd, "app_count")
+		dto.ProcessDiscovery.LastScan = getString(pd, "last_scan")
+		dto.ProcessDiscovery.ScanCount = int64(getInt(pd, "scan_count"))
+	}
+
+	if ar, ok := status["app_registry"].(map[string]any); ok {
+		dto.AppRegistry.TotalApplications = getInt(ar, "total_applications")
+		dto.AppRegistry.WithAdapters = getInt(ar, "with_adapters")
+		if byCat, ok := ar["by_category"].(map[string]any); ok {
+			dto.AppRegistry.ByCategory = make(map[string]int)
+			for k := range byCat {
+				dto.AppRegistry.ByCategory[k] = getInt(byCat, k)
+			}
+		}
+		dto.AppRegistry.TotalProcessRecords = getInt(ar, "total_process_records")
+		dto.AppRegistry.LastScan = getString(ar, "last_scan")
+	}
+
+	if wi, ok := status["workload_intelligence"].(map[string]any); ok {
+		dto.WorkloadIntelligence.TotalAssessments = getInt(wi, "total_assessments")
+		dto.WorkloadIntelligence.ReadyToOffload = getInt(wi, "ready_to_offload")
+		dto.WorkloadIntelligence.PotentialOffload = getInt(wi, "potential_offload")
+	}
+
+	return dto
+}
+
+// Helper functions for type-safe extraction from map[string]any
+func getString(m map[string]any, key string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
+}
+
+func getInt(m map[string]any, key string) int {
+	if v, ok := m[key].(int); ok {
+		return v
+	}
+	if v, ok := m[key].(int64); ok {
+		return int(v)
+	}
+	if v, ok := m[key].(float64); ok {
+		return int(v)
+	}
+	return 0
+}
+
+func getInt64(m map[string]any, key string) int64 {
+	if v, ok := m[key].(int64); ok {
+		return v
+	}
+	if v, ok := m[key].(int); ok {
+		return int64(v)
+	}
+	if v, ok := m[key].(float64); ok {
+		return int64(v)
+	}
+	return 0
+}
+
+func getFloat64(m map[string]any, key string) float64 {
+	if v, ok := m[key].(float64); ok {
+		return v
+	}
+	if v, ok := m[key].(int); ok {
+		return float64(v)
+	}
+	if v, ok := m[key].(int64); ok {
+		return float64(v)
+	}
+	return 0
+}
+
+func getBool(m map[string]any, key string) bool {
+	if v, ok := m[key].(bool); ok {
+		return v
+	}
+	return false
+}
+
+func getStringSlice(m map[string]any, key string) []string {
+	if v, ok := m[key].([]string); ok {
+		return v
+	}
+	if v, ok := m[key].([]any); ok {
+		result := make([]string, 0, len(v))
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				result = append(result, s)
+			}
+		}
+		return result
+	}
+	return nil
+}
+
+func getTime(m map[string]any, key string) string {
+	if v, ok := m[key].(time.Time); ok {
+		return v.Format(time.RFC3339)
+	}
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
 }
 
 func (a *App) JoinCluster(address string, pairingCode string) error {
@@ -404,23 +805,23 @@ func (a *App) CreateCluster(name string) error {
 	return a.service.CreateCluster(name)
 }
 
-func (a *App) GetDataDir() string {
+func (a *App) GetDataDir() StringResponse {
 	return a.service.GetDataDir()
 }
 
-func (a *App) GetConfigPath() string {
+func (a *App) GetConfigPath() StringResponse {
 	return a.service.GetConfigPath()
 }
 
-func (a *App) GetRuntimeDir() string {
+func (a *App) GetRuntimeDir() StringResponse {
 	return a.service.GetRuntimeDir()
 }
 
-func (a *App) GetVersion() string {
+func (a *App) GetVersion() VersionInfoDTO {
 	return a.service.GetVersion()
 }
 
-func (a *App) GetPlatform() string {
+func (a *App) GetPlatform() StringResponse {
 	return a.service.GetPlatform()
 }
 
@@ -435,6 +836,16 @@ func (a *App) ShowNotification(title, message string) {
 // RunDesktop runs the NEXUS desktop application
 func RunDesktop(service *Service) error {
 	app := NewApp(service)
+	
+	// Use minimal startup/shutdown for binding generation mode
+	var onStartup func(ctx context.Context) = app.Startup
+	var onShutdown func(ctx context.Context) = app.Shutdown
+	
+	if BuildMode == "bindings" {
+		onStartup = app.StartupBindings
+		onShutdown = app.ShutdownBindings
+	}
+	
 	opts := &options.App{
 		Title:             "NEXUS Desktop",
 		Width:             1280,
@@ -445,9 +856,9 @@ func RunDesktop(service *Service) error {
 			Assets: assets,
 		},
 		Menu:              app.menu,
-		OnStartup:         app.Startup,
+		OnStartup:         onStartup,
 		OnDomReady:        app.OnDomReady,
-		OnShutdown:        app.Shutdown,
+		OnShutdown:        onShutdown,
 		OnBeforeClose:     app.OnWindowClose,
 		Bind: []interface{}{
 			app,
@@ -457,4 +868,15 @@ func RunDesktop(service *Service) error {
 		Frameless:     false,
 	}
 	return wails.Run(opts)
+}
+
+// StartupBindings is a minimal startup for binding generation mode
+func (a *App) StartupBindings(ctx context.Context) {
+	a.ctx = ctx
+	// Minimal startup for binding generation - no background tasks, no services
+}
+
+// ShutdownBindings is a minimal shutdown for binding generation mode
+func (a *App) ShutdownBindings(ctx context.Context) {
+	// Minimal shutdown for binding generation
 }

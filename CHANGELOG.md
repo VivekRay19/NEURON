@@ -1,10 +1,52 @@
 # NEXUS Changelog
- 
+  
 All notable changes to this project will be documented in this file.
- 
+  
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
- 
+
+## [0.16.0] - 2026-12-13
+
+### Added - Milestone 16: Application & Process Discovery Intelligence
+
+- **Process Discovery Engine** (`internal/discovery/process_discovery.go`): Cross-platform process enumeration using gopsutil v4 with Windows-specific extensions (priority, thread count, CPU/memory percentages)
+- **Application Classification Registry** (`internal/discovery/app_classifier.go`): 12 categories (IDE, Development, Browser, Video, 3D, AI/ML, Data Processing, Office, Communication, Gaming, System, Unknown) with 80+ built-in rules covering VS Code, JetBrains IDEs, Chrome/Edge/Firefox, Blender, DaVinci Resolve, Premiere, Python/Jupyter, FFmpeg, and more
+- **Application Registry** (`internal/discovery/app_registry.go`): SQLite persistence for discovered applications with process history, first/last seen timestamps, aggregated CPU/memory metrics
+- **Adapter Matcher** (`internal/discovery/adapter_matcher.go`): Matches discovered applications to registered adapters by category/workload type with confidence scoring (0.0-1.0), executable path and name-based matching
+- **Workload Intelligence** (`internal/discovery/workload_intelligence.go`): Offloadability assessment with 5 levels (Not Supported / Potential / Ready / Active / Unknown), resource estimation (CPU, RAM, GPU VRAM, disk, network), Amdahl's law speedup calculation, cost estimation, constraint identification
+- **Application Discovery Service** (`internal/discovery/app_discovery.go`): Unified service orchestrating process discovery, classification, registry, adapter matching, and workload intelligence with periodic background tasks
+- **Desktop Integration**: New "Applications" page in Wails app with search, filter (category, offload potential), sort (name, category, CPU%, memory%, potential), expandable detail view showing running processes, adapter matches, workload assessments with resource estimates, speedup predictions, and constraints
+- **Wails Bindings**: 7 new backend methods (GetDiscoveredApplications, GetApplicationDetail, GetDiscoveryStatus, StartDiscovery, StopDiscovery, GetOffloadRecommendations, GetDiscoveryStatus)
+- **Navigation**: Added "Applications" to View menu with Zap icon
+- **mDNS Service Separation**: Renamed original discovery service to `MDNSDiscoveryService` (`internal/discovery/mdns.go`) to avoid naming conflicts
+
+### Fixed - Milestone 16
+
+- **Type Safety**: Fixed all Go compilation errors, unused imports, context leaks (go vet passes)
+- **Frontend TypeScript**: Fixed unused imports, functional update type errors in Zustand store
+- **Adapter Registry Integration**: Fixed type mismatches between discovery and adapter packages (RegisteredAdapter vs ApplicationAdapter)
+- **MemoryPercent Type**: Fixed float32 to float64 conversion from gopsutil
+- **Status Type**: Fixed []string to string conversion from gopsutil Status()
+- **Duplicate Map Keys**: Removed duplicate CategoryVideo entries in workload estimates
+- **Wails Binding Generation Hang**: Fixed Wails v2.17.2 binding generator hanging indefinitely at "Generating bindings:" by implementing build-mode detection with Go build constraints. The app now detects `-tags bindings` and runs minimal initialization (skips mDNS, application discovery, background tasks) during binding generation.
+
+### Documentation - Milestone 16
+
+- Created `docs/M16_APPLICATION_DISCOVERY.md` - Architecture documentation for application discovery system
+- Created `docs/APPLICATION_ADAPTER_ARCHITECTURE.md` - Adapter architecture documentation
+- Updated `README.md` milestone table (M16 marked complete)
+- Updated `docs/ROADMAP.md` (M16 marked complete, M17 added for Workload Intelligence)
+- Updated `docs/MILESTONE_PROGRESS.md` (M16 marked complete)
+
+### Limitations - Milestone 16
+
+- **Arbitrary application execution offloading NOT implemented** - M16 establishes the discovery and intelligence foundation only
+- Classification heuristics may produce false positives/negatives; manual override not yet available
+- Adapter matching requires manual trust approval for untrusted adapters
+- Resource estimates are category-based heuristics, not measured per-application
+- No GPU detection beyond category heuristics (NVIDIA/AMD vendor detection pending)
+- SQLite registry at fixed path `data/discovery.db`; configurable path pending
+
 ## [0.15.0] - 2026-12-13
  
 ### Added - Milestone 15: Physical LAN Validation & Cluster Reliability
