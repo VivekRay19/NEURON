@@ -13,6 +13,7 @@ import (
 	"github.com/nexus/internal/process"
 	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
+	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/menu"
@@ -461,6 +462,654 @@ func (a *App) GetOffloadRecommendations() []OffloadRecommendationDTO {
 		})
 	}
 	return result
+}
+
+// M17: Workload Compatibility & Offloading Intelligence Methods
+
+// GetWorkloadCompatibility returns detailed compatibility analysis for an application
+func (a *App) GetWorkloadCompatibility(appID string) *WorkloadCompatibilityDTO {
+	if a.service.appDiscoverySvc == nil {
+		return nil
+	}
+
+	// Find the application
+	apps := a.service.appDiscoverySvc.GetApplicationsWithAssessments()
+	var targetApp map[string]any
+	for _, app := range apps {
+		if app["id"] == appID || app["executable_path"] == appID {
+			targetApp = app
+			break
+		}
+	}
+
+	if targetApp == nil {
+		return nil
+	}
+
+	// Get the discovered application detail
+	exePath := getString(targetApp, "executable_path")
+	detail := a.service.appDiscoverySvc.GetApplicationDetail(exePath)
+	if detail == nil {
+		return nil
+	}
+
+	// Use the compatibility engine if available
+	wi := a.service.appDiscoverySvc.GetWorkloadIntelligence()
+	if wi == nil {
+		return nil
+	}
+
+	// Get the matcher for adapter compatibility
+	matcher := a.service.appDiscoverySvc.GetAdapterMatcher()
+	if matcher == nil {
+		return nil
+	}
+
+	// Get the application from process discovery
+	procDisc := a.service.appDiscoverySvc.GetProcessDiscovery()
+	if procDisc == nil {
+		return nil
+	}
+
+	appDetail, ok := procDisc.GetApplication(exePath)
+	if !ok {
+		return nil
+	}
+
+	// Evaluate compatibility
+	ce := discovery.NewCompatibilityEngine(
+		a.service.coord.AdapterRegistry(),
+		a.service.coord,
+		procDisc,
+		wi,
+		discovery.DefaultCompatibilityEngineConfig(),
+	)
+
+	compat, err := ce.EvaluateCompatibility(a.ctx, appDetail)
+	if err != nil {
+		return nil
+	}
+
+	return a.toWorkloadCompatibilityDTO(compat)
+}
+
+// GetDecompositionPlan returns the decomposition plan for an application
+func (a *App) GetDecompositionPlan(appID string) *DecompositionPlanDTO {
+	if a.service.appDiscoverySvc == nil {
+		return nil
+	}
+
+	// Find the application
+	apps := a.service.appDiscoverySvc.GetApplicationsWithAssessments()
+	var targetApp map[string]any
+	for _, app := range apps {
+		if app["id"] == appID || app["executable_path"] == appID {
+			targetApp = app
+			break
+		}
+	}
+
+	if targetApp == nil {
+		return nil
+	}
+
+	exePath := getString(targetApp, "executable_path")
+	procDisc := a.service.appDiscoverySvc.GetProcessDiscovery()
+	if procDisc == nil {
+		return nil
+	}
+
+	appDetail, ok := procDisc.GetApplication(exePath)
+	if !ok {
+		return nil
+	}
+
+	// Get the best matching adapter
+	matcher := a.service.appDiscoverySvc.GetAdapterMatcher()
+	if matcher == nil {
+		return nil
+	}
+
+	match := matcher.MatchApplication(a.ctx, appDetail)
+	if match == nil || match.Compatible == false {
+		return nil
+	}
+
+	// Get adapter registration
+	registry := a.service.coord.AdapterRegistry()
+	reg, ok := registry.GetRegistration(match.AdapterID)
+	if !ok {
+		return nil
+	}
+
+	// Generate decomposition plan
+	de := discovery.NewDecompositionEngine()
+	plan := de.GetDecompositionPlan(a.ctx, appDetail, &reg)
+
+	return a.toDecompositionPlanDTO(plan)
+}
+
+// GetOffloadBenefitEstimate returns the benefit estimate for offloading an application
+func (a *App) GetOffloadBenefitEstimate(appID string) *OffloadBenefitEstimateDTO {
+	if a.service.appDiscoverySvc == nil {
+		return nil
+	}
+
+	// Find the application
+	apps := a.service.appDiscoverySvc.GetApplicationsWithAssessments()
+	var targetApp map[string]any
+	for _, app := range apps {
+		if app["id"] == appID || app["executable_path"] == appID {
+			targetApp = app
+			break
+		}
+	}
+
+	if targetApp == nil {
+		return nil
+	}
+
+	exePath := getString(targetApp, "executable_path")
+	procDisc := a.service.appDiscoverySvc.GetProcessDiscovery()
+	if procDisc == nil {
+		return nil
+	}
+
+	appDetail, ok := procDisc.GetApplication(exePath)
+	if !ok {
+		return nil
+	}
+
+	// Get compatibility first
+	wi := a.service.appDiscoverySvc.GetWorkloadIntelligence()
+	if wi == nil {
+		return nil
+	}
+
+	matcher := a.service.appDiscoverySvc.GetAdapterMatcher()
+	if matcher == nil {
+		return nil
+	}
+
+	match := matcher.MatchApplication(a.ctx, appDetail)
+	if match == nil || match.Compatible == false {
+		return nil
+	}
+
+	registry := a.service.coord.AdapterRegistry()
+	_, ok = registry.GetRegistration(match.AdapterID)
+	if !ok {
+		return nil
+	}
+
+	ce := discovery.NewCompatibilityEngine(
+		a.service.coord.AdapterRegistry(),
+		a.service.coord,
+		procDisc,
+		wi,
+		discovery.DefaultCompatibilityEngineConfig(),
+	)
+
+	compat, err := ce.EvaluateCompatibility(a.ctx, appDetail)
+	if err != nil {
+		return nil
+	}
+
+	// Generate benefit estimate
+	be := discovery.NewBenefitEstimator(a.service.coord, a.service.coord.AdapterRegistry(), discovery.DefaultEstimatorConfig())
+	estimate := be.EstimateOffloadBenefits(a.ctx, appDetail, compat)
+
+	return a.toOffloadBenefitEstimateDTO(estimate)
+}
+
+// GetClusterCapacity returns the cluster capacity for workload scheduling
+func (a *App) GetClusterCapacity() *ClusterCapacityDTO {
+	if a.service.coord == nil {
+		return nil
+	}
+
+	wcm := coordinator.NewWorkerCapabilityMatcher(a.service.coord)
+	capacity := wcm.GetClusterCapacity(a.ctx)
+
+	return a.toClusterCapacityDTO(capacity)
+}
+
+// GetCompatibleWorkers returns workers compatible with a workload
+func (a *App) GetCompatibleWorkers(appID string) []WorkerCapabilitiesDTO {
+	if a.service.appDiscoverySvc == nil || a.service.coord == nil {
+		return []WorkerCapabilitiesDTO{}
+	}
+
+	// Find the application
+	apps := a.service.appDiscoverySvc.GetApplicationsWithAssessments()
+	var targetApp map[string]any
+	for _, app := range apps {
+		if app["id"] == appID || app["executable_path"] == appID {
+			targetApp = app
+			break
+		}
+	}
+
+	if targetApp == nil {
+		return []WorkerCapabilitiesDTO{}
+	}
+
+	exePath := getString(targetApp, "executable_path")
+	procDisc := a.service.appDiscoverySvc.GetProcessDiscovery()
+	if procDisc == nil {
+		return []WorkerCapabilitiesDTO{}
+	}
+
+	appDetail, ok := procDisc.GetApplication(exePath)
+	if !ok {
+		return []WorkerCapabilitiesDTO{}
+	}
+
+	matcher := a.service.appDiscoverySvc.GetAdapterMatcher()
+	if matcher == nil {
+		return []WorkerCapabilitiesDTO{}
+	}
+
+	match := matcher.MatchApplication(a.ctx, appDetail)
+	if match == nil || match.Compatible == false {
+		return []WorkerCapabilitiesDTO{}
+	}
+
+	registry := a.service.coord.AdapterRegistry()
+	_, ok = registry.GetRegistration(match.AdapterID)
+	if !ok {
+		return []WorkerCapabilitiesDTO{}
+	}
+
+	ce := discovery.NewCompatibilityEngine(
+		a.service.coord.AdapterRegistry(),
+		a.service.coord,
+		procDisc,
+		a.service.appDiscoverySvc.GetWorkloadIntelligence(),
+		discovery.DefaultCompatibilityEngineConfig(),
+	)
+
+	compat, err := ce.EvaluateCompatibility(a.ctx, appDetail)
+	if err != nil {
+		return []WorkerCapabilitiesDTO{}
+	}
+
+	wcm := coordinator.NewWorkerCapabilityMatcher(a.service.coord)
+	requirements := a.toAdapterResourceRequirements(compat.ResourceCompatibility.Required)
+	workers := wcm.GetCompatibleWorkers(a.ctx, compat.WorkloadType, requirements)
+
+	result := make([]WorkerCapabilitiesDTO, 0, len(workers))
+	for _, w := range workers {
+		result = append(result, a.toWorkerCapabilitiesDTO(w))
+	}
+
+	return result
+}
+
+// Conversion methods for M17 types
+
+func (a *App) toWorkloadCompatibilityDTO(compat *discovery.WorkloadCompatibility) *WorkloadCompatibilityDTO {
+	dto := &WorkloadCompatibilityDTO{
+		ApplicationID:         compat.ApplicationID,
+		ApplicationName:       compat.ApplicationName,
+		AdapterID:             compat.AdapterID,
+		AdapterName:           compat.AdapterName,
+		WorkloadType:          compat.WorkloadType,
+		Outcome:               CompatibilityOutcomeDTO(compat.Outcome),
+		OverallConfidence:     compat.OverallConfidence,
+		AssessedAt:            compat.AssessedAt.Format(time.RFC3339),
+		Constraints:           compat.Constraints,
+		Recommendations:       compat.Recommendations,
+	}
+
+	// Requirement checks
+	dto.RequirementChecks = make([]RequirementValidationDTO, 0, len(compat.RequirementChecks))
+	for _, check := range compat.RequirementChecks {
+		dto.RequirementChecks = append(dto.RequirementChecks, RequirementValidationDTO{
+			Requirement: check.Requirement,
+			Category:    check.Category,
+			Satisfied:   check.Satisfied,
+			Required:    check.Required,
+			Available:   check.Available,
+			Details:     check.Details,
+			Severity:    string(check.Severity),
+		})
+	}
+
+	// Decomposition
+	if compat.Decomposition != nil {
+		dto.Decomposition = a.toDecompositionPlanDTO(compat.Decomposition)
+	}
+
+	// Resource compatibility
+	dto.ResourceCompatibility = a.toResourceCompatibilityDTO(&compat.ResourceCompatibility)
+
+	// Security compatibility
+	dto.SecurityCompatibility = a.toSecurityCompatibilityDTO(&compat.SecurityCompatibility)
+
+	// Version compatibility
+	dto.VersionCompatibility = a.toVersionCompatibilityDTO(&compat.VersionCompatibility)
+
+	// Runtime compatibility
+	dto.RuntimeCompatibility = a.toRuntimeCompatibilityDTO(&compat.RuntimeCompatibility)
+
+	return dto
+}
+
+func (a *App) toDecompositionPlanDTO(plan *discovery.DecompositionPlan) *DecompositionPlanDTO {
+	if plan == nil {
+		return nil
+	}
+
+	dto := &DecompositionPlanDTO{
+		Supported:                plan.Supported,
+		SelectedStrategy:         DecompositionStrategyDTO(plan.SelectedStrategy),
+		TaskCount:                plan.TaskCount,
+		IndependenceLevel:        plan.IndependenceLevel,
+		InputPartitioning:        PartitioningSchemeDTO(plan.InputPartitioning),
+		OutputAggregation:        AggregationSchemeDTO(plan.OutputAggregation),
+		RetrySafe:                plan.RetrySafe,
+		Checkpointable:           plan.Checkpointable,
+		DeterministicAggregation: plan.DeterministicAggregation,
+		EstimatedOverhead:        plan.EstimatedOverhead,
+		EstimatedTaskCount:       plan.EstimatedTaskCount,
+		Constraints:              plan.Constraints,
+		Assumptions:              plan.Assumptions,
+		GeneratedAt:              plan.GeneratedAt.Format(time.RFC3339),
+	}
+
+	// Strategies
+	dto.Strategies = make([]DecompositionStrategyDTO, 0, len(plan.Strategies))
+	for _, s := range plan.Strategies {
+		dto.Strategies = append(dto.Strategies, DecompositionStrategyDTO(s))
+	}
+
+	// Tasks
+	dto.Tasks = make([]DecompositionTaskDTO, 0, len(plan.Tasks))
+	for _, t := range plan.Tasks {
+		dto.Tasks = append(dto.Tasks, DecompositionTaskDTO{
+			TaskID:            t.TaskID,
+			InputPartition:    a.toPartitionInfoDTO(&t.InputPartition),
+			OutputExpectation: a.toOutputInfoDTO(&t.OutputExpectation),
+			RequiredResources: a.toResourceRequirementsDTO(&t.RequiredResources),
+			Dependencies:      t.Dependencies,
+			Retryable:         t.Retryable,
+			Checkpointable:    t.Checkpointable,
+			EstimatedDurationSec: int64(t.EstimatedDuration.Seconds()),
+			Priority:          t.Priority,
+		})
+	}
+
+	// Partitioning details
+	dto.InputPartitioningDetails = PartitioningDetailsDTO{
+		Scheme:              PartitioningSchemeDTO(plan.InputPartitioningDetails.Scheme),
+		PartitionCount:      plan.InputPartitioningDetails.PartitionCount,
+		PartitionSizeBytes:  plan.InputPartitioningDetails.PartitionSizeBytes,
+		PartitionOverheadMs: plan.InputPartitioningDetails.PartitionOverheadMs,
+		Dependencies:        plan.InputPartitioningDetails.Dependencies,
+		RequiresShuffle:     plan.InputPartitioningDetails.RequiresShuffle,
+	}
+
+	// Aggregation details
+	dto.OutputAggregationDetails = AggregationDetailsDTO{
+		Scheme:              AggregationSchemeDTO(plan.OutputAggregationDetails.Scheme),
+		AggregationTimeMs:   plan.OutputAggregationDetails.AggregationTimeMs,
+		IntermediateSizeMB:  plan.OutputAggregationDetails.IntermediateSizeMB,
+		FinalOutputSizeMB:   plan.OutputAggregationDetails.FinalOutputSizeMB,
+		RequiresCoordinator: plan.OutputAggregationDetails.RequiresCoordinator,
+	}
+
+	return dto
+}
+
+func (a *App) toPartitionInfoDTO(p *discovery.PartitionInfo) PartitionInfoDTO {
+	return PartitionInfoDTO{
+		PartitionID:     p.PartitionID,
+		Scheme:          PartitioningSchemeDTO(p.Scheme),
+		StartOffset:     p.StartOffset,
+		EndOffset:       p.EndOffset,
+		SizeBytes:       p.SizeBytes,
+		Metadata:        p.Metadata,
+		RequiresShuffle: p.RequiresShuffle,
+	}
+}
+
+func (a *App) toOutputInfoDTO(o *discovery.OutputInfo) OutputInfoDTO {
+	return OutputInfoDTO{
+		PartitionID:    o.PartitionID,
+		Scheme:         AggregationSchemeDTO(o.Scheme),
+		ExpectedSizeMB: o.ExpectedSizeMB,
+		Format:         o.Format,
+		RequiresMerge:  o.RequiresMerge,
+	}
+}
+
+func (a *App) toResourceRequirementsDTO(r *discovery.ResourceRequirements) ResourceRequirementsDTO {
+	return ResourceRequirementsDTO{
+		CPUCores:             r.CPUCores,
+		MemoryBytes:          r.MemoryBytes,
+		DiskBytes:            r.DiskBytes,
+		GPUCount:             r.GPUCount,
+		PreferredCPUCores:    r.PreferredCPUCores,
+		PreferredMemoryBytes: r.PreferredMemoryBytes,
+		PreferredDiskBytes:   r.PreferredDiskBytes,
+		OS:                   r.OS,
+		Arch:                 r.Arch,
+		Tags:                 r.Tags,
+	}
+}
+
+func (a *App) toResourceCompatibilityDTO(rc *discovery.ResourceCompatibility) ResourceCompatibilityDTO {
+	dto := ResourceCompatibilityDTO{
+		Compatible:     rc.Compatible,
+		TotalAvailable: a.toResourceRequirementsDTO(&rc.TotalAvailable),
+		Required:       a.toResourceRequirementsDTO(&rc.Required),
+		Shortfall:      a.toResourceRequirementsDTO(&rc.Shortfall),
+		UtilizationPct: rc.UtilizationPct,
+		Bottleneck:     rc.Bottleneck,
+	}
+
+	dto.WorkerMatches = make([]WorkerResourceMatchDTO, 0, len(rc.WorkerMatches))
+	for _, wm := range rc.WorkerMatches {
+		dto.WorkerMatches = append(dto.WorkerMatches, WorkerResourceMatchDTO{
+			WorkerID:         wm.WorkerID,
+			Hostname:         wm.Hostname,
+			Available:        a.toResourceRequirementsDTO(&wm.Available),
+			Matched:          wm.Matched,
+			UtilizationPct:   wm.UtilizationPct,
+			MissingResources: wm.MissingResources,
+			GPUAvailable:     wm.GPUAvailable,
+		})
+	}
+
+	return dto
+}
+
+func (a *App) toSecurityCompatibilityDTO(sc *discovery.SecurityCompatibility) SecurityCompatibilityDTO {
+	return SecurityCompatibilityDTO{
+		Compatible:       sc.Compatible,
+		RequiredTrust:    string(sc.RequiredTrust),
+		AdapterTrust:     string(sc.AdapterTrust),
+		PermissionGaps:   sc.PermissionGaps,
+		PolicyViolations: sc.PolicyViolations,
+		IsolationGap:     sc.IsolationGap,
+		Details:          sc.Details,
+	}
+}
+
+func (a *App) toVersionCompatibilityDTO(vc *discovery.VersionCompatibility) VersionCompatibilityDTO {
+	return VersionCompatibilityDTO{
+		Compatible:     vc.Compatible,
+		ApplicationVer: vc.ApplicationVer,
+		AdapterVer:     vc.AdapterVer,
+		MinAdapterVer:  vc.MinAdapterVer,
+		MaxAdapterVer:  vc.MaxAdapterVer,
+		Details:        vc.Details,
+	}
+}
+
+func (a *App) toRuntimeCompatibilityDTO(rc *discovery.RuntimeCompatibility) RuntimeCompatibilityDTO {
+	return RuntimeCompatibilityDTO{
+		Compatible:       rc.Compatible,
+		ApplicationOS:    rc.ApplicationOS,
+		WorkerOS:         rc.WorkerOS,
+		ApplicationArch:  rc.ApplicationArch,
+		WorkerArch:       rc.WorkerArch,
+		RuntimeVersion:   rc.RuntimeVersion,
+		RequiredRuntime:  rc.RequiredRuntime,
+		MissingRuntimes:  rc.MissingRuntimes,
+		ContainerSupport: rc.ContainerSupport,
+		Details:          rc.Details,
+	}
+}
+
+func (a *App) toOffloadBenefitEstimateDTO(est *discovery.OffloadBenefitEstimate) *OffloadBenefitEstimateDTO {
+	dto := &OffloadBenefitEstimateDTO{
+		ApplicationID:              est.ApplicationID,
+		ApplicationName:            est.ApplicationName,
+		WorkloadType:               est.WorkloadType,
+
+		LocalExecutionTimeSec:      est.LocalExecutionTimeSec,
+		LocalExecutionUncertainty:  a.toUncertaintyDTO(&est.LocalExecutionUncertainty),
+		LocalExecutionSource:       EstimateSourceDTO(est.LocalExecutionSource),
+
+		DistributedExecutionTimeSec: est.DistributedExecutionTimeSec,
+		DistributedUncertainty:      a.toUncertaintyDTO(&est.DistributedUncertainty),
+		DistributedSource:           EstimateSourceDTO(est.DistributedSource),
+
+		EstimatedSpeedup:           est.EstimatedSpeedup,
+		SpeedupUncertainty:         a.toUncertaintyDTO(&est.SpeedupUncertainty),
+		EstimatedTimeSavedSec:      est.EstimatedTimeSavedSec,
+		TimeSavedUncertainty:       a.toUncertaintyDTO(&est.TimeSavedUncertainty),
+
+		CommunicationOverheadSec:   est.CommunicationOverheadSec,
+		SchedulingOverheadSec:      est.SchedulingOverheadSec,
+		SerializationOverheadSec:   est.SerializationOverheadSec,
+		TotalOverheadSec:           est.TotalOverheadSec,
+		OverheadUncertainty:        a.toUncertaintyDTO(&est.OverheadUncertainty),
+
+		BreakEvenTaskCount:         est.BreakEvenTaskCount,
+		BreakEvenDataSizeMB:        est.BreakEvenDataSizeMB,
+		BreakEvenConfidence:        est.BreakEvenConfidence,
+
+		LocalCPUFreedPercent:       est.LocalCPUFreedPercent,
+		LocalMemoryFreedPercent:    est.LocalMemoryFreedPercent,
+		LocalGPUFreedPercent:       est.LocalGPUFreedPercent,
+
+		EstimatedCostUSD:           est.EstimatedCostUSD,
+		CostUncertainty:            a.toUncertaintyDTO(&est.CostUncertainty),
+
+		OverallConfidence:          est.OverallConfidence,
+		GeneratedAt:                est.GeneratedAt.Format(time.RFC3339),
+		ValidUntil:                 est.ValidUntil.Format(time.RFC3339),
+		EstimatorVersion:           est.EstimatorVersion,
+		BenefitClassification:      discovery.NewBenefitEstimator(nil, nil, nil).GetBenefitClassification(est),
+	}
+
+	dto.ConfidenceFactors = make([]ConfidenceFactorDTO, 0, len(est.ConfidenceFactors))
+	for _, f := range est.ConfidenceFactors {
+		dto.ConfidenceFactors = append(dto.ConfidenceFactors, ConfidenceFactorDTO{
+			Name:        f.Name,
+			Value:       f.Value,
+			Weight:      f.Weight,
+			Description: f.Description,
+		})
+	}
+
+	return dto
+}
+
+func (a *App) toUncertaintyDTO(u *discovery.Uncertainty) UncertaintyDTO {
+	if u == nil {
+		return UncertaintyDTO{}
+	}
+	dto := UncertaintyDTO{
+		LowerBound:   u.LowerBound,
+		UpperBound:   u.UpperBound,
+		Confidence:   u.Confidence,
+		Distribution: u.Distribution,
+	}
+	dto.Factors = make([]UncertaintyFactorDTO, 0, len(u.Factors))
+	for _, f := range u.Factors {
+		dto.Factors = append(dto.Factors, UncertaintyFactorDTO{
+			Name:        f.Name,
+			Impact:      f.Impact,
+			Description: f.Description,
+		})
+	}
+	return dto
+}
+
+func (a *App) toAdapterResourceRequirements(r discovery.ResourceRequirements) adapter.ResourceRequirements {
+	return adapter.ResourceRequirements{
+		CPUCores:             r.CPUCores,
+		MemoryBytes:          r.MemoryBytes,
+		DiskBytes:            r.DiskBytes,
+		GPUCount:             r.GPUCount,
+		PreferredCPUCores:    r.PreferredCPUCores,
+		PreferredMemoryBytes: r.PreferredMemoryBytes,
+		PreferredDiskBytes:   r.PreferredDiskBytes,
+		OS:                   r.OS,
+		Arch:                 r.Arch,
+		Tags:                 r.Tags,
+	}
+}
+
+func (a *App) toClusterCapacityDTO(cc *coordinator.ClusterCapacity) *ClusterCapacityDTO {
+	return &ClusterCapacityDTO{
+		TotalWorkers:         cc.TotalWorkers,
+		OnlineWorkers:        cc.OnlineWorkers,
+		TotalCPUCores:        cc.TotalCPUCores,
+		AvailableCPUCores:    cc.AvailableCPUCores,
+		TotalMemoryMB:        cc.TotalMemoryMB,
+		AvailableMemoryMB:    cc.AvailableMemoryMB,
+		TotalDiskMB:          cc.TotalDiskMB,
+		AvailableDiskMB:      cc.AvailableDiskMB,
+		TotalGPUs:            cc.TotalGPUs,
+		TotalGPUVRAMMB:       cc.TotalGPUVRAMMB,
+		AvailableGPUVRAMMB:   cc.AvailableGPUVRAMMB,
+		TotalSlots:           cc.TotalSlots,
+		AvailableSlots:       cc.AvailableSlots,
+		WorkloadTypeCapacity: cc.WorkloadTypeCapacity,
+		ByOS:                 cc.ByOS,
+		ByArch:               cc.ByArch,
+		LastUpdated:          cc.LastUpdated.Format(time.RFC3339),
+	}
+}
+
+func (a *App) toWorkerCapabilitiesDTO(wc *coordinator.WorkerCapabilities) WorkerCapabilitiesDTO {
+	dto := WorkerCapabilitiesDTO{
+		WorkerID:            wc.WorkerID,
+		Hostname:            wc.Hostname,
+		CPUCores:            int(wc.CPUCores),
+		AvailableCPU:        wc.AvailableCPU,
+		TotalMemoryMB:       wc.TotalMemoryMB,
+		AvailableMemoryMB:   wc.AvailableMemoryMB,
+		TotalDiskMB:         wc.TotalDiskMB,
+		AvailableDiskMB:     wc.AvailableDiskMB,
+		OS:                  wc.OS,
+		Arch:                wc.Arch,
+		MaxConcurrentTasks:  int(wc.MaxConcurrentTasks),
+		AvailableSlots:      int(wc.AvailableSlots),
+		CurrentLoad:         wc.CurrentLoad,
+		SupportedWorkloadTypes: wc.SupportedWorkloadTypes,
+		LastUpdated:         wc.LastUpdated.Format(time.RFC3339),
+	}
+
+	dto.GPUInfo = make([]GPUInfoDTO, 0, len(wc.GPUInfo))
+	for _, gpu := range wc.GPUInfo {
+		dto.GPUInfo = append(dto.GPUInfo, GPUInfoDTO{
+			DeviceID:         gpu.DeviceID,
+			Name:             gpu.Name,
+			VRAMMB:           gpu.VRAMMB,
+			ComputeCapability: gpu.ComputeCapability,
+			DriverVersion:    gpu.DriverVersion,
+			CUDAVersion:      gpu.CUDAVersion,
+			UtilizationPct:   gpu.UtilizationPct,
+		})
+	}
+
+	return dto
 }
 
 // Conversion methods for discovery types to DTOs
