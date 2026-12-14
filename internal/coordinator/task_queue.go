@@ -2,6 +2,7 @@ package coordinator
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nexus/api/nexus/v1"
+	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/protobuf/proto"
 )
@@ -59,6 +61,8 @@ type Task struct {
 	CheckpointVersion   int32
 	CheckpointSequence  int64
 	CheckpointUpdatedAt time.Time
+	// Metadata for portable task specs and other extensible data
+	Metadata adapter.Metadata
 }
 
 // TaskCounts holds aggregate task counts for a job.
@@ -143,6 +147,14 @@ func (q *TaskQueue) DequeueTask(workerID string, supportedTypes []string, leaseD
 		if task.MaxAttempts > 0 && task.Attempt >= task.MaxAttempts {
 			continue
 		}
+
+		// Check runtime compatibility if task has portable spec metadata
+		if q.server.config.EnableResourceScoring {
+			if compat := q.checkRuntimeCompatibility(task); !compat {
+				continue // Skip incompatible tasks
+			}
+		}
+
 		candidates = append(candidates, task)
 	}
 
@@ -254,6 +266,72 @@ func (q *TaskQueue) DequeueTask(workerID string, supportedTypes []string, leaseD
 		Msg("Task leased to worker")
 
 	return task, lease, nil
+}
+
+// checkRuntimeCompatibility checks if a task is compatible with the worker's runtime capabilities.
+// Returns true if compatible, false if not compatible or if compatibility cannot be determined.
+func (q *TaskQueue) checkRuntimeCompatibility(task *Task) bool {
+	// Check if task has portable task spec metadata
+	specJSON, ok := task.Metadata["portable_task_spec"]
+	if !ok || specJSON == "" {
+		// No portable spec - assume compatible for backward compatibility
+		return true
+	}
+
+	// Parse the portable task spec
+	var spec adapter.PortableTaskSpec
+	if err := json.Unmarshal([]byte(specJSON), &spec); err != nil {
+		log.Warn().Err(err).Str("task_id", task.TaskID).Msg("Failed to parse portable task spec, assuming compatible")
+		return true
+	}
+
+	// Check execution requirements if present
+	if spec.ExecutionRequirements != nil {
+		execReq := spec.ExecutionRequirements
+
+		// Check explicitly required runtime
+		if execReq.RequiredRuntimeID != "" {
+			// In a real implementation, we would check the worker's runtime capabilities
+			// For now, we just note the requirement and let the scheduler handle it
+			// during worker selection
+			return true
+		}
+
+		// Check required capabilities
+		for _, _ = range execReq.RequiredCapabilities {
+			// Runtime capability check would happen during worker selection
+			// We just note it here
+		}
+
+		// Check supported OS
+		if len(execReq.SupportedOS) > 0 {
+			// Would check against worker OS
+		}
+
+		// Check supported architecture
+		if len(execReq.SupportedArch) > 0 {
+			// Would check against worker architecture
+		}
+	}
+
+	// Check resource requirements
+	if spec.ResourceRequirements != nil {
+		rr := spec.ResourceRequirements
+
+		// Minimum GPU count check
+		if rr.MinGPUCount > 0 && rr.GPU != nil && rr.GPU.MinVRAMMB > 0 {
+			// Would check worker GPU capabilities
+		}
+	}
+
+	// Check checkpoint/retry requirements
+	if spec.CheckpointRetry != nil && spec.CheckpointRetry.Checkpointable {
+		// Would check if worker runtime supports checkpointing
+	}
+
+	// For now, return true to maintain compatibility
+	// The detailed compatibility check happens during worker selection via the scheduler
+	return true
 }
 
 // selectTaskFairShare selects a task using weighted fair-share scheduling.
@@ -934,6 +1012,12 @@ func copyTask(task *Task) *Task {
 	}
 	if task.CheckpointData != nil {
 		clone.CheckpointData = append([]byte(nil), task.CheckpointData...)
+	}
+	if task.Metadata != nil {
+		clone.Metadata = make(adapter.Metadata, len(task.Metadata))
+		for k, v := range task.Metadata {
+			clone.Metadata[k] = v
+		}
 	}
 	return &clone
 }

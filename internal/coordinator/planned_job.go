@@ -133,8 +133,172 @@ func (s *Scheduler) CreatePlannedJob(ctx context.Context, plan adapter.WorkloadP
 	return nil
 }
 
+// CreatePortablePlannedJob registers a portable workload plan as a job and
+// enqueues its tasks in the existing scheduler queue. This version supports
+// the portable task specification with runtime requirements.
+func (s *Scheduler) CreatePortablePlannedJob(ctx context.Context, plan *adapter.PortableWorkloadPlan) error {
+	result := adapter.ValidatePortableWorkloadPlan(plan)
+	if !result.Valid {
+		errMsg := "invalid portable workload plan"
+		for _, e := range result.Errors {
+			errMsg += fmt.Sprintf(": %s (%s)", e.Message, e.Field)
+		}
+		return fmt.Errorf("invalid portable workload plan: %s", errMsg)
+	}
+
+	jobID := plan.WorkloadID
+	if _, exists := s.server.aggregator.GetJob(jobID); exists {
+		return fmt.Errorf("job already exists: %s", jobID)
+	}
+
+	priority := plan.JobConfig.Priority
+	if priority < 0 {
+		priority = 0
+	}
+	if priority > 10 {
+		priority = 10
+	}
+
+	shareWeight := plan.JobConfig.ShareWeight
+	if shareWeight <= 0 {
+		shareWeight = s.server.config.DefaultShareWeight
+	}
+	if shareWeight < 1 {
+		shareWeight = 1
+	}
+	if shareWeight > s.server.config.MaxShareWeight {
+		shareWeight = s.server.config.MaxShareWeight
+	}
+
+	jobType := plan.JobConfig.JobType
+	if jobType == "" {
+		jobType = plan.WorkloadType
+	}
+
+	config := make(map[string]any, len(plan.JobConfig.Config)+16)
+	for key, value := range plan.JobConfig.Config {
+		config[key] = value
+	}
+	config["adapter_id"] = plan.AdapterID
+	config["adapter_version"] = plan.AdapterVersion
+	config["workload_type"] = plan.WorkloadType
+	config["priority"] = priority
+	config["share_weight"] = shareWeight
+	config["aggregation_strategy"] = plan.AggregationStrategy
+	if len(plan.InputDependencies) > 0 {
+		config["input_dependencies"] = plan.InputDependencies
+	}
+	if len(plan.CompatibilityRequirements.RequiredTaskTypes) > 0 {
+		config["required_task_types"] = plan.CompatibilityRequirements.RequiredTaskTypes
+	}
+
+	// Store portable execution hints for runtime-aware scheduling
+	if plan.ExecutionHints != nil {
+		hintsJSON, _ := json.Marshal(plan.ExecutionHints)
+		config["execution_hints"] = string(hintsJSON)
+	}
+
+	// Store portable task specs for runtime-aware scheduling
+	// We store a summary that can be used for compatibility checks
+	portableTaskSpecs := make([]map[string]any, len(plan.Tasks))
+	for i, spec := range plan.Tasks {
+		specMap := map[string]any{
+			"workload_id":          spec.WorkloadID,
+			"workload_type":        spec.WorkloadType,
+			"task_type":            spec.WorkloadType, // default to workload type
+			"description":          spec.Description,
+			"execution_requirements": spec.ExecutionRequirements,
+			"runtime_preferences":   spec.RuntimePreferences,
+			"resource_requirements": spec.ResourceRequirements,
+			"partitioning":          spec.Partitioning,
+			"checkpoint_retry":      spec.CheckpointRetry,
+			"security":              spec.Security,
+		}
+		portableTaskSpecs[i] = specMap
+	}
+	specsJSON, _ := json.Marshal(portableTaskSpecs)
+	config["portable_task_specs"] = string(specsJSON)
+
+	now := time.Now()
+	configJSON, err := json.Marshal(config)
+	if err != nil {
+		return fmt.Errorf("encode job configuration: %w", err)
+	}
+
+	_, err = s.server.db.Exec(`
+		INSERT INTO jobs (job_id, job_type, status, priority, total_tasks, completed_tasks, failed_tasks, configuration_json, result_json, last_error, created_at, completed_at, share_weight, virtual_runtime, effective_priority, last_scheduled_at)
+		VALUES (?, ?, 'QUEUED', ?, ?, 0, 0, ?, NULL, NULL, ?, NULL, ?, 0, ?, NULL)
+	`, jobID, jobType, priority, len(plan.Tasks), string(configJSON), now.UnixMilli(), shareWeight, priority)
+	if err != nil {
+		return fmt.Errorf("persist job: %w", err)
+	}
+
+	job := &Job{
+		JobID:             jobID,
+		JobType:           jobType,
+		Status:            JobStatusQueued,
+		Priority:          priority,
+		EffectivePriority: priority,
+		ShareWeight:       shareWeight,
+		TotalTasks:        len(plan.Tasks),
+		Configuration:     config,
+		CreatedAt:         now,
+	}
+	s.server.aggregator.AddJob(job)
+
+	for _, definition := range plan.Tasks {
+		// Create portable task spec JSON for this specific task
+		specJSON, _ := json.Marshal(definition)
+
+		task := &Task{
+			TaskID:      definition.WorkloadID,
+			JobID:       jobID,
+			TaskType:    definition.WorkloadType,
+			Priority:    priority,
+			Payload:     definition.Input.InlinePayload, // Use input payload
+			Status:      TaskStatusQueued,
+			Attempt:     0,
+			MaxAttempts: 3, // Default, can be overridden by checkpoint retry
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		}
+
+		// Store portable task spec in task metadata
+		if task.Metadata == nil {
+			task.Metadata = make(adapter.Metadata)
+		}
+		task.Metadata["portable_task_spec"] = string(specJSON)
+		task.Metadata["workload_type"] = definition.WorkloadType
+
+		if err := s.server.taskQueue.EnqueueTask(task); err != nil {
+			// Roll back already-enqueued tasks so a partially submitted job
+			// does not linger in the queue.
+			s.server.taskQueue.CancelJobTasks(jobID)
+			job.mu.Lock()
+			job.Status = JobStatusFailed
+			job.LastError = "failed to enqueue planned task: " + err.Error()
+			job.CompletedAt = time.Now()
+			job.mu.Unlock()
+			if persistErr := s.server.aggregator.persistJob(job); persistErr != nil {
+				log.Error().Err(persistErr).Str("job_id", jobID).Msg("Failed to persist failed planned job")
+			}
+			return fmt.Errorf("enqueue task %s: %w", definition.WorkloadID, err)
+		}
+	}
+
+	s.server.RecordActivity("workload", "info", fmt.Sprintf(
+		"Portable workload %s submitted by adapter %s (%d tasks)", jobID, plan.AdapterID, len(plan.Tasks)))
+	log.Info().
+		Str("job_id", jobID).
+		Str("adapter_id", plan.AdapterID).
+		Str("workload_type", plan.WorkloadType).
+		Int("task_count", len(plan.Tasks)).
+		Msg("Portable workload submitted")
+
+	return nil
+}
+
 // schedulerWorkloadBridge adapts the coordinator scheduler to the public
-// adapter.WorkloadBridge interface.
 type schedulerWorkloadBridge struct {
 	server *Server
 }

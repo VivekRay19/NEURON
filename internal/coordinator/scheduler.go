@@ -36,6 +36,7 @@ type Scheduler struct {
 	depsMu         sync.RWMutex
 	networkMonitor interfaces.NetworkMonitor
 	hostProtection interfaces.HostProtection
+	runtimeCompat  *RuntimeCompatibilityEngine
 
 	mu           sync.Mutex
 	running      bool
@@ -46,7 +47,9 @@ type Scheduler struct {
 
 // NewScheduler creates a new scheduler.
 func NewScheduler(server *Server) *Scheduler {
-	return &Scheduler{server: server}
+	s := &Scheduler{server: server}
+	s.runtimeCompat = NewRuntimeCompatibilityEngine(server)
+	return s
 }
 
 // SetNetworkMonitor configures the network monitor used for network-aware
@@ -77,6 +80,16 @@ func (s *Scheduler) HostProtection() interfaces.HostProtection {
 	s.depsMu.RLock()
 	defer s.depsMu.RUnlock()
 	return s.hostProtection
+}
+
+// RuntimeCompatibility returns the runtime compatibility engine.
+func (s *Scheduler) RuntimeCompatibility() *RuntimeCompatibilityEngine {
+	return s.runtimeCompat
+}
+
+// SetRuntimeCompatibility sets the runtime compatibility engine.
+func (s *Scheduler) SetRuntimeCompatibility(rce *RuntimeCompatibilityEngine) {
+	s.runtimeCompat = rce
 }
 
 // Start starts the scheduler background processes. It is idempotent.
@@ -166,6 +179,22 @@ func (s *Scheduler) LeaseTask(ctx context.Context, req *v1.LeaseTaskRequest) (*v
 			HasTask:      false,
 			RetryDelayMs: 5000,
 		}, nil
+	}
+
+	// Check runtime compatibility if worker has runtime capabilities
+	if s.server.config.EnableResourceScoring {
+		// Get compatible tasks for this worker
+		compatibleTaskTypes := s.getCompatibleTaskTypesForWorker(req.WorkerId, req.SupportedTaskTypes)
+		if len(compatibleTaskTypes) == 0 {
+			log.Debug().Str("worker_id", req.WorkerId).Msg("No compatible tasks for worker")
+			return &v1.LeaseTaskResponse{
+				HasTask:      false,
+				RetryDelayMs: 5000,
+			}, nil
+		}
+
+		// Update supported types to only include compatible ones
+		req.SupportedTaskTypes = compatibleTaskTypes
 	}
 
 	// Reserve a slot anonymously to prevent over-assignment
@@ -296,6 +325,172 @@ func (s *Scheduler) isWorkerEligible(workerID string, supportedTypes []string) b
 	}
 
 	return true
+}
+
+// RuntimeCompatibilityResult holds the result of a runtime compatibility check.
+type RuntimeCompatibilityResult struct {
+	Compatible         bool
+	Explanation        string
+	Score              float64 // 0-100, higher is better
+	FailedRequirements []string
+}
+
+// EvaluateRuntimeCompatibility evaluates if a worker is compatible with a portable task spec.
+func (s *Scheduler) EvaluateRuntimeCompatibility(ctx context.Context, workerID string, taskSpec *adapter.PortableTaskSpec) (*RuntimeCompatibilityResult, error) {
+	if s.runtimeCompat == nil {
+		// No runtime compatibility engine configured - fall back to basic checks
+		return &RuntimeCompatibilityResult{
+			Compatible: true,
+			Explanation: "runtime compatibility engine not configured",
+			Score: 50,
+		}, nil
+	}
+
+	result, err := s.runtimeCompat.Evaluate(ctx, workerID, taskSpec, s.NetworkMonitor(), s.HostProtection())
+	if err != nil {
+		return nil, err
+	}
+
+	score := 50.0
+	if result.Compatible {
+		// Base score from resource suitability
+		worker, _ := s.server.workerRegistry.GetWorker(result.WorkerID)
+		if worker != nil {
+			worker.mu.RLock()
+			availSlots := worker.AvailableSlots()
+			cpuUtil := worker.CPUUtilization
+			memUtil := worker.MemoryUtilization
+			worker.mu.RUnlock()
+
+			score = 50.0
+			// Available slots factor (more slots = higher score, up to 20 points)
+			slotBonus := float64(availSlots) * 5.0
+			if slotBonus > 20 {
+				slotBonus = 20
+			}
+			score += slotBonus
+
+			// CPU utilization factor (lower utilization = higher score, up to 15 points)
+			if cpuUtil >= 0 {
+				cpuBonus := (100.0 - cpuUtil) / 100.0 * 15.0
+				score += cpuBonus
+			} else {
+				score -= 5
+			}
+
+			// Memory utilization factor (lower utilization = higher score, up to 10 points)
+			if memUtil >= 0 {
+				memBonus := (100.0 - memUtil) / 100.0 * 10.0
+				score += memBonus
+			} else {
+				score -= 3
+			}
+		}
+
+		// Preference bonus
+		if result.RuntimeMatch != nil && result.RuntimeMatch.MatchedPreferred {
+			score += 10
+		}
+
+		// Network cost penalty
+		if result.NetworkMatch != nil {
+			penalty := result.NetworkMatch.TransferCostScore * 5.0
+			if penalty > 30 {
+				penalty = 30
+			}
+			score -= penalty
+		}
+
+		// Host protection penalty
+		if result.HostProtectionMatch != nil && result.HostProtectionMatch.ThrottleApplied {
+			score *= 1.0 - result.HostProtectionMatch.ThrottleLevel
+		}
+	} else {
+		score = 0
+	}
+
+	if score < 0 {
+		score = 0
+	}
+	if score > 100 {
+		score = 100
+	}
+
+	return &RuntimeCompatibilityResult{
+		Compatible:         result.Compatible,
+		Explanation:        result.Explanation,
+		Score:              score,
+		FailedRequirements: result.FailedRequirements,
+	}, nil
+}
+
+// isWorkerCompatibleWithPortableSpec checks if a worker is compatible with a portable task spec.
+// This is used during task selection to ensure runtime compatibility.
+func (s *Scheduler) isWorkerCompatibleWithPortableSpec(ctx context.Context, workerID string, taskSpec *adapter.PortableTaskSpec) bool {
+	result, err := s.EvaluateRuntimeCompatibility(ctx, workerID, taskSpec)
+	if err != nil {
+		log.Warn().Err(err).Str("worker_id", workerID).Msg("Failed to evaluate runtime compatibility")
+		return false
+	}
+	return result.Compatible
+}
+
+// getCompatibleTaskTypesForWorker returns the subset of supported task types that are
+// compatible with the worker's runtime capabilities. This filters out task types
+// that the worker cannot execute due to runtime incompatibility.
+func (s *Scheduler) getCompatibleTaskTypesForWorker(workerID string, supportedTypes []string) []string {
+	if s.runtimeCompat == nil {
+		// No runtime compatibility engine - return all supported types
+		return supportedTypes
+	}
+
+	worker, exists := s.server.workerRegistry.GetWorker(workerID)
+	if !exists {
+		return nil
+	}
+
+	var compatibleTypes []string
+
+	// Check each supported task type against the worker's runtime capabilities
+	for _, taskType := range supportedTypes {
+		compatible := false
+
+		// Check if worker has a runtime that supports this task type
+		for _, rc := range worker.RuntimeCapabilities {
+			// Check if runtime supports this task type
+			for _, supportedType := range rc.SupportedTaskTypes {
+				if supportedType == taskType {
+					compatible = true
+					break
+				}
+			}
+			if compatible {
+				break
+			}
+		}
+
+		// Also check legacy supported task types for backward compatibility
+		if !compatible {
+			for _, supportedType := range worker.SupportedWorkloadTypes {
+				if supportedType == taskType {
+					compatible = true
+					break
+				}
+			}
+		}
+
+		// Backward compatibility: if worker has no runtime capabilities and no supported
+		// workload types registered, assume it can execute any task type (legacy worker)
+		if !compatible && len(worker.RuntimeCapabilities) == 0 && len(worker.SupportedWorkloadTypes) == 0 {
+			compatible = true
+		}
+
+		if compatible {
+			compatibleTypes = append(compatibleTypes, taskType)
+		}
+	}
+
+	return compatibleTypes
 }
 
 // WorkerSuitability represents the suitability score and details for a worker.
