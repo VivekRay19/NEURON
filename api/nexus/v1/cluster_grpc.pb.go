@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v7.36.2
-// source: nexus/v1/cluster.proto
+// source: cluster.proto
 
 package v1
 
@@ -363,5 +363,5 @@ var NexusCluster_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "nexus/v1/cluster.proto",
+	Metadata: "cluster.proto",
 }

@@ -42,9 +42,11 @@ message RegisterWorkerRequest {
   string arch = 9;
   // GPU information
   repeated GPUInfo gpus = 10;
-  // Supported workload types and adapters
+  // Supported workload types and adapters (legacy)
   repeated string supported_workload_types = 11;
   repeated AdapterCapability adapter_capabilities = 12;
+  // Runtime capabilities (M19+)
+  repeated RuntimeCapability runtime_capabilities = 13;
 }
 
 message GPUInfo {
@@ -62,6 +64,62 @@ message AdapterCapability {
   repeated string supported_workload_types = 3;
   bool enabled = 4;
   bool trusted = 5;
+}
+
+// RuntimeCapability describes the execution runtime capabilities of a worker.
+message RuntimeCapability {
+  // Unique identifier for this runtime (e.g., "go", "rust", "python").
+  string runtime_id = 1;
+  // Human-readable language name (e.g., "Go", "Rust", "Python").
+  string language = 2;
+  // Runtime version (e.g., "1.21", "1.75", "3.11").
+  string runtime_version = 3;
+  // Protocol version this runtime implements (e.g., "1").
+  string protocol_version = 4;
+  // Task types this runtime can execute (e.g., "matrix_multiply", "monte_carlo_pi").
+  repeated string supported_task_types = 5;
+  // Execution capabilities supported by this runtime.
+  repeated ExecutionCapability execution_capabilities = 6;
+  // Operating systems this runtime supports.
+  repeated string supported_os = 7;
+  // CPU architectures this runtime supports.
+  repeated string supported_arch = 8;
+  // Resource capacity information.
+  ResourceInfo resources = 9;
+  // Checkpointing features supported by this runtime.
+  CheckpointFeatures checkpoint_features = 10;
+  // Whether this runtime is currently available for task execution.
+  bool available = 11;
+  // Optional health/status information.
+  string status = 12;
+  // Runtime-specific metadata (e.g., compiler version, feature flags).
+  repeated RuntimeMetadata metadata = 13;
+}
+
+message ExecutionCapability {
+  string capability_id = 1;
+  string description = 2;
+}
+
+message ResourceInfo {
+  int32 cpu_cores = 1;
+  int64 memory_bytes = 2;
+  int64 disk_bytes = 3;
+  repeated GPUInfo gpus = 4;
+  int32 max_concurrent_tasks = 5;
+  int64 available_memory_bytes = 6;
+  int64 available_disk_bytes = 7;
+}
+
+message CheckpointFeatures {
+  bool supports_checkpoint = 1;
+  int64 max_checkpoint_bytes = 2;
+  repeated string checkpoint_formats = 3;
+}
+
+message RuntimeMetadata {
+  string key = 1;
+  string value = 2;
 }
 
 message RegisterWorkerResponse {
@@ -84,6 +142,8 @@ message HeartbeatRequest {
   int64 available_disk_bytes = 9;
   repeated GPUInfo gpus = 10;
   repeated AdapterCapability adapter_capabilities = 11;
+  // Runtime capability updates (optional, sent when changed)
+  repeated RuntimeCapability runtime_capabilities = 12;
 }
 
 message HeartbeatResponse {
@@ -105,7 +165,10 @@ message LeaseRenewal {
 message LeaseTaskRequest {
   string worker_id = 1;
   int32 available_slots = 2;
+  // Legacy: task types this worker can execute
   repeated string supported_task_types = 3;
+  // Runtime capabilities (M19+)
+  repeated RuntimeCapability runtime_capabilities = 4;
 }
 
 message LeaseTaskResponse {
@@ -121,6 +184,16 @@ message LeaseTaskResponse {
   // Checkpoint data for resuming interrupted tasks
   bytes checkpoint_data = 10;
   int64 checkpoint_sequence = 11;
+  // Execution mode hint (M19+)
+  TaskExecutionMode execution_mode = 12;
+  // Preferred runtime for this task (M19+)
+  string preferred_runtime = 13;
+}
+
+enum TaskExecutionMode {
+  TASK_EXECUTION_MODE_UNSPECIFIED = 0;
+  TASK_EXECUTION_MODE_LEGACY = 1;          // Go TaskHandler via compute.Registry
+  TASK_EXECUTION_MODE_TASK_EXECUTOR = 2;   // TaskExecutor gRPC service
 }
 
 // Result submission

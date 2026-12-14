@@ -196,12 +196,62 @@ func (a *Agent) register(ctx context.Context) error {
 		return err
 	}
 	authCtx := a.authContext(ctx)
+
+	// Build runtime capabilities from config (M19+)
+	var runtimeCaps []*v1.RuntimeCapability
+	for _, rc := range a.config.RuntimeCapabilities {
+		runtimeCaps = append(runtimeCaps, &v1.RuntimeCapability{
+			RuntimeId:          rc.RuntimeID,
+			Language:           rc.Language,
+			RuntimeVersion:     rc.RuntimeVersion,
+			ProtocolVersion:    rc.ProtocolVersion,
+			SupportedTaskTypes: rc.SupportedTaskTypes,
+			ExecutionCapabilities: func() []*v1.ExecutionCapability {
+				var caps []*v1.ExecutionCapability
+				for _, ec := range rc.ExecutionCapabilities {
+					caps = append(caps, &v1.ExecutionCapability{
+						CapabilityId:   ec.CapabilityID,
+						Description:    ec.Description,
+					})
+				}
+				return caps
+			}(),
+			SupportedOs:    rc.SupportedOS,
+			SupportedArch:  rc.SupportedArch,
+			Resources: &v1.ResourceInfo{
+				CpuCores:             int32(runtime.NumCPU()),
+				MemoryBytes:          getTotalMemoryBytes(),
+				DiskBytes:            getTotalDiskBytes(),
+				MaxConcurrentTasks:   int32(a.config.MaxConcurrentTasks),
+			},
+			CheckpointFeatures: &v1.CheckpointFeatures{
+				SupportsCheckpoint:   rc.CheckpointFeatures.SupportsCheckpoint,
+				MaxCheckpointBytes:   rc.CheckpointFeatures.MaxCheckpointBytes,
+				CheckpointFormats:    rc.CheckpointFeatures.CheckpointFormats,
+			},
+			Available: rc.Available,
+			Metadata: func() []*v1.RuntimeMetadata {
+				var md []*v1.RuntimeMetadata
+				for k, v := range rc.Metadata {
+					md = append(md, &v1.RuntimeMetadata{Key: k, Value: v})
+				}
+				return md
+			}(),
+		})
+	}
+
 	resp, err := client.RegisterWorker(authCtx, &v1.RegisterWorkerRequest{
-		WorkerId:           a.config.WorkerID,
-		Hostname:           a.hostname,
-		CpuCores:           int32(runtime.NumCPU()),
-		MaxConcurrentTasks: int32(a.config.MaxConcurrentTasks),
-		AuthToken:          a.config.AuthToken,
+		WorkerId:               a.config.WorkerID,
+		Hostname:               a.hostname,
+		CpuCores:               int32(runtime.NumCPU()),
+		MaxConcurrentTasks:     int32(a.config.MaxConcurrentTasks),
+		AuthToken:              a.config.AuthToken,
+		TotalMemoryBytes:       getTotalMemoryBytes(),
+		TotalDiskBytes:         getTotalDiskBytes(),
+		Os:                     runtime.GOOS,
+		Arch:                   runtime.GOARCH,
+		SupportedWorkloadTypes: a.config.SupportedTaskTypes,
+		RuntimeCapabilities:    runtimeCaps,
 	})
 	if err != nil {
 		return err
@@ -215,6 +265,19 @@ func (a *Agent) register(ctx context.Context) error {
 		Str("worker_id", resp.WorkerId).
 		Msg("Successfully registered with coordinator")
 	return nil
+}
+
+// getTotalMemoryBytes returns the total system memory in bytes.
+func getTotalMemoryBytes() int64 {
+	// This is a placeholder; in a real implementation, this would query system memory
+	// For now, return a reasonable default
+	return 8 * 1024 * 1024 * 1024 // 8 GB
+}
+
+// getTotalDiskBytes returns the total disk space in bytes.
+func getTotalDiskBytes() int64 {
+	// This is a placeholder; in a real implementation, this would query disk space
+	return 100 * 1024 * 1024 * 1024 // 100 GB
 }
 
 // unregister gracefully unregisters the worker.

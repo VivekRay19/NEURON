@@ -149,6 +149,8 @@ func (db *DB) Migrate() error {
 		`ALTER TABLE workers ADD COLUMN total_disk_bytes INTEGER NOT NULL DEFAULT 0;`,
 		`ALTER TABLE workers ADD COLUMN os TEXT;`,
 		`ALTER TABLE workers ADD COLUMN arch TEXT;`,
+		// M19: Runtime capabilities
+		`ALTER TABLE workers ADD COLUMN runtime_capabilities TEXT;`,
 
 		// M18: Distribution policies
 		`CREATE TABLE IF NOT EXISTS distribution_policies (

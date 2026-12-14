@@ -2,6 +2,8 @@ package coordinator
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -50,6 +52,8 @@ type Worker struct {
 	GPUs               []*v1.GPUInfo
 	SupportedWorkloadTypes []string
 	AdapterCapabilities  []*v1.AdapterCapability
+	// Runtime capabilities (M19+)
+	RuntimeCapabilities  []*v1.RuntimeCapability
 	mu                sync.RWMutex
 }
 
@@ -293,6 +297,7 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 			GPUs:               req.Gpus,
 			SupportedWorkloadTypes: req.SupportedWorkloadTypes,
 			AdapterCapabilities:    req.AdapterCapabilities,
+			RuntimeCapabilities:    req.RuntimeCapabilities,
 		}
 		worker.availableSlots.Store(req.MaxConcurrentTasks)
 		fmt.Printf("RegisterWorker: worker=%s created with AvailableSlots=%d\n", req.WorkerId, req.MaxConcurrentTasks)
@@ -349,6 +354,10 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 		}
 		if len(req.AdapterCapabilities) > 0 {
 			worker.AdapterCapabilities = req.AdapterCapabilities
+		}
+		// Update runtime capabilities (M19+)
+		if len(req.RuntimeCapabilities) > 0 {
+			worker.RuntimeCapabilities = req.RuntimeCapabilities
 		}
 		worker.mu.Unlock()
 
@@ -409,6 +418,10 @@ func (r *WorkerRegistry) Heartbeat(ctx context.Context, req *v1.HeartbeatRequest
 	// Update adapter capabilities if provided
 	if len(req.AdapterCapabilities) > 0 {
 		worker.AdapterCapabilities = req.AdapterCapabilities
+	}
+	// Update runtime capabilities if provided (M19+)
+	if len(req.RuntimeCapabilities) > 0 {
+		worker.RuntimeCapabilities = req.RuntimeCapabilities
 	}
 
 	// Update active tasks and leases
@@ -693,11 +706,18 @@ func (r *WorkerRegistry) persistWorker(w *Worker) error {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 
+	runtimeCapsJSON := ""
+	if len(w.RuntimeCapabilities) > 0 {
+		if data, err := json.Marshal(w.RuntimeCapabilities); err == nil {
+			runtimeCapsJSON = string(data)
+		}
+	}
+
 	_, err := r.server.db.Exec(`
-		INSERT OR REPLACE INTO workers (worker_id, hostname, cpu_cores, max_concurrent_tasks, status, last_heartbeat, created_at, total_memory_bytes, total_disk_bytes, os, arch)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT OR REPLACE INTO workers (worker_id, hostname, cpu_cores, max_concurrent_tasks, status, last_heartbeat, created_at, total_memory_bytes, total_disk_bytes, os, arch, runtime_capabilities)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, w.ID, w.Hostname, w.CPUCores, w.MaxConcurrentTasks, w.Status, w.LastHeartbeat.UnixMilli(), w.RegisteredAt.UnixMilli(),
-		w.TotalMemoryBytes, w.TotalDiskBytes, w.OS, w.Arch)
+		w.TotalMemoryBytes, w.TotalDiskBytes, w.OS, w.Arch, runtimeCapsJSON)
 
 	return err
 }
@@ -707,9 +727,16 @@ func (r *WorkerRegistry) updateWorker(w *Worker) error {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 
+	runtimeCapsJSON := ""
+	if len(w.RuntimeCapabilities) > 0 {
+		if data, err := json.Marshal(w.RuntimeCapabilities); err == nil {
+			runtimeCapsJSON = string(data)
+		}
+	}
+
 	_, err := r.server.db.Exec(`
-		UPDATE workers SET hostname=?, cpu_cores=?, max_concurrent_tasks=?, status=?, last_heartbeat=?, total_memory_bytes=?, total_disk_bytes=?, os=?, arch=? WHERE worker_id=?
-	`, w.Hostname, w.CPUCores, w.MaxConcurrentTasks, w.Status, w.LastHeartbeat.UnixMilli(), w.TotalMemoryBytes, w.TotalDiskBytes, w.OS, w.Arch, w.ID)
+		UPDATE workers SET hostname=?, cpu_cores=?, max_concurrent_tasks=?, status=?, last_heartbeat=?, total_memory_bytes=?, total_disk_bytes=?, os=?, arch=?, runtime_capabilities=? WHERE worker_id=?
+	`, w.Hostname, w.CPUCores, w.MaxConcurrentTasks, w.Status, w.LastHeartbeat.UnixMilli(), w.TotalMemoryBytes, w.TotalDiskBytes, w.OS, w.Arch, runtimeCapsJSON, w.ID)
 
 	return err
 }
@@ -717,7 +744,7 @@ func (r *WorkerRegistry) updateWorker(w *Worker) error {
 // LoadWorkers loads workers from the database on startup.
 func (r *WorkerRegistry) LoadWorkers() error {
 	rows, err := r.server.db.Query(`
-		SELECT worker_id, hostname, cpu_cores, max_concurrent_tasks, status, last_heartbeat, created_at, total_memory_bytes, total_disk_bytes, os, arch
+		SELECT worker_id, hostname, cpu_cores, max_concurrent_tasks, status, last_heartbeat, created_at, total_memory_bytes, total_disk_bytes, os, arch, runtime_capabilities
 		FROM workers
 	`)
 	if err != nil {
@@ -731,8 +758,9 @@ func (r *WorkerRegistry) LoadWorkers() error {
 		var lastHeartbeat, createdAt int64
 		var totalMemoryBytes, totalDiskBytes int64
 		var os, arch string
+		var runtimeCapsJSON sql.NullString
 
-		if err := rows.Scan(&w.ID, &w.Hostname, &w.CPUCores, &w.MaxConcurrentTasks, &status, &lastHeartbeat, &createdAt, &totalMemoryBytes, &totalDiskBytes, &os, &arch); err != nil {
+		if err := rows.Scan(&w.ID, &w.Hostname, &w.CPUCores, &w.MaxConcurrentTasks, &status, &lastHeartbeat, &createdAt, &totalMemoryBytes, &totalDiskBytes, &os, &arch, &runtimeCapsJSON); err != nil {
 			return err
 		}
 
@@ -748,6 +776,14 @@ func (r *WorkerRegistry) LoadWorkers() error {
 		w.AvailableDiskBytes = totalDiskBytes
 		w.OS = os
 		w.Arch = arch
+
+		// Load runtime capabilities (M19+)
+		if runtimeCapsJSON.Valid && runtimeCapsJSON.String != "" {
+			var caps []*v1.RuntimeCapability
+			if err := json.Unmarshal([]byte(runtimeCapsJSON.String), &caps); err == nil {
+				w.RuntimeCapabilities = caps
+			}
+		}
 
 		// Mark as offline on startup
 		w.Status = WorkerStatusOffline

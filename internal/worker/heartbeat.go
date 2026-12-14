@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"runtime"
 	"sync"
 	"time"
 
@@ -11,12 +12,13 @@ import (
 
 // Heartbeat sends periodic heartbeats to the coordinator.
 type Heartbeat struct {
-	agent    *Agent
-	interval time.Duration
-	mu       sync.Mutex
-	running  bool
-	stopCh   chan struct{}
-	wg       sync.WaitGroup
+	agent           *Agent
+	interval        time.Duration
+	mu              sync.Mutex
+	running         bool
+	stopCh          chan struct{}
+	wg              sync.WaitGroup
+	runtimeCapsSent bool // Track if runtime capabilities have been sent
 }
 
 // NewHeartbeat creates a new heartbeat sender.
@@ -102,6 +104,52 @@ func (h *Heartbeat) sendHeartbeat(ctx context.Context) {
 		}
 	}
 
+	// Build runtime capabilities (M19+) - send on first heartbeat and when changed
+	var runtimeCaps []*v1.RuntimeCapability
+	if !h.runtimeCapsSent {
+		h.runtimeCapsSent = true
+		for _, rc := range h.agent.config.RuntimeCapabilities {
+			runtimeCaps = append(runtimeCaps, &v1.RuntimeCapability{
+				RuntimeId:          rc.RuntimeID,
+				Language:           rc.Language,
+				RuntimeVersion:     rc.RuntimeVersion,
+				ProtocolVersion:    rc.ProtocolVersion,
+				SupportedTaskTypes: rc.SupportedTaskTypes,
+				ExecutionCapabilities: func() []*v1.ExecutionCapability {
+					var caps []*v1.ExecutionCapability
+					for _, ec := range rc.ExecutionCapabilities {
+						caps = append(caps, &v1.ExecutionCapability{
+							CapabilityId:   ec.CapabilityID,
+							Description:    ec.Description,
+						})
+					}
+					return caps
+				}(),
+				SupportedOs:    rc.SupportedOS,
+				SupportedArch:  rc.SupportedArch,
+				Resources: &v1.ResourceInfo{
+					CpuCores:             int32(runtime.NumCPU()),
+					MemoryBytes:          getTotalMemoryBytes(),
+					DiskBytes:            getTotalDiskBytes(),
+					MaxConcurrentTasks:   int32(h.agent.config.MaxConcurrentTasks),
+				},
+				CheckpointFeatures: &v1.CheckpointFeatures{
+					SupportsCheckpoint:   rc.CheckpointFeatures.SupportsCheckpoint,
+					MaxCheckpointBytes:   rc.CheckpointFeatures.MaxCheckpointBytes,
+					CheckpointFormats:    rc.CheckpointFeatures.CheckpointFormats,
+				},
+				Available: rc.Available,
+				Metadata: func() []*v1.RuntimeMetadata {
+					var md []*v1.RuntimeMetadata
+					for k, v := range rc.Metadata {
+						md = append(md, &v1.RuntimeMetadata{Key: k, Value: v})
+					}
+					return md
+				}(),
+			})
+		}
+	}
+
 	// Send heartbeat
 	client, err := h.agent.getClient()
 	if err != nil {
@@ -110,13 +158,14 @@ func (h *Heartbeat) sendHeartbeat(ctx context.Context) {
 		return
 	}
 	resp, err := client.Heartbeat(h.agent.authContext(ctx), &v1.HeartbeatRequest{
-		WorkerId:          h.agent.config.WorkerID,
-		ActiveTaskIds:     taskIDs,
-		ActiveLeaseIds:    leaseIDs,
-		AvailableSlots:    availableSlots,
-		CpuUtilization:    getCPUUtilization(),
-		MemoryUtilization: getMemoryUtilization(),
-		Timestamp:         time.Now().UnixMilli(),
+		WorkerId:               h.agent.config.WorkerID,
+		ActiveTaskIds:          taskIDs,
+		ActiveLeaseIds:         leaseIDs,
+		AvailableSlots:         availableSlots,
+		CpuUtilization:         getCPUUtilization(),
+		MemoryUtilization:      getMemoryUtilization(),
+		Timestamp:              time.Now().UnixMilli(),
+		RuntimeCapabilities:    runtimeCaps,
 	})
 
 	if err != nil {

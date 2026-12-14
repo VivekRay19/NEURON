@@ -13,6 +13,33 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+// RuntimeCapabilityConfig holds configuration for a runtime capability.
+type RuntimeCapabilityConfig struct {
+	RuntimeID            string
+	Language             string
+	RuntimeVersion       string
+	ProtocolVersion      string
+	SupportedTaskTypes   []string
+	ExecutionCapabilities []ExecutionCapabilityConfig
+	SupportedOS          []string
+	SupportedArch        []string
+	MaxConcurrentTasks   int
+	CheckpointFeatures   CheckpointFeaturesConfig
+	Available            bool
+	Metadata             map[string]string
+}
+
+type ExecutionCapabilityConfig struct {
+	CapabilityID   string
+	Description    string
+}
+
+type CheckpointFeaturesConfig struct {
+	SupportsCheckpoint   bool
+	MaxCheckpointBytes   int64
+	CheckpointFormats    []string
+}
+
 // Config holds the worker configuration.
 type Config struct {
 	WorkerID              string
@@ -25,6 +52,8 @@ type Config struct {
 	ReconnectMultiplier   float64
 	SupportedTaskTypes    []string
 	Registry              *compute.Registry
+	// Runtime capabilities (M19+)
+	RuntimeCapabilities []RuntimeCapabilityConfig
 
 	// TLS configuration (M13)
 	TLSConfig          *tls.Config
