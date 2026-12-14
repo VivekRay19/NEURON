@@ -318,7 +318,7 @@ func (q *TaskQueue) selectTaskFairShare(candidates []*Task, workerID string) *Ta
 			// Calculate worker suitability for this task type
 			suitability := 50.0 // Neutral default
 			if q.server.config.EnableResourceScoring {
-				suit := q.server.scheduler.scoreWorkerSuitabilityForTask(workerID, oldest.TaskType)
+				suit := q.server.scheduler.scoreWorkerSuitabilityForTask(workerID, oldest.TaskType, int64(len(oldest.Payload)))
 				suitability = suit.Score
 			}
 
@@ -365,7 +365,7 @@ func (q *TaskQueue) selectTaskPriorityFIFOWithResource(candidates []*Task, worke
 	for _, task := range candidates {
 		suitability := 50.0 // Neutral default
 		if q.server.config.EnableResourceScoring {
-			suit := q.server.scheduler.scoreWorkerSuitabilityForTask(workerID, task.TaskType)
+			suit := q.server.scheduler.scoreWorkerSuitabilityForTask(workerID, task.TaskType, int64(len(task.Payload)))
 			suitability = suit.Score
 		}
 		typedCandidates = append(typedCandidates, taskCandidate{
@@ -401,6 +401,33 @@ func (q *TaskQueue) GetTask(taskID string) (*Task, bool) {
 		return nil, false
 	}
 	return copyTask(task), true
+}
+
+// SaveCheckpoint atomically stores checkpoint data for a leased task in both
+// the in-memory queue and the database. The in-memory update is required for
+// subsequent scheduling/rebalancing decisions, which read from the queue.
+func (q *TaskQueue) SaveCheckpoint(taskID string, data []byte, version int32, sequence int64) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	task, ok := q.tasks[taskID]
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrTaskNotFound, taskID)
+	}
+	if task.Status != TaskStatusLeased {
+		return fmt.Errorf("%w: %s", ErrTaskNotLeased, task.Status)
+	}
+	if sequence <= task.CheckpointSequence {
+		return fmt.Errorf("checkpoint sequence %d is not greater than current sequence %d", sequence, task.CheckpointSequence)
+	}
+
+	task.CheckpointData = append([]byte(nil), data...)
+	task.CheckpointVersion = version
+	task.CheckpointSequence = sequence
+	task.CheckpointUpdatedAt = time.Now()
+	task.UpdatedAt = time.Now()
+
+	return q.updateTask(task)
 }
 
 // CompleteTask marks a task as completed with a result. The returned task is a

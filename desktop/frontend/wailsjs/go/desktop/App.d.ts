@@ -3,11 +3,21 @@
 import {desktop} from '../models';
 import {context} from '../models';
 
+export function ApproveRebalancePlan(arg1:string):Promise<void>;
+
 export function CancelJob(arg1:string):Promise<void>;
+
+export function CancelRebalancePlan(arg1:string):Promise<void>;
 
 export function CheckForUpdates():Promise<desktop.VersionInfoDTO>;
 
 export function CreateCluster(arg1:string):Promise<void>;
+
+export function DeleteDistributionPolicy(arg1:string):Promise<void>;
+
+export function EvaluateDistributionPolicy(arg1:string):Promise<desktop.DistributionDecisionDTO>;
+
+export function EvaluateRebalance():Promise<desktop.RebalancerPlanDTO>;
 
 export function GetActivity(arg1:number):Promise<Array<desktop.ActivityEventDTO>>;
 
@@ -37,17 +47,31 @@ export function GetDiscoveredCoordinators():Promise<Array<desktop.DiscoveredCoor
 
 export function GetDiscoveryStatus():Promise<desktop.DiscoveryStatusDTO>;
 
+export function GetDistributionActivity():Promise<Array<desktop.DistributionActivityDTO>>;
+
+export function GetDistributionMode():Promise<string>;
+
+export function GetDistributionPolicies():Promise<Array<desktop.DistributionPolicyDTO>>;
+
+export function GetHostResourceProtection():Promise<desktop.HostResourceProtectionDTO>;
+
 export function GetJob(arg1:string):Promise<desktop.JobDTO|boolean>;
 
 export function GetJobTasks(arg1:string):Promise<Array<desktop.TaskDTO>>;
 
 export function GetJobs():Promise<Array<desktop.JobDTO>>;
 
+export function GetNetworkHealth():Promise<Array<desktop.NetworkHealthDTO>>;
+
 export function GetOffloadBenefitEstimate(arg1:string):Promise<desktop.OffloadBenefitEstimateDTO>;
 
 export function GetOffloadRecommendations():Promise<Array<desktop.OffloadRecommendationDTO>>;
 
 export function GetPlatform():Promise<desktop.StringResponse>;
+
+export function GetRebalancePlan():Promise<desktop.RebalancerPlanDTO>;
+
+export function GetRebalanceStatus():Promise<desktop.RebalancerPlanDTO>;
 
 export function GetRuntimeDir():Promise<desktop.StringResponse>;
 
@@ -69,6 +93,8 @@ export function Run(arg1:context.Context):Promise<void>;
 
 export function SaveSettings(arg1:desktop.AppSettingsDTO):Promise<void>;
 
+export function SetDistributionMode(arg1:string):Promise<void>;
+
 export function ShowNotification(arg1:string,arg2:string):Promise<void>;
 
 export function Shutdown(arg1:context.Context):Promise<void>;
@@ -88,3 +114,7 @@ export function StopDiscovery():Promise<void>;
 export function StopHostWorker():Promise<void>;
 
 export function SubmitJob(arg1:string,arg2:desktop.SubmitJobConfig,arg3:number):Promise<string>;
+
+export function UpdateDistributionPolicy(arg1:desktop.DistributionPolicyDTO):Promise<void>;
+
+export function UpdateHostResourceProtection(arg1:desktop.HostResourceProtectionDTO):Promise<void>;

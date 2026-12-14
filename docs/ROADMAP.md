@@ -17,8 +17,8 @@
 | M15 | Physical LAN validation & cluster reliability | âœ… Complete |
 | M16 | Application & Process Discovery | âœ… Complete |
 | M17 | Workload intelligence and offloading compatibility | âœ… Complete |
-| M18 | Native application integrations | ðŸŸ¡ Planned |
-| M19 | Distributed image and 3D rendering | ðŸŸ¡ Planned |
+| M18 | System-wide Automatic, Manual & Hybrid Distribution | âœ… Complete |
+| M19 | Native application integrations | ðŸŸ¡ Planned |
 | M20 | Distributed video rendering | ðŸŸ¡ Planned |
 | M21 | Distributed AI workloads | ðŸŸ¡ Planned |
 
@@ -321,15 +321,39 @@
 
 ---
 
-### M18: System-wide Automatic, Manual and Hybrid Distribution ðŸŸ¡ PLANNED
+### M18: System-wide Automatic, Manual and Hybrid Distribution âœ… COMPLETE
 
-**Objectives:**
-- **Manual Mode:** User selects specific applications to accelerate
-- **Automatic Mode:** NEXUS monitors all supported applications, distributes eligible work
-- **Hybrid Mode:** User preferences + dynamic allocation based on real-time capacity
-- Host resource protection: reserve capacity for foreground applications
-- Network-aware scheduling: account for transfer costs
-- Dynamic rebalancing: migrate work when worker conditions change
+**Delivered:**
+
+- **Distribution Policy Engine** (`internal/distribution/engine.go`): Evaluates per-application policies against M17 compatibility/benefit intelligence; supports manual/automatic/hybrid global modes with per-application overrides, approval workflows, resource ceilings, network constraints, adapter/workload allow-lists, local execution preference, and priority
+- **Host Resource Protection** (`internal/distribution/host_protection.go`, `host_protection_windows.go`, `metrics.go`): CPU/memory/GPU reservations, foreground app detection via Windows API, adaptive throttle with hysteresis, local-worker-only scheduling throttling, config sanitization for NaN/Inf/out-of-bounds
+- **Network Monitoring & Awareness** (`internal/distribution/network.go`): Per-worker latency/bandwidth/packet-loss measurements, recency-weighted aggregation, staleness detection, transfer cost estimation with payload-size awareness, conservative defaults for unknown links, immediate first measurement on startup
+- **Network-Aware Scheduler Integration** (`internal/coordinator/scheduler.go`, `worker_capability.go`): Data-size-aware worker suitability scoring with network cost penalty, host protection throttle limited to `LocalWorkerID`, `CanScheduleWithNetwork` ordering by transfer cost, unhealthy-link exclusion (>500ms latency, >20% loss, cost >100)
+- **Dynamic Workload Rebalancing** (`internal/coordinator/rebalancer.go`): Overload, disconnect, network degradation, and host-pressure triggers; checkpointed-task moves with lease/fencing validation; destination capacity and health checks; approval workflow for low-benefit plans; background evaluation with mode-aware auto-execution
+- **Runtime Settings Persistence** (`internal/distribution/settings.go`, `internal/storage/sqlite.go`): `distribution_policies` and `distribution_settings` SQLite tables; `RuntimeSettings` loaded from DB on startup with config defaults; sanitization on load/save
+- **Wails Bindings** (`internal/desktop/app.go`, `service_distribution.go`, `distribution_dto.go`): 14 new typed DTOs and bound methods (mode, policies, evaluation, host protection, network health, rebalance status/evaluate/approve/cancel, activity); no `map[string]any` in public bindings
+- **Distribution Control Centre** (`desktop/frontend/src/pages/DistributionControl.tsx`): Six-section React page (Mode, Policies, Host Protection, Network Intelligence, Activity, Rebalancing) wired exclusively to real Wails APIs; live refresh, loading/error/empty states, no production mock data
+- **Lifecycle Integration** (`internal/desktop/service.go`): Composition-root construction, immediate host metrics population, periodic loops (5s host metrics, 60s policy evaluation, 30s network measurement, 30s rebalance), idempotent start/stop, clean shutdown ordering
+- **Architecture Fixes**: Import cycle resolved via dependency inversion through `internal/interfaces`; duplicate value types consolidated to single canonical definitions; SQLite temp DB lock fixes; throttle semantics hardened; rebalancer test fixtures cover all trigger/safety paths
+
+**Honest Limitations:**
+
+- Manual mode is advisory: NEXUS records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
+- Actual offload execution depends on adapters; M18 provides policy/scheduling foundation; M19 adds native Blender/FFmpeg/Python integrations
+- Periodic network measurements derive conservative values from worker-reported load with jitter; real RTT/throughput probes pending
+- GPU utilization not sampled; reported as unavailable (-1) rather than inferred
+- Host protection is soft; informs scheduling only; no OS-level CPU affinity or hard memory limits
+- Automatic mode executes approval-required rebalance plans; operators wanting confirmation gate should use hybrid mode
+- Rebalancing only moves checkpointed/known-idempotent work; streaming/non-checkpointable tasks never migrated
+
+**Verification:**
+
+- Frontend TypeScript compilation: PASS
+- Vite production build: PASS
+- Go build: PASS
+- Go tests: PASS (unit + integration)
+- Go vet: PASS
+- Wails production build: PASS
 
 ---
 
@@ -412,14 +436,4 @@
 
 ---
 
-## Next Actions Priority
-
-1. **M6 Physical Validation** â€” Complete LAN tests with 4 laptops
-2. **M11 Host/Worker Management** â€” Application discovery, resource monitoring
-3. **M12 Adapter SDK** â€” Stable plugin interface for application integrations
-4. **M13 Security** â€” TLS/mTLS, dashboard auth, audit logging
-5. **M14 Desktop App** â€” Wails wrapper with embedded coordinator
-6. **M15-16 Discovery & Intelligence** â€” Application enumeration, workload extraction
-7. **M17-18 Distribution Modes & Integrations** â€” Automatic/hybrid modes, Blender/FFmpeg adapters
-8. **M19-21 Rendering & AI** â€” Blender, video, AI workload implementations
-
+## Next Actions Priority\n\n1. **M6 Physical Validation** — Complete LAN tests with 4 laptops\n2. **M19 Native Application Integrations** — Blender, FFmpeg, Python, IDE adapters\n3. **M20 Distributed Image/3D Rendering** — Blender tile/frame/sample rendering\n4. **M21 Distributed Video Rendering** — FFmpeg frame distribution, assembly, encoding\n5. **M22 Distributed AI Workloads** — Independent inference, model management, feasibility\n

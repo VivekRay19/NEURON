@@ -17,6 +17,20 @@ import (
 	"github.com/nexus/internal/security"
 )
 
+// DistributionConfig holds M18 distribution and rebalancing defaults.
+type DistributionConfig struct {
+	GlobalMode                     string  `json:"global_mode"`
+	ReservedCPUPercent             int     `json:"reserved_cpu_percent"`
+	ReservedMemoryMB               int64   `json:"reserved_memory_mb"`
+	ReservedGPUMB                  int64   `json:"reserved_gpu_mb"`
+	MaxBackgroundCPUPercent        float64 `json:"max_background_cpu_percent"`
+	MaxBackgroundMemoryPercent     float64 `json:"max_background_memory_percent"`
+	RebalanceCooldownSec           int     `json:"rebalance_cooldown_sec"`
+	MinRebalanceImprovement        float64 `json:"min_rebalance_improvement"`
+	NetworkMeasurementIntervalSec  int     `json:"network_measurement_interval_sec"`
+	RebalanceIntervalSec           int     `json:"rebalance_interval_sec"`
+}
+
 // Config holds the desktop application configuration
 type Config struct {
 	// Database
@@ -55,6 +69,9 @@ type Config struct {
 
 	// Data directory
 	DataDir string `json:"data_dir"`
+
+	// M18 distribution defaults
+	Distribution DistributionConfig `json:"distribution"`
 }
 
 // LoadConfig loads the desktop configuration from file or returns defaults
@@ -78,6 +95,18 @@ func LoadConfig() (*Config, error) {
 		HostWorkerSlots:        2,
 		HostWorkerTaskTypes:    "monte_carlo_pi,mandelbrot,batch-text-analysis-task",
 		HostWorkerCPUPercent:   50,
+		Distribution: DistributionConfig{
+			GlobalMode:                    "manual",
+			ReservedCPUPercent:            30,
+			ReservedMemoryMB:              2048,
+			ReservedGPUMB:                 1024,
+			MaxBackgroundCPUPercent:       50,
+			MaxBackgroundMemoryPercent:    60,
+			RebalanceCooldownSec:          30,
+			MinRebalanceImprovement:       0.1,
+			NetworkMeasurementIntervalSec: 30,
+			RebalanceIntervalSec:          30,
+		},
 	}
 
 	// Try to load from config file

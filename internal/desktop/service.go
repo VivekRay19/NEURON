@@ -6,29 +6,56 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/nexus/internal/coordinator"
 	"github.com/nexus/internal/discovery"
+	"github.com/nexus/internal/distribution"
+	"github.com/nexus/internal/interfaces"
 	"github.com/nexus/internal/process"
 	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
+	"github.com/rs/zerolog/log"
 )
 
 // Service is the desktop application service exposed to the frontend
 type Service struct {
-	ctx                 context.Context
-	cancel              context.CancelFunc
-	coord               *coordinator.Server
-	setupManager        *setup.SetupManager
-	procManager         *process.ProcessManager
-	discoverySvc        *discovery.MDNSDiscoveryService       // mDNS discovery
-	appDiscoverySvc     *discovery.AppDiscoveryService       // Application discovery
-	sessionMgr          *security.SessionManager
-	config              *Config
-	coordinatorProc     *process.ProcessStatus
-	hostWorkerProc      *process.ProcessStatus
-	startTime           time.Time
+	ctx             context.Context
+	cancel          context.CancelFunc
+	coord           *coordinator.Server
+	setupManager    *setup.SetupManager
+	procManager     *process.ProcessManager
+	discoverySvc    *discovery.MDNSDiscoveryService // mDNS discovery
+	appDiscoverySvc *discovery.AppDiscoveryService  // Application discovery
+	sessionMgr      *security.SessionManager
+	config          *Config
+	coordinatorProc *process.ProcessStatus
+	hostWorkerProc  *process.ProcessStatus
+	startTime       time.Time
+
+	// M18 distribution components
+	distributionStore    *distribution.DistributionPolicyStore
+	distributionSettings *distribution.SettingsStore
+	distributionEngine   *distribution.DistributionEngine
+	hostProtection       *distribution.HostProtectionImpl
+	networkMonitor       *distribution.NetworkMonitorImpl
+	rebalancer           *coordinator.Rebalancer
+	runtimeSettings      *distribution.RuntimeSettings
+
+	runtimeMu      sync.Mutex
+	runtimeCancel  context.CancelFunc
+	runtimeStarted bool
+	runtimeWG      sync.WaitGroup
+
+	decisionMu    sync.Mutex
+	lastDecisions map[string]distributionDecisionState
+}
+
+type distributionDecisionState struct {
+	Allowed          bool
+	RequiresApproval bool
+	Explanation      string
 }
 
 // NewService creates a new desktop service
@@ -43,18 +70,241 @@ func NewService(
 ) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{
-		ctx:              ctx,
-		cancel:           cancel,
-		coord:            coord,
-		setupManager:     setupManager,
-		procManager:      procManager,
-		discoverySvc:     discoverySvc,
-		appDiscoverySvc:  appDiscoverySvc,
-		sessionMgr:       sessionMgr,
-		config:           config,
-		startTime:        time.Now(),
+		ctx:             ctx,
+		cancel:          cancel,
+		coord:           coord,
+		setupManager:    setupManager,
+		procManager:     procManager,
+		discoverySvc:    discoverySvc,
+		appDiscoverySvc: appDiscoverySvc,
+		sessionMgr:      sessionMgr,
+		config:          config,
+		startTime:       time.Now(),
+		lastDecisions:   make(map[string]distributionDecisionState),
 	}
+	s.initDistribution()
 	return s
+}
+
+// initDistribution constructs the distribution components and wires them into
+// the coordinator scheduler and rebalancer. Construction happens here (rather
+// than in the coordinator package) to keep the dependency graph acyclic:
+// distribution imports discovery, and discovery imports coordinator.
+func (s *Service) initDistribution() {
+	if s.coord == nil {
+		return
+	}
+
+	defaults := distribution.DefaultRuntimeSettings()
+	if s.config != nil && s.config.Distribution.GlobalMode != "" {
+		d := s.config.Distribution
+		defaults.GlobalMode = distribution.DistributionMode(d.GlobalMode)
+		defaults.HostProtection.ReservedCPUPercent = d.ReservedCPUPercent
+		defaults.HostProtection.ReservedMemoryMB = d.ReservedMemoryMB
+		defaults.HostProtection.ReservedGPUMB = d.ReservedGPUMB
+		defaults.HostProtection.MaxBackgroundCPUPercent = d.MaxBackgroundCPUPercent
+		defaults.HostProtection.MaxBackgroundMemoryPercent = d.MaxBackgroundMemoryPercent
+		defaults.RebalanceCooldownSec = d.RebalanceCooldownSec
+		defaults.MinRebalanceImprovement = d.MinRebalanceImprovement
+		defaults.NetworkMeasurementIntervalSec = d.NetworkMeasurementIntervalSec
+		defaults.RebalanceIntervalSec = d.RebalanceIntervalSec
+	}
+
+	settingsStore := distribution.NewSettingsStore(s.coord.Database())
+	runtimeSettings, err := settingsStore.LoadOrDefault(defaults)
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to load distribution settings; using defaults")
+		runtimeSettings = defaults
+	}
+
+	hostProtection := distribution.NewHostProtection(&runtimeSettings.HostProtection)
+	networkMonitor := distribution.NewNetworkMonitor()
+
+	var compatEngine *discovery.CompatibilityEngine
+	if s.appDiscoverySvc != nil {
+		procDisc := s.appDiscoverySvc.GetProcessDiscovery()
+		workloadIntel := s.appDiscoverySvc.GetWorkloadIntelligence()
+		if procDisc != nil && workloadIntel != nil {
+			compatEngine = discovery.NewCompatibilityEngine(
+				s.coord.AdapterRegistry(),
+				s.coord,
+				procDisc,
+				workloadIntel,
+				discovery.DefaultCompatibilityEngineConfig(),
+			)
+		}
+	}
+	benefitEstimator := discovery.NewBenefitEstimator(
+		s.coord,
+		s.coord.AdapterRegistry(),
+		discovery.DefaultEstimatorConfig(),
+	)
+
+	policyStore := distribution.NewDistributionPolicyStore(s.coord.Database())
+	engine := distribution.NewDistributionEngine(
+		policyStore,
+		compatEngine,
+		benefitEstimator,
+		hostProtection,
+		networkMonitor,
+	)
+	engine.SetGlobalMode(runtimeSettings.GlobalMode)
+
+	rebalancer := coordinator.NewRebalancer(s.coord)
+	rebalancer.SetNetworkMonitor(networkMonitor)
+	rebalancer.SetHostProtection(hostProtection)
+	rebalancer.SetCooldownPeriod(time.Duration(runtimeSettings.RebalanceCooldownSec) * time.Second)
+	rebalancer.SetMinImprovement(runtimeSettings.MinRebalanceImprovement)
+
+	scheduler := s.coord.Scheduler()
+	if scheduler != nil {
+		scheduler.SetNetworkMonitor(networkMonitor)
+		scheduler.SetHostProtection(hostProtection)
+	}
+
+	s.distributionStore = policyStore
+	s.distributionSettings = settingsStore
+	s.distributionEngine = engine
+	s.hostProtection = hostProtection
+	s.networkMonitor = networkMonitor
+	s.rebalancer = rebalancer
+	s.runtimeSettings = runtimeSettings
+}
+
+// StartRuntime starts the periodic distribution loops. It is safe to call more
+// than once; only the first call starts goroutines.
+func (s *Service) StartRuntime() {
+	s.runtimeMu.Lock()
+	defer s.runtimeMu.Unlock()
+	if s.runtimeStarted || s.hostProtection == nil || s.networkMonitor == nil || s.rebalancer == nil {
+		return
+	}
+
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.runtimeCancel = cancel
+	s.runtimeStarted = true
+
+	// Populate host status immediately so the UI does not show zero load for
+	// the first metrics interval.
+	s.hostProtection.UpdateMetrics(distribution.CollectSystemMetrics())
+
+	s.runtimeWG.Add(2)
+	go func() {
+		defer s.runtimeWG.Done()
+		s.hostMetricsLoop(ctx)
+	}()
+	go func() {
+		defer s.runtimeWG.Done()
+		s.policyEvaluationLoop(ctx)
+	}()
+
+	// Evaluate policies once at startup; subsequent evaluations are periodic.
+	s.runtimeWG.Add(1)
+	go func() {
+		defer s.runtimeWG.Done()
+		s.evaluateEnabledPolicies()
+	}()
+
+	networkInterval := time.Duration(s.runtimeSettings.NetworkMeasurementIntervalSec) * time.Second
+	s.networkMonitor.StartPeriodicMeasurement(
+		coordinator.NewWorkerProvider(s.coord.WorkerRegistry()),
+		networkInterval,
+	)
+
+	rebalanceInterval := time.Duration(s.runtimeSettings.RebalanceIntervalSec) * time.Second
+	s.rebalancer.StartBackgroundRebalancingWithPolicy(ctx, rebalanceInterval, s.shouldAutoExecuteRebalance)
+}
+
+// StopRuntime stops the periodic distribution loops and the network monitor.
+func (s *Service) StopRuntime() {
+	s.runtimeMu.Lock()
+	if !s.runtimeStarted {
+		s.runtimeMu.Unlock()
+		return
+	}
+	s.runtimeStarted = false
+	if s.runtimeCancel != nil {
+		s.runtimeCancel()
+		s.runtimeCancel = nil
+	}
+	s.runtimeMu.Unlock()
+
+	if s.networkMonitor != nil {
+		s.networkMonitor.StopPeriodicMeasurement()
+	}
+	if s.rebalancer != nil {
+		s.rebalancer.StopBackgroundRebalancing()
+	}
+	s.runtimeWG.Wait()
+}
+
+func (s *Service) shouldAutoExecuteRebalance(plan *coordinator.RebalancePlan) bool {
+	mode := interfaces.ModeManual
+	if s.distributionEngine != nil {
+		mode = s.distributionEngine.GetGlobalMode()
+	}
+	switch mode {
+	case interfaces.ModeAutomatic:
+		return true
+	case interfaces.ModeHybrid:
+		return !plan.RequiresApproval
+	default:
+		return false
+	}
+}
+
+func (s *Service) hostMetricsLoop(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if s.hostProtection != nil {
+				s.hostProtection.UpdateMetrics(distribution.CollectSystemMetrics())
+			}
+		}
+	}
+}
+
+// policyEvaluationLoop periodically re-evaluates every enabled application
+// policy. Decisions are advisory; no process is injected or offloaded
+// transparently. Only state changes are written to the activity feed to keep
+// it readable.
+func (s *Service) policyEvaluationLoop(ctx context.Context) {
+	ticker := time.NewTicker(60 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.evaluateEnabledPolicies()
+		}
+	}
+}
+
+func (s *Service) evaluateEnabledPolicies() {
+	if s.distributionStore == nil || s.distributionEngine == nil || s.appDiscoverySvc == nil {
+		return
+	}
+	policies, err := s.distributionStore.ListPolicies()
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to list distribution policies")
+		return
+	}
+	for _, policy := range policies {
+		if policy == nil || !policy.Enabled {
+			continue
+		}
+		_, err := s.EvaluateDistributionPolicy(policy.ApplicationID)
+		if err != nil {
+			log.Debug().Err(err).Str("application_id", policy.ApplicationID).Msg("Policy evaluation skipped")
+		}
+	}
 }
 
 // GetApplicationStatus returns the overall application status
@@ -114,10 +364,10 @@ func (s *Service) GetJobTasks(jobID string) []TaskDTO {
 func (s *Service) SubmitJob(jobType string, config SubmitJobConfig, taskBatchSize int) (string, error) {
 	// Convert typed config to map for coordinator
 	configMap := map[string]any{
-		"priority":             config.Priority,
-		"share_weight":         config.ShareWeight,
+		"priority":              config.Priority,
+		"share_weight":          config.ShareWeight,
 		"execution_constraints": config.ExecutionConstraints,
-		"metadata":             config.Metadata,
+		"metadata":              config.Metadata,
 	}
 	return s.coord.CreateJob(jobType, configMap, taskBatchSize)
 }
@@ -133,20 +383,20 @@ func (s *Service) GetAdapters() []AdapterDTO {
 	result := make([]AdapterDTO, 0, len(registered))
 	for _, item := range registered {
 		result = append(result, AdapterDTO{
-			ID:                       item.Manifest.ID,
-			Name:                     item.Manifest.Name,
-			Version:                  item.Manifest.Version,
-			Description:              item.Manifest.Description,
-			Publisher:                item.Manifest.Publisher,
-			Enabled:                  item.Enabled,
-			SupportsDiscovery:        item.Manifest.SupportsDiscovery,
-			SupportsAggregation:      item.Manifest.SupportsAggregation,
-			SupportsCheckpointing:    item.Manifest.SupportsCheckpointing,
-			SupportedWorkloadTypes:   item.Manifest.SupportedWorkloadTypes,
-			RequiredCapabilities:     item.Manifest.RequiredCapabilities,
-			RegisteredAt:             item.RegisteredAt.UnixMilli(),
-			Trusted:                  item.Enabled,
-			Permissions:              item.Manifest.RequiredCapabilities,
+			ID:                     item.Manifest.ID,
+			Name:                   item.Manifest.Name,
+			Version:                item.Manifest.Version,
+			Description:            item.Manifest.Description,
+			Publisher:              item.Manifest.Publisher,
+			Enabled:                item.Enabled,
+			SupportsDiscovery:      item.Manifest.SupportsDiscovery,
+			SupportsAggregation:    item.Manifest.SupportsAggregation,
+			SupportsCheckpointing:  item.Manifest.SupportsCheckpointing,
+			SupportedWorkloadTypes: item.Manifest.SupportedWorkloadTypes,
+			RequiredCapabilities:   item.Manifest.RequiredCapabilities,
+			RegisteredAt:           item.RegisteredAt.UnixMilli(),
+			Trusted:                item.Enabled,
+			Permissions:            item.Manifest.RequiredCapabilities,
 		})
 	}
 	return result
@@ -246,14 +496,14 @@ func (s *Service) GetActivity(limit int) []ActivityEventDTO {
 
 // ProcessStatusDTO represents a process status for the frontend
 type ProcessStatusDTO struct {
-	Name       string `json:"name"`
-	Type       string `json:"type"`
-	PID        int    `json:"pid"`
-	Status     string `json:"status"`
-	StartedAt  string `json:"started_at,omitempty"`
-	StoppedAt  string `json:"stopped_at,omitempty"`
-	Error      string `json:"error,omitempty"`
-	Config     map[string]string `json:"config,omitempty"`
+	Name      string            `json:"name"`
+	Type      string            `json:"type"`
+	PID       int               `json:"pid"`
+	Status    string            `json:"status"`
+	StartedAt string            `json:"started_at,omitempty"`
+	StoppedAt string            `json:"stopped_at,omitempty"`
+	Error     string            `json:"error,omitempty"`
+	Config    map[string]string `json:"config,omitempty"`
 }
 
 // processStatusToDTO converts a process.ProcessStatus to DTO
@@ -404,6 +654,7 @@ func (s *Service) GetPlatform() StringResponse {
 
 // Shutdown gracefully shuts down the service
 func (s *Service) Shutdown() BoolResponse {
+	s.StopRuntime()
 	s.cancel()
 	s.coord.Shutdown()
 	return BoolResponse{Value: true}
@@ -549,15 +800,15 @@ func toTaskDTOs(tasks []map[string]any) []TaskDTO {
 	result := make([]TaskDTO, 0, len(tasks))
 	for _, t := range tasks {
 		dto := TaskDTO{
-			TaskID:        getString(t, "task_id"),
-			JobID:         getString(t, "job_id"),
-			WorkerID:      getString(t, "worker_id"),
-			Status:        getString(t, "status"),
-			CreatedAt:     getInt64(t, "created_at"),
-			StartedAt:     getInt64Ptr(t, "started_at"),
-			CompletedAt:   getInt64Ptr(t, "completed_at"),
-			Retries:       getInt(t, "retries"),
-			Error:         getString(t, "error"),
+			TaskID:      getString(t, "task_id"),
+			JobID:       getString(t, "job_id"),
+			WorkerID:    getString(t, "worker_id"),
+			Status:      getString(t, "status"),
+			CreatedAt:   getInt64(t, "created_at"),
+			StartedAt:   getInt64Ptr(t, "started_at"),
+			CompletedAt: getInt64Ptr(t, "completed_at"),
+			Retries:     getInt(t, "retries"),
+			Error:       getString(t, "error"),
 		}
 		result = append(result, dto)
 	}
@@ -569,20 +820,20 @@ func toAdapterDTOs(adapters []map[string]any) []AdapterDTO {
 	result := make([]AdapterDTO, 0, len(adapters))
 	for _, a := range adapters {
 		dto := AdapterDTO{
-			ID:                   getString(a, "id"),
-			Name:                 getString(a, "name"),
-			Version:              getString(a, "version"),
-			Description:          getString(a, "description"),
-			Publisher:            getString(a, "publisher"),
-			Enabled:              getBool(a, "enabled"),
-			SupportsDiscovery:    getBool(a, "supports_discovery"),
-			SupportsAggregation:  getBool(a, "supports_aggregation"),
-			SupportsCheckpointing: getBool(a, "supports_checkpointing"),
+			ID:                     getString(a, "id"),
+			Name:                   getString(a, "name"),
+			Version:                getString(a, "version"),
+			Description:            getString(a, "description"),
+			Publisher:              getString(a, "publisher"),
+			Enabled:                getBool(a, "enabled"),
+			SupportsDiscovery:      getBool(a, "supports_discovery"),
+			SupportsAggregation:    getBool(a, "supports_aggregation"),
+			SupportsCheckpointing:  getBool(a, "supports_checkpointing"),
 			SupportedWorkloadTypes: getStringSlice(a, "supported_workload_types"),
-			RequiredCapabilities:  getStringSlice(a, "required_capabilities"),
-			RegisteredAt:         getInt64(a, "registered_at"),
-			Trusted:              getBool(a, "trusted"),
-			Permissions:          getStringSlice(a, "permissions"),
+			RequiredCapabilities:   getStringSlice(a, "required_capabilities"),
+			RegisteredAt:           getInt64(a, "registered_at"),
+			Trusted:                getBool(a, "trusted"),
+			Permissions:            getStringSlice(a, "permissions"),
 		}
 		result = append(result, dto)
 	}
@@ -675,19 +926,19 @@ func toDiscoveredCoordinatorDTOs(coordinators []*discovery.DiscoveredCoordinator
 // toAppSettingsDTO converts config to settings DTO
 func toAppSettingsDTO(config *Config) AppSettingsDTO {
 	return AppSettingsDTO{
-		Theme:                  config.Theme,
-		StartMinimized:         config.StartMinimized,
-		AutoStart:              config.AutoStart,
-		CloseToTray:            config.CloseToTray,
-		Notifications:          config.Notifications,
-		CheckUpdates:           config.CheckUpdates,
-		UpdateChannel:          config.UpdateChannel,
-		HostWorkerEnabled:      config.HostWorkerEnabled,
-		HostWorkerSlots:        config.HostWorkerSlots,
-		HostWorkerTaskTypes:    config.HostWorkerTaskTypes,
-		HostWorkerCpuPercent:   config.HostWorkerCPUPercent,
-		RequireMTLS:            config.RequireMTLS,
-		InsecureDevMode:        config.InsecureDevMode,
+		Theme:                config.Theme,
+		StartMinimized:       config.StartMinimized,
+		AutoStart:            config.AutoStart,
+		CloseToTray:          config.CloseToTray,
+		Notifications:        config.Notifications,
+		CheckUpdates:         config.CheckUpdates,
+		UpdateChannel:        config.UpdateChannel,
+		HostWorkerEnabled:    config.HostWorkerEnabled,
+		HostWorkerSlots:      config.HostWorkerSlots,
+		HostWorkerTaskTypes:  config.HostWorkerTaskTypes,
+		HostWorkerCpuPercent: config.HostWorkerCPUPercent,
+		RequireMTLS:          config.RequireMTLS,
+		InsecureDevMode:      config.InsecureDevMode,
 	}
 }
 
@@ -755,7 +1006,7 @@ func getStringStringMap(m map[string]any, key string) map[string]string {
 // toVersionInfoDTO returns version info DTO
 func toVersionInfoDTO() VersionInfoDTO {
 	return VersionInfoDTO{
-		Version: "0.16.0",
+		Version:  "0.16.0",
 		Platform: "windows/amd64",
 	}
 }

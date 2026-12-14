@@ -785,83 +785,97 @@ export namespace desktop {
 		    return a;
 		}
 	}
-	export class ExecutionConstraintsDTO {
-	    max_cpu_cores?: number;
-	    max_memory_mb?: number;
-	    max_disk_mb?: number;
-	    max_gpu_count?: number;
-	    required_os?: string;
-	    required_arch?: string;
-	    allowed_workers?: string[];
-	    required_tags?: string[];
+	export class DistributionActivityDTO {
+	    timestamp: number;
+	    kind: string;
+	    severity: string;
+	    message: string;
 	
 	    static createFrom(source: any = {}) {
-	        return new ExecutionConstraintsDTO(source);
+	        return new DistributionActivityDTO(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.max_cpu_cores = source["max_cpu_cores"];
-	        this.max_memory_mb = source["max_memory_mb"];
-	        this.max_disk_mb = source["max_disk_mb"];
-	        this.max_gpu_count = source["max_gpu_count"];
-	        this.required_os = source["required_os"];
-	        this.required_arch = source["required_arch"];
-	        this.allowed_workers = source["allowed_workers"];
-	        this.required_tags = source["required_tags"];
+	        this.timestamp = source["timestamp"];
+	        this.kind = source["kind"];
+	        this.severity = source["severity"];
+	        this.message = source["message"];
 	    }
 	}
-	export class GPUInfoDTO {
-	    device_id: number;
-	    name: string;
-	    vram_mb: number;
-	    compute_capability: string;
-	    driver_version: string;
-	    cuda_version: string;
-	    utilization_pct: number;
+	export class NetworkCheckResultDTO {
+	    passed: boolean;
+	    estimated_transfer_mb: number;
+	    estimated_latency_ms: number;
+	    transfer_cost_score: number;
 	
 	    static createFrom(source: any = {}) {
-	        return new GPUInfoDTO(source);
+	        return new NetworkCheckResultDTO(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.device_id = source["device_id"];
-	        this.name = source["name"];
-	        this.vram_mb = source["vram_mb"];
-	        this.compute_capability = source["compute_capability"];
-	        this.driver_version = source["driver_version"];
-	        this.cuda_version = source["cuda_version"];
-	        this.utilization_pct = source["utilization_pct"];
+	        this.passed = source["passed"];
+	        this.estimated_transfer_mb = source["estimated_transfer_mb"];
+	        this.estimated_latency_ms = source["estimated_latency_ms"];
+	        this.transfer_cost_score = source["transfer_cost_score"];
 	    }
 	}
-	export class JobDTO {
-	    job_id: string;
-	    job_type: string;
-	    status: string;
-	    priority: number;
-	    total_tasks: number;
-	    completed_tasks: number;
-	    failed_tasks: number;
-	    created_at: number;
-	    completed_at?: number;
+	export class HostProtectionStatusDTO {
+	    cpu_pressure: boolean;
+	    memory_pressure: boolean;
+	    gpu_pressure: boolean;
+	    foreground_app: string;
+	    throttle_level: number;
 	
 	    static createFrom(source: any = {}) {
-	        return new JobDTO(source);
+	        return new HostProtectionStatusDTO(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.job_id = source["job_id"];
-	        this.job_type = source["job_type"];
-	        this.status = source["status"];
-	        this.priority = source["priority"];
-	        this.total_tasks = source["total_tasks"];
-	        this.completed_tasks = source["completed_tasks"];
-	        this.failed_tasks = source["failed_tasks"];
-	        this.created_at = source["created_at"];
-	        this.completed_at = source["completed_at"];
+	        this.cpu_pressure = source["cpu_pressure"];
+	        this.memory_pressure = source["memory_pressure"];
+	        this.gpu_pressure = source["gpu_pressure"];
+	        this.foreground_app = source["foreground_app"];
+	        this.throttle_level = source["throttle_level"];
 	    }
+	}
+	export class ResourceCheckResultDTO {
+	    passed: boolean;
+	    available: ResourceAllocationDTO;
+	    required: ResourceAllocationDTO;
+	    host_protection: HostProtectionStatusDTO;
+	
+	    static createFrom(source: any = {}) {
+	        return new ResourceCheckResultDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.passed = source["passed"];
+	        this.available = this.convertValues(source["available"], ResourceAllocationDTO);
+	        this.required = this.convertValues(source["required"], ResourceAllocationDTO);
+	        this.host_protection = this.convertValues(source["host_protection"], HostProtectionStatusDTO);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class UncertaintyFactorDTO {
 	    name: string;
@@ -1009,106 +1023,80 @@ export namespace desktop {
 		    return a;
 		}
 	}
-	
-	export class OffloadRecommendationDTO {
-	    application_id: string;
-	    application_name: string;
-	    category: string;
-	    workload_potential: string;
-	    confidence: number;
-	    recommended_adapters: AdapterInfoDTO[];
-	    resource_estimate?: ResourceEstimateDTO;
-	    offload_benefits?: OffloadBenefitsDTO;
-	    constraints: string[];
-	    assessed_at: string;
+	export class RuntimeCompatibilityDTO {
+	    compatible: boolean;
+	    application_os: string;
+	    worker_os: string[];
+	    application_arch: string;
+	    worker_arch: string[];
+	    runtime_version: string;
+	    required_runtime: string;
+	    missing_runtimes: string[];
+	    container_support: boolean;
+	    details: string[];
 	
 	    static createFrom(source: any = {}) {
-	        return new OffloadRecommendationDTO(source);
+	        return new RuntimeCompatibilityDTO(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.application_id = source["application_id"];
-	        this.application_name = source["application_name"];
-	        this.category = source["category"];
-	        this.workload_potential = source["workload_potential"];
-	        this.confidence = source["confidence"];
-	        this.recommended_adapters = this.convertValues(source["recommended_adapters"], AdapterInfoDTO);
-	        this.resource_estimate = this.convertValues(source["resource_estimate"], ResourceEstimateDTO);
-	        this.offload_benefits = this.convertValues(source["offload_benefits"], OffloadBenefitsDTO);
-	        this.constraints = source["constraints"];
-	        this.assessed_at = source["assessed_at"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	
-	
-	
-	export class ProcessStatusDTO {
-	    name: string;
-	    type: string;
-	    pid: number;
-	    status: string;
-	    started_at?: string;
-	    stopped_at?: string;
-	    error?: string;
-	    config?: Record<string, string>;
-	
-	    static createFrom(source: any = {}) {
-	        return new ProcessStatusDTO(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.type = source["type"];
-	        this.pid = source["pid"];
-	        this.status = source["status"];
-	        this.started_at = source["started_at"];
-	        this.stopped_at = source["stopped_at"];
-	        this.error = source["error"];
-	        this.config = source["config"];
-	    }
-	}
-	export class RequirementValidationDTO {
-	    requirement: string;
-	    category: string;
-	    satisfied: boolean;
-	    required: string;
-	    available: string;
-	    details: string;
-	    severity: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new RequirementValidationDTO(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.requirement = source["requirement"];
-	        this.category = source["category"];
-	        this.satisfied = source["satisfied"];
-	        this.required = source["required"];
-	        this.available = source["available"];
+	        this.compatible = source["compatible"];
+	        this.application_os = source["application_os"];
+	        this.worker_os = source["worker_os"];
+	        this.application_arch = source["application_arch"];
+	        this.worker_arch = source["worker_arch"];
+	        this.runtime_version = source["runtime_version"];
+	        this.required_runtime = source["required_runtime"];
+	        this.missing_runtimes = source["missing_runtimes"];
+	        this.container_support = source["container_support"];
 	        this.details = source["details"];
-	        this.severity = source["severity"];
+	    }
+	}
+	export class VersionCompatibilityDTO {
+	    compatible: boolean;
+	    application_ver: string;
+	    adapter_ver: string;
+	    min_adapter_ver: string;
+	    max_adapter_ver: string;
+	    details: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new VersionCompatibilityDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.compatible = source["compatible"];
+	        this.application_ver = source["application_ver"];
+	        this.adapter_ver = source["adapter_ver"];
+	        this.min_adapter_ver = source["min_adapter_ver"];
+	        this.max_adapter_ver = source["max_adapter_ver"];
+	        this.details = source["details"];
+	    }
+	}
+	export class SecurityCompatibilityDTO {
+	    compatible: boolean;
+	    required_trust: string;
+	    adapter_trust: string;
+	    permission_gaps: string[];
+	    policy_violations: string[];
+	    isolation_gap: boolean;
+	    details: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SecurityCompatibilityDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.compatible = source["compatible"];
+	        this.required_trust = source["required_trust"];
+	        this.adapter_trust = source["adapter_trust"];
+	        this.permission_gaps = source["permission_gaps"];
+	        this.policy_violations = source["policy_violations"];
+	        this.isolation_gap = source["isolation_gap"];
+	        this.details = source["details"];
 	    }
 	}
 	export class WorkerResourceMatchDTO {
@@ -1195,38 +1183,598 @@ export namespace desktop {
 		    return a;
 		}
 	}
-	
-	
-	export class RuntimeCompatibilityDTO {
-	    compatible: boolean;
-	    application_os: string;
-	    worker_os: string[];
-	    application_arch: string;
-	    worker_arch: string[];
-	    runtime_version: string;
-	    required_runtime: string;
-	    missing_runtimes: string[];
-	    container_support: boolean;
-	    details: string[];
+	export class RequirementValidationDTO {
+	    requirement: string;
+	    category: string;
+	    satisfied: boolean;
+	    required: string;
+	    available: string;
+	    details: string;
+	    severity: string;
 	
 	    static createFrom(source: any = {}) {
-	        return new RuntimeCompatibilityDTO(source);
+	        return new RequirementValidationDTO(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.compatible = source["compatible"];
-	        this.application_os = source["application_os"];
-	        this.worker_os = source["worker_os"];
-	        this.application_arch = source["application_arch"];
-	        this.worker_arch = source["worker_arch"];
-	        this.runtime_version = source["runtime_version"];
-	        this.required_runtime = source["required_runtime"];
-	        this.missing_runtimes = source["missing_runtimes"];
-	        this.container_support = source["container_support"];
+	        this.requirement = source["requirement"];
+	        this.category = source["category"];
+	        this.satisfied = source["satisfied"];
+	        this.required = source["required"];
+	        this.available = source["available"];
 	        this.details = source["details"];
+	        this.severity = source["severity"];
 	    }
 	}
+	export class WorkloadCompatibilityDTO {
+	    application_id: string;
+	    application_name: string;
+	    adapter_id: string;
+	    adapter_name: string;
+	    workload_type: string;
+	    outcome: string;
+	    requirement_checks: RequirementValidationDTO[];
+	    decomposition?: DecompositionPlanDTO;
+	    resource_compatibility: ResourceCompatibilityDTO;
+	    security_compatibility: SecurityCompatibilityDTO;
+	    version_compatibility: VersionCompatibilityDTO;
+	    runtime_compatibility: RuntimeCompatibilityDTO;
+	    overall_confidence: number;
+	    assessed_at: string;
+	    constraints: string[];
+	    recommendations: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new WorkloadCompatibilityDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.application_id = source["application_id"];
+	        this.application_name = source["application_name"];
+	        this.adapter_id = source["adapter_id"];
+	        this.adapter_name = source["adapter_name"];
+	        this.workload_type = source["workload_type"];
+	        this.outcome = source["outcome"];
+	        this.requirement_checks = this.convertValues(source["requirement_checks"], RequirementValidationDTO);
+	        this.decomposition = this.convertValues(source["decomposition"], DecompositionPlanDTO);
+	        this.resource_compatibility = this.convertValues(source["resource_compatibility"], ResourceCompatibilityDTO);
+	        this.security_compatibility = this.convertValues(source["security_compatibility"], SecurityCompatibilityDTO);
+	        this.version_compatibility = this.convertValues(source["version_compatibility"], VersionCompatibilityDTO);
+	        this.runtime_compatibility = this.convertValues(source["runtime_compatibility"], RuntimeCompatibilityDTO);
+	        this.overall_confidence = source["overall_confidence"];
+	        this.assessed_at = source["assessed_at"];
+	        this.constraints = source["constraints"];
+	        this.recommendations = source["recommendations"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class NetworkConstraintsDTO {
+	    max_latency_ms: number;
+	    min_bandwidth_mbps: number;
+	    allowed_worker_ids: string[];
+	    excluded_worker_ids: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new NetworkConstraintsDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.max_latency_ms = source["max_latency_ms"];
+	        this.min_bandwidth_mbps = source["min_bandwidth_mbps"];
+	        this.allowed_worker_ids = source["allowed_worker_ids"];
+	        this.excluded_worker_ids = source["excluded_worker_ids"];
+	    }
+	}
+	export class ResourceAllocationDTO {
+	    cpu_percent: number;
+	    memory_mb: number;
+	    disk_mb: number;
+	    gpu_count: number;
+	    max_concurrent_tasks: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ResourceAllocationDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cpu_percent = source["cpu_percent"];
+	        this.memory_mb = source["memory_mb"];
+	        this.disk_mb = source["disk_mb"];
+	        this.gpu_count = source["gpu_count"];
+	        this.max_concurrent_tasks = source["max_concurrent_tasks"];
+	    }
+	}
+	export class DistributionPolicyDTO {
+	    application_id: string;
+	    mode: string;
+	    enabled: boolean;
+	    require_approval: boolean;
+	    allowed_workload_types: string[];
+	    approved_adapter_ids: string[];
+	    min_compatibility_confidence: number;
+	    min_benefit_threshold: number;
+	    max_resource_allocation: ResourceAllocationDTO;
+	    network_constraints: NetworkConstraintsDTO;
+	    local_execution_preference: boolean;
+	    priority: number;
+	    created_at: string;
+	    updated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DistributionPolicyDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.application_id = source["application_id"];
+	        this.mode = source["mode"];
+	        this.enabled = source["enabled"];
+	        this.require_approval = source["require_approval"];
+	        this.allowed_workload_types = source["allowed_workload_types"];
+	        this.approved_adapter_ids = source["approved_adapter_ids"];
+	        this.min_compatibility_confidence = source["min_compatibility_confidence"];
+	        this.min_benefit_threshold = source["min_benefit_threshold"];
+	        this.max_resource_allocation = this.convertValues(source["max_resource_allocation"], ResourceAllocationDTO);
+	        this.network_constraints = this.convertValues(source["network_constraints"], NetworkConstraintsDTO);
+	        this.local_execution_preference = source["local_execution_preference"];
+	        this.priority = source["priority"];
+	        this.created_at = source["created_at"];
+	        this.updated_at = source["updated_at"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class DistributionDecisionDTO {
+	    application_id: string;
+	    allowed: boolean;
+	    effective_mode: string;
+	    policy_applied?: DistributionPolicyDTO;
+	    compat_result?: WorkloadCompatibilityDTO;
+	    benefit_estimate?: OffloadBenefitEstimateDTO;
+	    resource_check: ResourceCheckResultDTO;
+	    network_check: NetworkCheckResultDTO;
+	    requires_approval: boolean;
+	    explanation: string;
+	    constraints: string[];
+	    evaluated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DistributionDecisionDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.application_id = source["application_id"];
+	        this.allowed = source["allowed"];
+	        this.effective_mode = source["effective_mode"];
+	        this.policy_applied = this.convertValues(source["policy_applied"], DistributionPolicyDTO);
+	        this.compat_result = this.convertValues(source["compat_result"], WorkloadCompatibilityDTO);
+	        this.benefit_estimate = this.convertValues(source["benefit_estimate"], OffloadBenefitEstimateDTO);
+	        this.resource_check = this.convertValues(source["resource_check"], ResourceCheckResultDTO);
+	        this.network_check = this.convertValues(source["network_check"], NetworkCheckResultDTO);
+	        this.requires_approval = source["requires_approval"];
+	        this.explanation = source["explanation"];
+	        this.constraints = source["constraints"];
+	        this.evaluated_at = source["evaluated_at"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class ExecutionConstraintsDTO {
+	    max_cpu_cores?: number;
+	    max_memory_mb?: number;
+	    max_disk_mb?: number;
+	    max_gpu_count?: number;
+	    required_os?: string;
+	    required_arch?: string;
+	    allowed_workers?: string[];
+	    required_tags?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ExecutionConstraintsDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.max_cpu_cores = source["max_cpu_cores"];
+	        this.max_memory_mb = source["max_memory_mb"];
+	        this.max_disk_mb = source["max_disk_mb"];
+	        this.max_gpu_count = source["max_gpu_count"];
+	        this.required_os = source["required_os"];
+	        this.required_arch = source["required_arch"];
+	        this.allowed_workers = source["allowed_workers"];
+	        this.required_tags = source["required_tags"];
+	    }
+	}
+	export class GPUInfoDTO {
+	    device_id: number;
+	    name: string;
+	    vram_mb: number;
+	    compute_capability: string;
+	    driver_version: string;
+	    cuda_version: string;
+	    utilization_pct: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new GPUInfoDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.device_id = source["device_id"];
+	        this.name = source["name"];
+	        this.vram_mb = source["vram_mb"];
+	        this.compute_capability = source["compute_capability"];
+	        this.driver_version = source["driver_version"];
+	        this.cuda_version = source["cuda_version"];
+	        this.utilization_pct = source["utilization_pct"];
+	    }
+	}
+	
+	export class HostResourceProtectionDTO {
+	    reserved_cpu_percent: number;
+	    reserved_memory_mb: number;
+	    reserved_gpu_mb: number;
+	    max_background_cpu_percent: number;
+	    max_background_memory_percent: number;
+	    current_status: HostProtectionStatusDTO;
+	    current_cpu_percent: number;
+	    current_memory_percent: number;
+	    current_gpu_percent: number;
+	    total_memory_mb: number;
+	    num_cpu: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new HostResourceProtectionDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.reserved_cpu_percent = source["reserved_cpu_percent"];
+	        this.reserved_memory_mb = source["reserved_memory_mb"];
+	        this.reserved_gpu_mb = source["reserved_gpu_mb"];
+	        this.max_background_cpu_percent = source["max_background_cpu_percent"];
+	        this.max_background_memory_percent = source["max_background_memory_percent"];
+	        this.current_status = this.convertValues(source["current_status"], HostProtectionStatusDTO);
+	        this.current_cpu_percent = source["current_cpu_percent"];
+	        this.current_memory_percent = source["current_memory_percent"];
+	        this.current_gpu_percent = source["current_gpu_percent"];
+	        this.total_memory_mb = source["total_memory_mb"];
+	        this.num_cpu = source["num_cpu"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class JobDTO {
+	    job_id: string;
+	    job_type: string;
+	    status: string;
+	    priority: number;
+	    total_tasks: number;
+	    completed_tasks: number;
+	    failed_tasks: number;
+	    created_at: number;
+	    completed_at?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new JobDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.job_id = source["job_id"];
+	        this.job_type = source["job_type"];
+	        this.status = source["status"];
+	        this.priority = source["priority"];
+	        this.total_tasks = source["total_tasks"];
+	        this.completed_tasks = source["completed_tasks"];
+	        this.failed_tasks = source["failed_tasks"];
+	        this.created_at = source["created_at"];
+	        this.completed_at = source["completed_at"];
+	    }
+	}
+	
+	
+	export class NetworkHealthDTO {
+	    worker_id: string;
+	    latency_ms: number;
+	    bandwidth_mbps: number;
+	    packet_loss_pct: number;
+	    last_measurement: string;
+	    measurement_count: number;
+	    is_stale: boolean;
+	    measured: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new NetworkHealthDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.worker_id = source["worker_id"];
+	        this.latency_ms = source["latency_ms"];
+	        this.bandwidth_mbps = source["bandwidth_mbps"];
+	        this.packet_loss_pct = source["packet_loss_pct"];
+	        this.last_measurement = source["last_measurement"];
+	        this.measurement_count = source["measurement_count"];
+	        this.is_stale = source["is_stale"];
+	        this.measured = source["measured"];
+	    }
+	}
+	
+	
+	export class OffloadRecommendationDTO {
+	    application_id: string;
+	    application_name: string;
+	    category: string;
+	    workload_potential: string;
+	    confidence: number;
+	    recommended_adapters: AdapterInfoDTO[];
+	    resource_estimate?: ResourceEstimateDTO;
+	    offload_benefits?: OffloadBenefitsDTO;
+	    constraints: string[];
+	    assessed_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OffloadRecommendationDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.application_id = source["application_id"];
+	        this.application_name = source["application_name"];
+	        this.category = source["category"];
+	        this.workload_potential = source["workload_potential"];
+	        this.confidence = source["confidence"];
+	        this.recommended_adapters = this.convertValues(source["recommended_adapters"], AdapterInfoDTO);
+	        this.resource_estimate = this.convertValues(source["resource_estimate"], ResourceEstimateDTO);
+	        this.offload_benefits = this.convertValues(source["offload_benefits"], OffloadBenefitsDTO);
+	        this.constraints = source["constraints"];
+	        this.assessed_at = source["assessed_at"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	
+	export class ProcessStatusDTO {
+	    name: string;
+	    type: string;
+	    pid: number;
+	    status: string;
+	    started_at?: string;
+	    stopped_at?: string;
+	    error?: string;
+	    config?: Record<string, string>;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProcessStatusDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.type = source["type"];
+	        this.pid = source["pid"];
+	        this.status = source["status"];
+	        this.started_at = source["started_at"];
+	        this.stopped_at = source["stopped_at"];
+	        this.error = source["error"];
+	        this.config = source["config"];
+	    }
+	}
+	export class RebalanceMoveDTO {
+	    task_id: string;
+	    source_worker_id: string;
+	    dest_worker_id: string;
+	    reason: string;
+	    estimated_benefit: number;
+	    requires_checkpoint: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RebalanceMoveDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.task_id = source["task_id"];
+	        this.source_worker_id = source["source_worker_id"];
+	        this.dest_worker_id = source["dest_worker_id"];
+	        this.reason = source["reason"];
+	        this.estimated_benefit = source["estimated_benefit"];
+	        this.requires_checkpoint = source["requires_checkpoint"];
+	    }
+	}
+	export class RebalanceNetworkImpactDTO {
+	    estimated_transfer_time_sec: number;
+	    estimated_transfer_size_mb: number;
+	    network_cost_score: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RebalanceNetworkImpactDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.estimated_transfer_time_sec = source["estimated_transfer_time_sec"];
+	        this.estimated_transfer_size_mb = source["estimated_transfer_size_mb"];
+	        this.network_cost_score = source["network_cost_score"];
+	    }
+	}
+	export class RebalanceResourceDeltaDTO {
+	    cpu_cores_delta: number;
+	    memory_bytes_delta: number;
+	    slots_delta: number;
+	    network_cost_delta: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RebalanceResourceDeltaDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cpu_cores_delta = source["cpu_cores_delta"];
+	        this.memory_bytes_delta = source["memory_bytes_delta"];
+	        this.slots_delta = source["slots_delta"];
+	        this.network_cost_delta = source["network_cost_delta"];
+	    }
+	}
+	export class RebalanceSafetyCheckDTO {
+	    name: string;
+	    passed: boolean;
+	    description: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RebalanceSafetyCheckDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.passed = source["passed"];
+	        this.description = source["description"];
+	    }
+	}
+	export class RebalancerPlanDTO {
+	    id: string;
+	    trigger: string;
+	    moves: RebalanceMoveDTO[];
+	    estimated_benefit: number;
+	    requires_approval: boolean;
+	    safety_checks: RebalanceSafetyCheckDTO[];
+	    resource_delta: RebalanceResourceDeltaDTO;
+	    network_impact: RebalanceNetworkImpactDTO;
+	    created_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RebalancerPlanDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.trigger = source["trigger"];
+	        this.moves = this.convertValues(source["moves"], RebalanceMoveDTO);
+	        this.estimated_benefit = source["estimated_benefit"];
+	        this.requires_approval = source["requires_approval"];
+	        this.safety_checks = this.convertValues(source["safety_checks"], RebalanceSafetyCheckDTO);
+	        this.resource_delta = this.convertValues(source["resource_delta"], RebalanceResourceDeltaDTO);
+	        this.network_impact = this.convertValues(source["network_impact"], RebalanceNetworkImpactDTO);
+	        this.created_at = source["created_at"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	
+	
+	
+	
+	
 	export class SecurityAdapterInfoDTO {
 	    id: string;
 	    version: string;
@@ -1245,30 +1793,7 @@ export namespace desktop {
 	        this.permissions = source["permissions"];
 	    }
 	}
-	export class SecurityCompatibilityDTO {
-	    compatible: boolean;
-	    required_trust: string;
-	    adapter_trust: string;
-	    permission_gaps: string[];
-	    policy_violations: string[];
-	    isolation_gap: boolean;
-	    details: string[];
 	
-	    static createFrom(source: any = {}) {
-	        return new SecurityCompatibilityDTO(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.compatible = source["compatible"];
-	        this.required_trust = source["required_trust"];
-	        this.adapter_trust = source["adapter_trust"];
-	        this.permission_gaps = source["permission_gaps"];
-	        this.policy_violations = source["policy_violations"];
-	        this.isolation_gap = source["isolation_gap"];
-	        this.details = source["details"];
-	    }
-	}
 	export class SecurityWorkerInfoDTO {
 	    worker_id: string;
 	    status: string;
@@ -1423,28 +1948,7 @@ export namespace desktop {
 	}
 	
 	
-	export class VersionCompatibilityDTO {
-	    compatible: boolean;
-	    application_ver: string;
-	    adapter_ver: string;
-	    min_adapter_ver: string;
-	    max_adapter_ver: string;
-	    details: string;
 	
-	    static createFrom(source: any = {}) {
-	        return new VersionCompatibilityDTO(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.compatible = source["compatible"];
-	        this.application_ver = source["application_ver"];
-	        this.adapter_ver = source["adapter_ver"];
-	        this.min_adapter_ver = source["min_adapter_ver"];
-	        this.max_adapter_ver = source["max_adapter_ver"];
-	        this.details = source["details"];
-	    }
-	}
 	export class VersionInfoDTO {
 	    version: string;
 	    platform: string;
@@ -1555,66 +2059,6 @@ export namespace desktop {
 	}
 	
 	
-	export class WorkloadCompatibilityDTO {
-	    application_id: string;
-	    application_name: string;
-	    adapter_id: string;
-	    adapter_name: string;
-	    workload_type: string;
-	    outcome: string;
-	    requirement_checks: RequirementValidationDTO[];
-	    decomposition?: DecompositionPlanDTO;
-	    resource_compatibility: ResourceCompatibilityDTO;
-	    security_compatibility: SecurityCompatibilityDTO;
-	    version_compatibility: VersionCompatibilityDTO;
-	    runtime_compatibility: RuntimeCompatibilityDTO;
-	    overall_confidence: number;
-	    assessed_at: string;
-	    constraints: string[];
-	    recommendations: string[];
-	
-	    static createFrom(source: any = {}) {
-	        return new WorkloadCompatibilityDTO(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.application_id = source["application_id"];
-	        this.application_name = source["application_name"];
-	        this.adapter_id = source["adapter_id"];
-	        this.adapter_name = source["adapter_name"];
-	        this.workload_type = source["workload_type"];
-	        this.outcome = source["outcome"];
-	        this.requirement_checks = this.convertValues(source["requirement_checks"], RequirementValidationDTO);
-	        this.decomposition = this.convertValues(source["decomposition"], DecompositionPlanDTO);
-	        this.resource_compatibility = this.convertValues(source["resource_compatibility"], ResourceCompatibilityDTO);
-	        this.security_compatibility = this.convertValues(source["security_compatibility"], SecurityCompatibilityDTO);
-	        this.version_compatibility = this.convertValues(source["version_compatibility"], VersionCompatibilityDTO);
-	        this.runtime_compatibility = this.convertValues(source["runtime_compatibility"], RuntimeCompatibilityDTO);
-	        this.overall_confidence = source["overall_confidence"];
-	        this.assessed_at = source["assessed_at"];
-	        this.constraints = source["constraints"];
-	        this.recommendations = source["recommendations"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
 
 }
 

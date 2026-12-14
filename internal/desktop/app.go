@@ -18,9 +18,9 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/menu/keys"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 //go:embed all:assets
@@ -84,6 +84,9 @@ func (a *App) Startup(ctx context.Context) {
 
 	// Set up single instance check
 	a.setupSingleInstance()
+
+	// Start M18 distribution monitoring, policy evaluation and rebalancing loops
+	a.service.StartRuntime()
 
 	// Start background tasks
 	go a.backgroundTasks()
@@ -750,16 +753,16 @@ func (a *App) GetCompatibleWorkers(appID string) []WorkerCapabilitiesDTO {
 
 func (a *App) toWorkloadCompatibilityDTO(compat *discovery.WorkloadCompatibility) *WorkloadCompatibilityDTO {
 	dto := &WorkloadCompatibilityDTO{
-		ApplicationID:         compat.ApplicationID,
-		ApplicationName:       compat.ApplicationName,
-		AdapterID:             compat.AdapterID,
-		AdapterName:           compat.AdapterName,
-		WorkloadType:          compat.WorkloadType,
-		Outcome:               CompatibilityOutcomeDTO(compat.Outcome),
-		OverallConfidence:     compat.OverallConfidence,
-		AssessedAt:            compat.AssessedAt.Format(time.RFC3339),
-		Constraints:           compat.Constraints,
-		Recommendations:       compat.Recommendations,
+		ApplicationID:     compat.ApplicationID,
+		ApplicationName:   compat.ApplicationName,
+		AdapterID:         compat.AdapterID,
+		AdapterName:       compat.AdapterName,
+		WorkloadType:      compat.WorkloadType,
+		Outcome:           CompatibilityOutcomeDTO(compat.Outcome),
+		OverallConfidence: compat.OverallConfidence,
+		AssessedAt:        compat.AssessedAt.Format(time.RFC3339),
+		Constraints:       compat.Constraints,
+		Recommendations:   compat.Recommendations,
 	}
 
 	// Requirement checks
@@ -828,15 +831,15 @@ func (a *App) toDecompositionPlanDTO(plan *discovery.DecompositionPlan) *Decompo
 	dto.Tasks = make([]DecompositionTaskDTO, 0, len(plan.Tasks))
 	for _, t := range plan.Tasks {
 		dto.Tasks = append(dto.Tasks, DecompositionTaskDTO{
-			TaskID:            t.TaskID,
-			InputPartition:    a.toPartitionInfoDTO(&t.InputPartition),
-			OutputExpectation: a.toOutputInfoDTO(&t.OutputExpectation),
-			RequiredResources: a.toResourceRequirementsDTO(&t.RequiredResources),
-			Dependencies:      t.Dependencies,
-			Retryable:         t.Retryable,
-			Checkpointable:    t.Checkpointable,
+			TaskID:               t.TaskID,
+			InputPartition:       a.toPartitionInfoDTO(&t.InputPartition),
+			OutputExpectation:    a.toOutputInfoDTO(&t.OutputExpectation),
+			RequiredResources:    a.toResourceRequirementsDTO(&t.RequiredResources),
+			Dependencies:         t.Dependencies,
+			Retryable:            t.Retryable,
+			Checkpointable:       t.Checkpointable,
 			EstimatedDurationSec: int64(t.EstimatedDuration.Seconds()),
-			Priority:          t.Priority,
+			Priority:             t.Priority,
 		})
 	}
 
@@ -965,45 +968,45 @@ func (a *App) toRuntimeCompatibilityDTO(rc *discovery.RuntimeCompatibility) Runt
 
 func (a *App) toOffloadBenefitEstimateDTO(est *discovery.OffloadBenefitEstimate) *OffloadBenefitEstimateDTO {
 	dto := &OffloadBenefitEstimateDTO{
-		ApplicationID:              est.ApplicationID,
-		ApplicationName:            est.ApplicationName,
-		WorkloadType:               est.WorkloadType,
+		ApplicationID:   est.ApplicationID,
+		ApplicationName: est.ApplicationName,
+		WorkloadType:    est.WorkloadType,
 
-		LocalExecutionTimeSec:      est.LocalExecutionTimeSec,
-		LocalExecutionUncertainty:  a.toUncertaintyDTO(&est.LocalExecutionUncertainty),
-		LocalExecutionSource:       EstimateSourceDTO(est.LocalExecutionSource),
+		LocalExecutionTimeSec:     est.LocalExecutionTimeSec,
+		LocalExecutionUncertainty: a.toUncertaintyDTO(&est.LocalExecutionUncertainty),
+		LocalExecutionSource:      EstimateSourceDTO(est.LocalExecutionSource),
 
 		DistributedExecutionTimeSec: est.DistributedExecutionTimeSec,
 		DistributedUncertainty:      a.toUncertaintyDTO(&est.DistributedUncertainty),
 		DistributedSource:           EstimateSourceDTO(est.DistributedSource),
 
-		EstimatedSpeedup:           est.EstimatedSpeedup,
-		SpeedupUncertainty:         a.toUncertaintyDTO(&est.SpeedupUncertainty),
-		EstimatedTimeSavedSec:      est.EstimatedTimeSavedSec,
-		TimeSavedUncertainty:       a.toUncertaintyDTO(&est.TimeSavedUncertainty),
+		EstimatedSpeedup:      est.EstimatedSpeedup,
+		SpeedupUncertainty:    a.toUncertaintyDTO(&est.SpeedupUncertainty),
+		EstimatedTimeSavedSec: est.EstimatedTimeSavedSec,
+		TimeSavedUncertainty:  a.toUncertaintyDTO(&est.TimeSavedUncertainty),
 
-		CommunicationOverheadSec:   est.CommunicationOverheadSec,
-		SchedulingOverheadSec:      est.SchedulingOverheadSec,
-		SerializationOverheadSec:   est.SerializationOverheadSec,
-		TotalOverheadSec:           est.TotalOverheadSec,
-		OverheadUncertainty:        a.toUncertaintyDTO(&est.OverheadUncertainty),
+		CommunicationOverheadSec: est.CommunicationOverheadSec,
+		SchedulingOverheadSec:    est.SchedulingOverheadSec,
+		SerializationOverheadSec: est.SerializationOverheadSec,
+		TotalOverheadSec:         est.TotalOverheadSec,
+		OverheadUncertainty:      a.toUncertaintyDTO(&est.OverheadUncertainty),
 
-		BreakEvenTaskCount:         est.BreakEvenTaskCount,
-		BreakEvenDataSizeMB:        est.BreakEvenDataSizeMB,
-		BreakEvenConfidence:        est.BreakEvenConfidence,
+		BreakEvenTaskCount:  est.BreakEvenTaskCount,
+		BreakEvenDataSizeMB: est.BreakEvenDataSizeMB,
+		BreakEvenConfidence: est.BreakEvenConfidence,
 
-		LocalCPUFreedPercent:       est.LocalCPUFreedPercent,
-		LocalMemoryFreedPercent:    est.LocalMemoryFreedPercent,
-		LocalGPUFreedPercent:       est.LocalGPUFreedPercent,
+		LocalCPUFreedPercent:    est.LocalCPUFreedPercent,
+		LocalMemoryFreedPercent: est.LocalMemoryFreedPercent,
+		LocalGPUFreedPercent:    est.LocalGPUFreedPercent,
 
-		EstimatedCostUSD:           est.EstimatedCostUSD,
-		CostUncertainty:            a.toUncertaintyDTO(&est.CostUncertainty),
+		EstimatedCostUSD: est.EstimatedCostUSD,
+		CostUncertainty:  a.toUncertaintyDTO(&est.CostUncertainty),
 
-		OverallConfidence:          est.OverallConfidence,
-		GeneratedAt:                est.GeneratedAt.Format(time.RFC3339),
-		ValidUntil:                 est.ValidUntil.Format(time.RFC3339),
-		EstimatorVersion:           est.EstimatorVersion,
-		BenefitClassification:      discovery.NewBenefitEstimator(nil, nil, nil).GetBenefitClassification(est),
+		OverallConfidence:     est.OverallConfidence,
+		GeneratedAt:           est.GeneratedAt.Format(time.RFC3339),
+		ValidUntil:            est.ValidUntil.Format(time.RFC3339),
+		EstimatorVersion:      est.EstimatorVersion,
+		BenefitClassification: discovery.NewBenefitEstimator(nil, nil, nil).GetBenefitClassification(est),
 	}
 
 	dto.ConfidenceFactors = make([]ConfidenceFactorDTO, 0, len(est.ConfidenceFactors))
@@ -1079,33 +1082,33 @@ func (a *App) toClusterCapacityDTO(cc *coordinator.ClusterCapacity) *ClusterCapa
 
 func (a *App) toWorkerCapabilitiesDTO(wc *coordinator.WorkerCapabilities) WorkerCapabilitiesDTO {
 	dto := WorkerCapabilitiesDTO{
-		WorkerID:            wc.WorkerID,
-		Hostname:            wc.Hostname,
-		CPUCores:            int(wc.CPUCores),
-		AvailableCPU:        wc.AvailableCPU,
-		TotalMemoryMB:       wc.TotalMemoryMB,
-		AvailableMemoryMB:   wc.AvailableMemoryMB,
-		TotalDiskMB:         wc.TotalDiskMB,
-		AvailableDiskMB:     wc.AvailableDiskMB,
-		OS:                  wc.OS,
-		Arch:                wc.Arch,
-		MaxConcurrentTasks:  int(wc.MaxConcurrentTasks),
-		AvailableSlots:      int(wc.AvailableSlots),
-		CurrentLoad:         wc.CurrentLoad,
+		WorkerID:               wc.WorkerID,
+		Hostname:               wc.Hostname,
+		CPUCores:               int(wc.CPUCores),
+		AvailableCPU:           wc.AvailableCPU,
+		TotalMemoryMB:          wc.TotalMemoryMB,
+		AvailableMemoryMB:      wc.AvailableMemoryMB,
+		TotalDiskMB:            wc.TotalDiskMB,
+		AvailableDiskMB:        wc.AvailableDiskMB,
+		OS:                     wc.OS,
+		Arch:                   wc.Arch,
+		MaxConcurrentTasks:     int(wc.MaxConcurrentTasks),
+		AvailableSlots:         int(wc.AvailableSlots),
+		CurrentLoad:            wc.CurrentLoad,
 		SupportedWorkloadTypes: wc.SupportedWorkloadTypes,
-		LastUpdated:         wc.LastUpdated.Format(time.RFC3339),
+		LastUpdated:            wc.LastUpdated.Format(time.RFC3339),
 	}
 
 	dto.GPUInfo = make([]GPUInfoDTO, 0, len(wc.GPUInfo))
 	for _, gpu := range wc.GPUInfo {
 		dto.GPUInfo = append(dto.GPUInfo, GPUInfoDTO{
-			DeviceID:         gpu.DeviceID,
-			Name:             gpu.Name,
-			VRAMMB:           gpu.VRAMMB,
+			DeviceID:          gpu.DeviceID,
+			Name:              gpu.Name,
+			VRAMMB:            gpu.VRAMMB,
 			ComputeCapability: gpu.ComputeCapability,
-			DriverVersion:    gpu.DriverVersion,
-			CUDAVersion:      gpu.CUDAVersion,
-			UtilizationPct:   gpu.UtilizationPct,
+			DriverVersion:     gpu.DriverVersion,
+			CUDAVersion:       gpu.CUDAVersion,
+			UtilizationPct:    gpu.UtilizationPct,
 		})
 	}
 
@@ -1139,15 +1142,15 @@ func (a *App) toResourceEstimateDTO(re *discovery.ResourceEstimate) ResourceEsti
 		return ResourceEstimateDTO{}
 	}
 	return ResourceEstimateDTO{
-		EstimatedCPUPercent:    re.EstimatedCPUPercent,
-		EstimatedMemoryMB:      re.EstimatedMemoryMB,
-		EstimatedGPUMemoryMB:   re.EstimatedGPUMemoryMB,
-		EstimatedDiskMB:        re.EstimatedDiskMB,
-		EstimatedNetworkMBps:   re.EstimatedNetworkMBps,
-		EstimatedDurationSec:   re.EstimatedDurationSec,
-		Parallelizability:      re.Parallelizability,
-		Checkpointable:         re.Checkpointable,
-		PreferredWorkerCount:   re.PreferredWorkerCount,
+		EstimatedCPUPercent:  re.EstimatedCPUPercent,
+		EstimatedMemoryMB:    re.EstimatedMemoryMB,
+		EstimatedGPUMemoryMB: re.EstimatedGPUMemoryMB,
+		EstimatedDiskMB:      re.EstimatedDiskMB,
+		EstimatedNetworkMBps: re.EstimatedNetworkMBps,
+		EstimatedDurationSec: re.EstimatedDurationSec,
+		Parallelizability:    re.Parallelizability,
+		Checkpointable:       re.Checkpointable,
+		PreferredWorkerCount: re.PreferredWorkerCount,
 	}
 }
 
@@ -1212,18 +1215,18 @@ func (a *App) toDiscoveredApplicationDTO(app map[string]any) DiscoveredApplicati
 		for _, p := range processes {
 			if proc, ok := p.(map[string]any); ok {
 				dto.Processes = append(dto.Processes, DiscoveredProcessDTO{
-					PID:            int32(getInt(proc, "pid")),
-					Name:           getString(proc, "name"),
-					ExePath:        getString(proc, "exe_path"),
-					CmdLine:        getString(proc, "cmd_line"),
-					PPID:           int32(getInt(proc, "ppid")),
-					CPUPercent:     getFloat64(proc, "cpu_percent"),
-					MemoryPercent:  getFloat64(proc, "memory_percent"),
-					CreateTime:     getInt64(proc, "create_time"),
-					Status:         getString(proc, "status"),
-					Username:       getString(proc, "username"),
-					Priority:       int32(getInt(proc, "priority")),
-					NumThreads:     int32(getInt(proc, "num_threads")),
+					PID:           int32(getInt(proc, "pid")),
+					Name:          getString(proc, "name"),
+					ExePath:       getString(proc, "exe_path"),
+					CmdLine:       getString(proc, "cmd_line"),
+					PPID:          int32(getInt(proc, "ppid")),
+					CPUPercent:    getFloat64(proc, "cpu_percent"),
+					MemoryPercent: getFloat64(proc, "memory_percent"),
+					CreateTime:    getInt64(proc, "create_time"),
+					Status:        getString(proc, "status"),
+					Username:      getString(proc, "username"),
+					Priority:      int32(getInt(proc, "priority")),
+					NumThreads:    int32(getInt(proc, "num_threads")),
 				})
 			}
 		}
@@ -1256,13 +1259,13 @@ func (a *App) toDiscoveredApplicationDTO(app map[string]any) DiscoveredApplicati
 
 func (a *App) toWorkloadAssessmentDTO(assessment map[string]any) WorkloadAssessmentDTO {
 	dto := WorkloadAssessmentDTO{
-		ApplicationID:   getString(assessment, "application_id"),
-		ApplicationName: getString(assessment, "application_name"),
-		Category:        getString(assessment, "category"),
+		ApplicationID:     getString(assessment, "application_id"),
+		ApplicationName:   getString(assessment, "application_name"),
+		Category:          getString(assessment, "category"),
 		WorkloadPotential: WorkloadPotential(getString(assessment, "workload_potential")),
-		Confidence:      getFloat64(assessment, "confidence"),
-		Constraints:     getStringSlice(assessment, "constraints"),
-		AssessedAt:      getString(assessment, "assessed_at"),
+		Confidence:        getFloat64(assessment, "confidence"),
+		Constraints:       getStringSlice(assessment, "constraints"),
+		AssessedAt:        getString(assessment, "assessed_at"),
 	}
 
 	if recAdapters, ok := assessment["recommended_adapters"].([]any); ok {
@@ -1289,15 +1292,15 @@ func (a *App) toWorkloadAssessmentDTO(assessment map[string]any) WorkloadAssessm
 
 	if re, ok := assessment["resource_estimate"].(map[string]any); ok {
 		dto.ResourceEstimate = ResourceEstimateDTO{
-			EstimatedCPUPercent:    getFloat64(re, "estimated_cpu_percent"),
-			EstimatedMemoryMB:      getInt64(re, "estimated_memory_mb"),
-			EstimatedGPUMemoryMB:   getInt64(re, "estimated_gpu_memory_mb"),
-			EstimatedDiskMB:        getInt64(re, "estimated_disk_mb"),
-			EstimatedNetworkMBps:   getFloat64(re, "estimated_network_mbps"),
-			EstimatedDurationSec:   getInt64(re, "estimated_duration_sec"),
-			Parallelizability:      getFloat64(re, "parallelizability"),
-			Checkpointable:         getBool(re, "checkpointable"),
-			PreferredWorkerCount:   getInt(re, "preferred_worker_count"),
+			EstimatedCPUPercent:  getFloat64(re, "estimated_cpu_percent"),
+			EstimatedMemoryMB:    getInt64(re, "estimated_memory_mb"),
+			EstimatedGPUMemoryMB: getInt64(re, "estimated_gpu_memory_mb"),
+			EstimatedDiskMB:      getInt64(re, "estimated_disk_mb"),
+			EstimatedNetworkMBps: getFloat64(re, "estimated_network_mbps"),
+			EstimatedDurationSec: getInt64(re, "estimated_duration_sec"),
+			Parallelizability:    getFloat64(re, "parallelizability"),
+			Checkpointable:       getBool(re, "checkpointable"),
+			PreferredWorkerCount: getInt(re, "preferred_worker_count"),
 		}
 	}
 
@@ -1328,12 +1331,12 @@ func (a *App) toDiscoveryStatusDTO(status map[string]any) DiscoveryStatusDTO {
 		StartedAt: getString(status, "started_at"),
 		Uptime:    getString(status, "uptime"),
 		Config: DiscoveryConfigDTO{
-			RefreshInterval:     getString(status, "refresh_interval"),
-			EnabledCategories:   getStringSlice(status, "enabled_categories"),
-			MinCPUPercent:       getFloat64(status, "min_cpu_percent"),
-			MinMemoryPercent:    getFloat64(status, "min_memory_percent"),
-			IncludeSystemProcs:  getBool(status, "include_system_procs"),
-			EnableAdapterMatch:  getBool(status, "enable_adapter_match"),
+			RefreshInterval:    getString(status, "refresh_interval"),
+			EnabledCategories:  getStringSlice(status, "enabled_categories"),
+			MinCPUPercent:      getFloat64(status, "min_cpu_percent"),
+			MinMemoryPercent:   getFloat64(status, "min_memory_percent"),
+			IncludeSystemProcs: getBool(status, "include_system_procs"),
+			EnableAdapterMatch: getBool(status, "enable_adapter_match"),
 		},
 	}
 
@@ -1474,6 +1477,95 @@ func (a *App) GetPlatform() StringResponse {
 	return a.service.GetPlatform()
 }
 
+// M18: Distribution Control Centre methods
+
+// GetDistributionMode returns the global distribution mode.
+func (a *App) GetDistributionMode() string {
+	return a.service.GetDistributionMode()
+}
+
+// SetDistributionMode updates the global distribution mode.
+func (a *App) SetDistributionMode(mode string) error {
+	return a.service.SetDistributionMode(mode)
+}
+
+// GetDistributionPolicies returns per-application distribution policies.
+func (a *App) GetDistributionPolicies() []DistributionPolicyDTO {
+	return a.service.GetDistributionPolicies()
+}
+
+// UpdateDistributionPolicy creates or updates an application policy.
+func (a *App) UpdateDistributionPolicy(policy DistributionPolicyDTO) error {
+	return a.service.UpdateDistributionPolicy(policy)
+}
+
+// DeleteDistributionPolicy removes an application policy.
+func (a *App) DeleteDistributionPolicy(appID string) error {
+	return a.service.DeleteDistributionPolicy(appID)
+}
+
+// EvaluateDistributionPolicy evaluates one application and returns the
+// decision together with the M17 compatibility and benefit details.
+func (a *App) EvaluateDistributionPolicy(appID string) (*DistributionDecisionDTO, error) {
+	decision, err := a.service.evaluateDistributionDecision(appID)
+	if err != nil {
+		return nil, err
+	}
+	dto := toDistributionDecisionDTO(decision)
+	if compat, ok := decision.CompatResult.(*discovery.WorkloadCompatibility); ok && compat != nil {
+		dto.CompatResult = a.toWorkloadCompatibilityDTO(compat)
+	}
+	if estimate, ok := decision.BenefitEstimate.(*discovery.OffloadBenefitEstimate); ok && estimate != nil {
+		dto.BenefitEstimate = a.toOffloadBenefitEstimateDTO(estimate)
+	}
+	return dto, nil
+}
+
+// GetHostResourceProtection returns host reservation settings and live status.
+func (a *App) GetHostResourceProtection() *HostResourceProtectionDTO {
+	return a.service.GetHostResourceProtection()
+}
+
+// UpdateHostResourceProtection applies host reservation settings.
+func (a *App) UpdateHostResourceProtection(settings HostResourceProtectionDTO) error {
+	return a.service.UpdateHostResourceProtection(settings)
+}
+
+// GetNetworkHealth returns connectivity information for workers.
+func (a *App) GetNetworkHealth() []NetworkHealthDTO {
+	return a.service.GetNetworkHealth()
+}
+
+// GetRebalanceStatus returns the pending rebalance plan, if any.
+func (a *App) GetRebalanceStatus() *RebalancerPlanDTO {
+	return a.service.GetRebalanceStatus()
+}
+
+// GetRebalancePlan returns the pending rebalance plan, if any.
+func (a *App) GetRebalancePlan() *RebalancerPlanDTO {
+	return a.service.GetRebalancePlan()
+}
+
+// EvaluateRebalance runs one rebalance evaluation.
+func (a *App) EvaluateRebalance() (*RebalancerPlanDTO, error) {
+	return a.service.EvaluateRebalance()
+}
+
+// ApproveRebalancePlan executes the pending rebalance plan.
+func (a *App) ApproveRebalancePlan(planID string) error {
+	return a.service.ApproveRebalancePlan(planID)
+}
+
+// CancelRebalancePlan cancels the pending rebalance plan.
+func (a *App) CancelRebalancePlan(planID string) error {
+	return a.service.CancelRebalancePlan(planID)
+}
+
+// GetDistributionActivity returns distribution and rebalance activity events.
+func (a *App) GetDistributionActivity() []DistributionActivityDTO {
+	return a.service.GetDistributionActivity()
+}
+
 // ShowNotification shows a native notification
 func (a *App) ShowNotification(title, message string) {
 	wailsRuntime.EventsEmit(a.ctx, "notification:show", map[string]string{
@@ -1485,30 +1577,30 @@ func (a *App) ShowNotification(title, message string) {
 // RunDesktop runs the NEXUS desktop application
 func RunDesktop(service *Service) error {
 	app := NewApp(service)
-	
+
 	// Use minimal startup/shutdown for binding generation mode
 	var onStartup func(ctx context.Context) = app.Startup
 	var onShutdown func(ctx context.Context) = app.Shutdown
-	
+
 	if BuildMode == "bindings" {
 		onStartup = app.StartupBindings
 		onShutdown = app.ShutdownBindings
 	}
-	
+
 	opts := &options.App{
-		Title:             "NEXUS Desktop",
-		Width:             1280,
-		Height:            800,
-		MinWidth:          800,
-		MinHeight:         600,
+		Title:     "NEXUS Desktop",
+		Width:     1280,
+		Height:    800,
+		MinWidth:  800,
+		MinHeight: 600,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		Menu:              app.menu,
-		OnStartup:         onStartup,
-		OnDomReady:        app.OnDomReady,
-		OnShutdown:        onShutdown,
-		OnBeforeClose:     app.OnWindowClose,
+		Menu:          app.menu,
+		OnStartup:     onStartup,
+		OnDomReady:    app.OnDomReady,
+		OnShutdown:    onShutdown,
+		OnBeforeClose: app.OnWindowClose,
 		Bind: []interface{}{
 			app,
 		},

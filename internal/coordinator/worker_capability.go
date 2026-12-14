@@ -2,42 +2,45 @@ package coordinator
 
 import (
 	"context"
+	"math"
+	"sort"
 	"sync"
 	"time"
 
+	"github.com/nexus/internal/interfaces"
 	"github.com/nexus/pkg/adapter"
 )
 
 // WorkerCapabilities represents the capabilities of a worker
 type WorkerCapabilities struct {
-	WorkerID        string
-	Hostname        string
-	CPUCores        int32
-	AvailableCPU    float64
-	TotalMemoryMB   int64
-	AvailableMemoryMB int64
-	TotalDiskMB     int64
-	AvailableDiskMB int64
-	GPUInfo         []GPUInfo
-	OS              string
-	Arch            string
-	MaxConcurrentTasks int32
-	AvailableSlots  int32
-	CurrentLoad     float64 // 0.0 to 1.0
+	WorkerID               string
+	Hostname               string
+	CPUCores               int32
+	AvailableCPU           float64
+	TotalMemoryMB          int64
+	AvailableMemoryMB      int64
+	TotalDiskMB            int64
+	AvailableDiskMB        int64
+	GPUInfo                []GPUInfo
+	OS                     string
+	Arch                   string
+	MaxConcurrentTasks     int32
+	AvailableSlots         int32
+	CurrentLoad            float64 // 0.0 to 1.0
 	SupportedWorkloadTypes []string
-	AdapterCapabilities []AdapterCapabilities
-	LastUpdated     time.Time
+	AdapterCapabilities    []AdapterCapabilities
+	LastUpdated            time.Time
 }
 
 // GPUInfo represents GPU information
 type GPUInfo struct {
-	DeviceID       int
-	Name           string
-	VRAMMB         int64
+	DeviceID          int
+	Name              string
+	VRAMMB            int64
 	ComputeCapability string
-	DriverVersion  string
-	CUDAVersion    string
-	UtilizationPct float64
+	DriverVersion     string
+	CUDAVersion       string
+	UtilizationPct    float64
 }
 
 // AdapterCapabilities represents adapter capabilities on a worker
@@ -72,11 +75,11 @@ type ClusterCapacity struct {
 
 // WorkerCapabilityMatcher matches workloads to worker capabilities
 type WorkerCapabilityMatcher struct {
-	mu           sync.RWMutex
-	server       *Server
-	cache        map[string]*WorkerCapabilities
-	cacheTTL     time.Duration
-	lastRefresh  time.Time
+	mu          sync.RWMutex
+	server      *Server
+	cache       map[string]*WorkerCapabilities
+	cacheTTL    time.Duration
+	lastRefresh time.Time
 }
 
 // NewWorkerCapabilityMatcher creates a new worker capability matcher
@@ -159,13 +162,13 @@ func (wcm *WorkerCapabilityMatcher) buildWorkerCapabilities(worker *Worker) *Wor
 		vramMB := gpu.VramBytes / (1024 * 1024)
 		totalGPUVRAMMB += vramMB
 		gpuInfo = append(gpuInfo, GPUInfo{
-			DeviceID:           int(gpu.DeviceId),
-			Name:               gpu.Name,
-			VRAMMB:             vramMB,
-			ComputeCapability:  gpu.ComputeCapability,
-			DriverVersion:      gpu.DriverVersion,
-			CUDAVersion:        gpu.CudaVersion,
-			UtilizationPct:     0, // Would come from worker if reported
+			DeviceID:          int(gpu.DeviceId),
+			Name:              gpu.Name,
+			VRAMMB:            vramMB,
+			ComputeCapability: gpu.ComputeCapability,
+			DriverVersion:     gpu.DriverVersion,
+			CUDAVersion:       gpu.CudaVersion,
+			UtilizationPct:    0, // Would come from worker if reported
 		})
 	}
 
@@ -182,23 +185,23 @@ func (wcm *WorkerCapabilityMatcher) buildWorkerCapabilities(worker *Worker) *Wor
 	}
 
 	caps := &WorkerCapabilities{
-		WorkerID:             worker.ID,
-		Hostname:             worker.Hostname,
-		CPUCores:             worker.CPUCores,
-		AvailableCPU:         float64(worker.CPUCores) * (1.0 - worker.CPUUtilization),
-		TotalMemoryMB:        totalMemoryMB,
-		AvailableMemoryMB:    availableMemoryMB,
-		TotalDiskMB:          totalDiskMB,
-		AvailableDiskMB:      availableDiskMB,
-		GPUInfo:              gpuInfo,
-		OS:                   os,
-		Arch:                 arch,
-		MaxConcurrentTasks:   worker.MaxConcurrentTasks,
-		AvailableSlots:       worker.AvailableSlots(),
-		CurrentLoad:          (worker.CPUUtilization + worker.MemoryUtilization) / 2.0,
+		WorkerID:               worker.ID,
+		Hostname:               worker.Hostname,
+		CPUCores:               worker.CPUCores,
+		AvailableCPU:           float64(worker.CPUCores) * (1.0 - worker.CPUUtilization),
+		TotalMemoryMB:          totalMemoryMB,
+		AvailableMemoryMB:      availableMemoryMB,
+		TotalDiskMB:            totalDiskMB,
+		AvailableDiskMB:        availableDiskMB,
+		GPUInfo:                gpuInfo,
+		OS:                     os,
+		Arch:                   arch,
+		MaxConcurrentTasks:     worker.MaxConcurrentTasks,
+		AvailableSlots:         worker.AvailableSlots(),
+		CurrentLoad:            (worker.CPUUtilization + worker.MemoryUtilization) / 2.0,
 		SupportedWorkloadTypes: worker.SupportedWorkloadTypes,
 		AdapterCapabilities:    adapterCaps,
-		LastUpdated:          time.Now(),
+		LastUpdated:            time.Now(),
 	}
 
 	return caps
@@ -292,6 +295,66 @@ func (wcm *WorkerCapabilityMatcher) FilterCompatibleWorkers(
 	}
 
 	return compatible
+}
+
+// Network-aware filtering thresholds. These deliberately reject only clearly
+// unusable links; workers without measurements are kept and ranked using the
+// monitor's default estimates.
+const (
+	maxNetworkLatencyMs  = 500.0
+	maxNetworkPacketLoss = 20.0
+	maxNetworkCostScore  = 100.0
+)
+
+// FilterCompatibleWorkersWithNetwork returns workers that meet the resource
+// requirements, ordered from lowest to highest estimated transfer cost for the
+// given payload size. Workers with stale measurements are ranked using the
+// monitor defaults; only links with extreme latency, packet loss, or cost are
+// excluded.
+func (wcm *WorkerCapabilityMatcher) FilterCompatibleWorkersWithNetwork(
+	ctx context.Context,
+	requirements adapter.ResourceRequirements,
+	dataSizeBytes int64,
+	networkMonitor interfaces.NetworkMonitor,
+) []string {
+	compatible := wcm.FilterCompatibleWorkers(ctx, requirements)
+	if networkMonitor == nil || dataSizeBytes <= 0 || len(compatible) < 2 {
+		return compatible
+	}
+
+	type scoredWorker struct {
+		id   string
+		cost float64
+	}
+
+	scored := make([]scoredWorker, 0, len(compatible))
+	for _, workerID := range compatible {
+		health := networkMonitor.GetHealth(workerID)
+		if health != nil && !health.IsStale {
+			if health.LatencyMs > maxNetworkLatencyMs || health.PacketLossPct > maxNetworkPacketLoss {
+				continue
+			}
+		}
+
+		cost := networkMonitor.EstimateTransferCost(workerID, dataSizeBytes)
+		if math.IsNaN(cost.CostScore) || math.IsInf(cost.CostScore, 0) || cost.CostScore > maxNetworkCostScore {
+			continue
+		}
+		scored = append(scored, scoredWorker{id: workerID, cost: cost.CostScore})
+	}
+
+	sort.SliceStable(scored, func(i, j int) bool {
+		if scored[i].cost == scored[j].cost {
+			return scored[i].id < scored[j].id
+		}
+		return scored[i].cost < scored[j].cost
+	})
+
+	result := make([]string, len(scored))
+	for i, worker := range scored {
+		result[i] = worker.id
+	}
+	return result
 }
 
 // GetClusterCapacity returns the total cluster capacity

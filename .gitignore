@@ -1,9 +1,13 @@
 # Build outputs
 bin/
 *.exe
+build/
 
 # Go
 vendor/
+
+# Node.js
+node_modules/
 
 # Database
 data/

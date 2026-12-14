@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] - 2026-12-14
+
+### Added - Milestone 18: System-wide Distribution Modes & Rebalancing
+
+- **Distribution Policy Engine** (`internal/distribution/engine.go`): Evaluates per-application policies against M17 compatibility/benefit intelligence; supports manual/automatic/hybrid global modes with per-application overrides, approval workflows, resource ceilings, network constraints, adapter/workload allow-lists, local execution preference, and priority
+- **Host Resource Protection** (`internal/distribution/host_protection.go`, `host_protection_windows.go`, `metrics.go`): CPU/memory/GPU reservations, foreground app detection via Windows API, adaptive throttle with hysteresis, local-worker-only scheduling throttling, config sanitization for NaN/Inf/out-of-bounds
+- **Network Monitoring & Awareness** (`internal/distribution/network.go`): Per-worker latency/bandwidth/packet-loss measurements, recency-weighted aggregation, staleness detection, transfer cost estimation with payload-size awareness, conservative defaults for unknown links, immediate first measurement on startup
+- **Network-Aware Scheduler Integration** (`internal/coordinator/scheduler.go`, `worker_capability.go`): Data-size-aware worker suitability scoring with network cost penalty, host protection throttle limited to `LocalWorkerID`, `CanScheduleWithNetwork` ordering by transfer cost, unhealthy-link exclusion (>500ms latency, >20% loss, cost >100)
+- **Dynamic Workload Rebalancing** (`internal/coordinator/rebalancer.go`): Overload, disconnect, network degradation, and host-pressure triggers; checkpointed-task moves with lease/fencing validation; destination capacity and health checks; approval workflow for low-benefit plans; background evaluation with mode-aware auto-execution
+- **Runtime Settings Persistence** (`internal/distribution/settings.go`, `internal/storage/sqlite.go`): `distribution_policies` and `distribution_settings` SQLite tables; `RuntimeSettings` loaded from DB on startup with config defaults; sanitization on load/save
+- **Wails Bindings** (`internal/desktop/app.go`, `service_distribution.go`, `distribution_dto.go`): 14 new typed DTOs and bound methods (mode, policies, evaluation, host protection, network health, rebalance status/evaluate/approve/cancel, activity); no `map[string]any` in public bindings
+- **Distribution Control Centre** (`desktop/frontend/src/pages/DistributionControl.tsx`): Six-section React page (Mode, Policies, Host Protection, Network Intelligence, Activity, Rebalancing) wired exclusively to real Wails APIs; live refresh, loading/error/empty states, no production mock data
+- **Lifecycle Integration** (`internal/desktop/service.go`): Composition-root construction, immediate host metrics population, periodic loops (5s host metrics, 60s policy evaluation, 30s network measurement, 30s rebalance), idempotent start/stop, clean shutdown ordering
+
+### Fixed - Milestone 18
+
+- **Import Cycle Resolution**: Dependency inversion via `internal/interfaces` shared contracts; `interfaces→discovery→coordinator` cycle broken by opaque `any` for `DistributionDecision.CompatResult`/`BenefitEstimate` while preserving concrete types internally
+- **Duplicate Type Consolidation**: `DistributionMode`, `ResourceAllocation`, `NetworkConstraints` aliased from `interfaces`; single canonical definitions with field/behavior preservation
+- **SQLite Temp DB Lock Fixes**: `t.TempDir()` for test isolation; connection close + background worker stop before DB cleanup; proper shutdown ordering
+- **Throttle Semantics**: Deliberate bounds handling, NaN/Inf normalization to -1, clamping to [0,1], hysteresis with cooldown, immediate increase/deferred decrease
+- **Rebalancer Test Fixtures**: Registered workers, heartbeats, genuinely running leased tasks, checkpoint metadata, lease/fencing re-validation, expired leases, invalid destinations, duplicate execution prevention, cancellation/approval paths, throttle bounds, DB cleanup ordering
+
+### Documentation - Milestone 18
+
+- Created `docs/M18_SYSTEM_WIDE_DISTRIBUTION.md` - Complete architecture and API documentation for distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, persistence, security, APIs
+- Created `docs/HOST_RESOURCE_PROTECTION.md` - CPU/memory/GPU reservations, foreground detection, thresholds, adaptive throttling, recovery
+- Created `docs/NETWORK_AWARE_SCHEDULING.md` - Network measurement methodology, bandwidth/latency metrics, transfer-cost calculation, scheduler scoring, unknown/stale metrics handling
+- Updated `README.md` - M18 marked complete with detailed feature list
+- Updated `docs/ROADMAP.md` - M18 marked complete
+- Updated `docs/MILESTONE_PROGRESS.md` - M18 section with deliverables, verification, limitations
+
+### Limitations - Milestone 18
+
+- **Manual mode is advisory** - NEXUS records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
+- **Actual offload execution depends on adapters** - M18 provides policy/scheduling foundation; M19 adds native Blender/FFmpeg/Python integrations
+- **Periodic network measurements** derive conservative values from worker-reported load with jitter; real RTT/throughput probes pending
+- **GPU utilization not sampled** - reported as unavailable (-1) rather than inferred
+- **Host protection is soft** - informs scheduling only; no OS-level CPU affinity or hard memory limits
+- **Automatic mode executes approval-required rebalance plans** - operators wanting confirmation gate should use hybrid mode
+- **Rebalancing only moves checkpointed/known-idempotent work** - streaming/non-checkpointable tasks never migrated
+
 ## [0.17.0] - 2026-12-14
 
 ### Added - Milestone 17: Workload Compatibility & Offloading Intelligence

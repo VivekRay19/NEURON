@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"strconv"
 	"sync"
 	"time"
 
 	"github.com/nexus/api/nexus/v1"
+	"github.com/nexus/internal/interfaces"
+	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/protobuf/proto"
 )
@@ -19,11 +22,20 @@ const (
 	defaultTaskBatchSize = 1_000_000
 	maxTasksPerJob       = 50_000
 	maxSamplesPerJob     = 1_000_000_000_000
+
+	// LocalWorkerID is the worker ID used by the bundled host worker. Host
+	// protection only applies to this worker; remote workers are unaffected by
+	// the local user's foreground activity.
+	LocalWorkerID = "host-worker"
 )
 
 // Scheduler handles task scheduling and distribution.
 type Scheduler struct {
 	server *Server
+
+	depsMu         sync.RWMutex
+	networkMonitor interfaces.NetworkMonitor
+	hostProtection interfaces.HostProtection
 
 	mu           sync.Mutex
 	running      bool
@@ -35,6 +47,36 @@ type Scheduler struct {
 // NewScheduler creates a new scheduler.
 func NewScheduler(server *Server) *Scheduler {
 	return &Scheduler{server: server}
+}
+
+// SetNetworkMonitor configures the network monitor used for network-aware
+// worker scoring.
+func (s *Scheduler) SetNetworkMonitor(nm interfaces.NetworkMonitor) {
+	s.depsMu.Lock()
+	defer s.depsMu.Unlock()
+	s.networkMonitor = nm
+}
+
+// SetHostProtection configures host protection used to throttle local
+// scheduling scores.
+func (s *Scheduler) SetHostProtection(hp interfaces.HostProtection) {
+	s.depsMu.Lock()
+	defer s.depsMu.Unlock()
+	s.hostProtection = hp
+}
+
+// NetworkMonitor returns the configured network monitor, if any.
+func (s *Scheduler) NetworkMonitor() interfaces.NetworkMonitor {
+	s.depsMu.RLock()
+	defer s.depsMu.RUnlock()
+	return s.networkMonitor
+}
+
+// HostProtection returns the configured host protection, if any.
+func (s *Scheduler) HostProtection() interfaces.HostProtection {
+	s.depsMu.RLock()
+	defer s.depsMu.RUnlock()
+	return s.hostProtection
 }
 
 // Start starts the scheduler background processes. It is idempotent.
@@ -271,7 +313,10 @@ type WorkerSuitability struct {
 // scoreWorkerSuitability calculates a suitability score for a worker for a given task type.
 // Higher score = more suitable. Returns score in range [0, 100].
 // This is used for resource-aware scheduling when EnableResourceScoring is true.
-func (s *Scheduler) scoreWorkerSuitability(worker *Worker, taskType string) WorkerSuitability {
+func (s *Scheduler) scoreWorkerSuitability(worker *Worker, taskType string, dataSizeBytes int64) WorkerSuitability {
+	networkMonitor := s.NetworkMonitor()
+	hostProtection := s.HostProtection()
+
 	worker.mu.RLock()
 	status := worker.Status
 	lastHeartbeat := worker.LastHeartbeat
@@ -367,6 +412,35 @@ func (s *Scheduler) scoreWorkerSuitability(worker *Worker, taskType string) Work
 		// Already factored in above
 	}
 
+	reason := "eligible"
+
+	// Network-aware penalty: tasks with a payload pay a transfer-cost penalty.
+	// Unknown measurements use the monitor's conservative defaults, so the
+	// penalty is applied consistently until real probes are available.
+	if networkMonitor != nil && dataSizeBytes > 0 {
+		cost := networkMonitor.EstimateTransferCost(worker.ID, dataSizeBytes)
+		if !math.IsNaN(cost.CostScore) && !math.IsInf(cost.CostScore, 0) && cost.CostScore > 0 {
+			penalty := cost.CostScore * 10.0
+			if penalty > 40.0 {
+				penalty = 40.0
+			}
+			score -= penalty
+			reason += fmt.Sprintf("; network cost: %.2f", cost.CostScore)
+		}
+	}
+
+	// Host protection throttle reduces the effective suitability of the local
+	// host while the user's foreground workload is under pressure. Remote
+	// workers must not be penalized for local desktop activity.
+	if hostProtection != nil && worker.ID == LocalWorkerID {
+		status := hostProtection.GetStatus()
+		throttle := clampThrottle(status.ThrottleLevel)
+		if throttle > 0 {
+			score *= 1.0 - throttle
+			reason += fmt.Sprintf("; host throttle: %.0f%%", throttle*100)
+		}
+	}
+
 	// Clamp score to [0, 100]
 	if score < 0 {
 		score = 0
@@ -376,14 +450,24 @@ func (s *Scheduler) scoreWorkerSuitability(worker *Worker, taskType string) Work
 	}
 
 	result.Eligible = true
-	result.Reason = "eligible"
+	result.Reason = reason
 	result.Score = score
 	return result
 }
 
+func clampThrottle(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
 // scoreWorkerSuitabilityForTask is a convenience method for task_queue.go
 // to get the suitability score for a specific worker and task type.
-func (s *Scheduler) scoreWorkerSuitabilityForTask(workerID, taskType string) WorkerSuitability {
+func (s *Scheduler) scoreWorkerSuitabilityForTask(workerID, taskType string, dataSizeBytes int64) WorkerSuitability {
 	worker, ok := s.server.workerRegistry.GetWorker(workerID)
 	if !ok {
 		return WorkerSuitability{
@@ -393,7 +477,48 @@ func (s *Scheduler) scoreWorkerSuitabilityForTask(workerID, taskType string) Wor
 			Score:    0,
 		}
 	}
-	return s.scoreWorkerSuitability(worker, taskType)
+	return s.scoreWorkerSuitability(worker, taskType, dataSizeBytes)
+}
+
+// CanScheduleWithNetwork checks whether a workload can be scheduled and returns
+// worker IDs ordered from lowest to highest estimated transfer cost. Unknown
+// network conditions are tolerated (the monitor supplies conservative
+// defaults); only clearly unhealthy links are excluded.
+func (s *Scheduler) CanScheduleWithNetwork(
+	ctx context.Context,
+	workloadType string,
+	requirements adapter.ResourceRequirements,
+	dataSizeBytes int64,
+) (bool, []string, error) {
+	matcher := NewWorkerCapabilityMatcher(s.server)
+	compatible := matcher.FilterCompatibleWorkersWithNetwork(
+		ctx,
+		requirements,
+		dataSizeBytes,
+		s.NetworkMonitor(),
+	)
+
+	// Host protection: the local worker must not receive background work when
+	// the host cannot reserve enough resources for the user.
+	if hostProtection := s.HostProtection(); hostProtection != nil && len(compatible) > 0 {
+		resources := interfaces.ResourceAllocation{
+			CPUPercent: int(requirements.CPUCores),
+			MemoryMB:   requirements.MemoryBytes / (1024 * 1024),
+			DiskMB:     requirements.DiskBytes / (1024 * 1024),
+			GPUCount:   requirements.GPUCount,
+		}
+		if !hostProtection.CanAllocateBackground(resources) {
+			filtered := compatible[:0]
+			for _, workerID := range compatible {
+				if workerID != LocalWorkerID {
+					filtered = append(filtered, workerID)
+				}
+			}
+			compatible = filtered
+		}
+	}
+
+	return len(compatible) > 0, compatible, nil
 }
 
 // SubmitResult handles a worker's task result submission. Duplicate submissions

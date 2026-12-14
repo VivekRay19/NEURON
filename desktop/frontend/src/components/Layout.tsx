@@ -20,6 +20,7 @@ import {
   User,
   Zap,
   Brain,
+  Network,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
@@ -32,6 +33,7 @@ const navigation = [
   { name: 'Adapters', href: '/adapters', icon: Shield },
   { name: 'Applications', href: '/applications', icon: Zap },
   { name: 'Workload Intelligence', href: '/workload-intelligence', icon: Brain },
+  { name: 'Distribution Control', href: '/distribution', icon: Network },
   { name: 'Activity', href: '/activity', icon: Activity },
   { name: 'Security', href: '/security', icon: Settings },
 ]

@@ -28,6 +28,7 @@ NEXUS enables a network of computers to work together as a unified compute fabri
 - **Cluster Management (M11)**: Real process lifecycle, readiness checks, mDNS discovery, host worker participation
 - **Adapter SDK (M12)**: Public `pkg/adapter` SDK, workload runtime, registry, SHA-256 asset cache, HTTP API, dashboard integrations, example adapter
 - **Security Architecture (M13)**: TLS/mTLS for all remote communication, mTLS worker identity, secure enrollment, dashboard authentication with RBAC, adapter trust/permission model, execution isolation with resource limits, asset integrity verification, audit logging
+- **System-wide Distribution (M18)**: Manual/automatic/hybrid modes, per-application policies, host resource protection, network-aware scheduling, checkpoint-safe dynamic rebalancing, Distribution Control Centre
 - **SQLite Persistence**: Job and task state survives coordinator restarts
 - **Real-Time Dashboard**: HTTP API + WebSocket for monitoring cluster state
 - **Cross-Platform**: Runs on Windows, Linux, macOS (tested on Windows)
@@ -656,7 +657,17 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - **Frontend Workload Intelligence Page**: Four-tab UI (Compatibility, Decomposition, Benefits, Execution Readiness) with real-time Wails bindings
 - **Documentation**: `docs/M17_WORKLOAD_COMPATIBILITY.md`, `docs/WORKLOAD_BENEFIT_ESTIMATION.md`
 
-### Completed Milestones (M13-M17)
+#### Milestone 18 - System-wide Automatic, Manual & Hybrid Distribution ✅
+- **Distribution Modes**: Manual (advisory), Automatic (act when eligible), Hybrid (act automatically unless approval is required), with per-application overrides
+- **Policy Engine**: Persisted policies for compatibility confidence, benefit threshold, adapter/workload allow-lists, resource ceilings, network limits, local preference, priority, and approval
+- **Host Resource Protection**: CPU/memory/GPU reservations, foreground-app detection, adaptive throttle with hysteresis, local-worker-only scheduling throttling
+- **Network-Aware Scheduling**: Latency/bandwidth/packet-loss health, transfer-cost estimation, data-size-aware worker scoring, unhealthy-link exclusion, unknown-link defaults
+- **Dynamic Rebalancing**: Overload, disconnect, network degradation, and host-pressure triggers; checkpointed task moves; lease/fencing validation; approval workflow
+- **Persistence**: SQLite policy table and runtime settings for global mode, reservations, intervals, cooldown, and minimum improvement
+- **Distribution Control Centre**: Six-section React page (Mode, Policies, Host Protection, Network Intelligence, Activity, Rebalancing) wired exclusively to real Wails APIs
+- **Documentation**: `docs/M18_SYSTEM_WIDE_DISTRIBUTION.md`, `docs/HOST_RESOURCE_PROTECTION.md`, `docs/NETWORK_AWARE_SCHEDULING.md`
+
+### Completed Milestones (M13-M18)
 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
@@ -665,12 +676,12 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 | M15 | Physical LAN Validation & Cluster Reliability | ✅ Complete |
 | M16 | Application & Process Discovery | ✅ Complete |
 | M17 | Workload Intelligence & Offloading Compatibility | ✅ Complete |
+| M18 | System-wide Automatic, Manual & Hybrid Distribution | ✅ Complete |
 
 ### Upcoming Milestones
 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
-| M18 | System-wide Automatic, Manual & Hybrid Distribution | 🟡 Planned |
 | M19 | Native Application Integrations (Blender, FFmpeg, etc.) | 🟡 Planned |
 | M20 | Distributed Image/3D Rendering | 🟡 Planned |
 | M21 | Distributed Video Rendering | 🟡 Planned |

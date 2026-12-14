@@ -129,6 +129,13 @@ export interface AppState {
   benefitEstimate: any | null
   clusterCapacity: any | null
   compatibleWorkers: any[]
+  // M18: Distribution Control Centre
+  distributionMode: DistributionMode
+  distributionPolicies: DistributionPolicyInfo[]
+  hostResourceProtection: HostResourceProtectionInfo | null
+  networkHealth: NetworkHealthInfo[]
+  rebalancePlan: RebalancerPlanInfo | null
+  distributionActivity: DistributionActivityInfo[]
 }
 
 export interface Notification {
@@ -238,6 +245,146 @@ export interface AppConfig {
   DataDir: string
 }
 
+// M18: System-wide distribution types (JSON tags are snake_case)
+export type DistributionMode = 'manual' | 'automatic' | 'hybrid'
+
+export interface ResourceAllocationInfo {
+  cpu_percent: number
+  memory_mb: number
+  disk_mb: number
+  gpu_count: number
+  max_concurrent_tasks: number
+}
+
+export interface NetworkConstraintsInfo {
+  max_latency_ms: number
+  min_bandwidth_mbps: number
+  allowed_worker_ids: string[] | null
+  excluded_worker_ids: string[] | null
+}
+
+export interface DistributionPolicyInfo {
+  application_id: string
+  mode: DistributionMode
+  enabled: boolean
+  require_approval: boolean
+  allowed_workload_types: string[] | null
+  approved_adapter_ids: string[] | null
+  min_compatibility_confidence: number
+  min_benefit_threshold: number
+  max_resource_allocation: ResourceAllocationInfo
+  network_constraints: NetworkConstraintsInfo
+  local_execution_preference: boolean
+  priority: number
+  created_at: string
+  updated_at: string
+}
+
+export interface HostProtectionStatusInfo {
+  cpu_pressure: boolean
+  memory_pressure: boolean
+  gpu_pressure: boolean
+  foreground_app: string
+  throttle_level: number
+}
+
+export interface HostResourceProtectionInfo {
+  reserved_cpu_percent: number
+  reserved_memory_mb: number
+  reserved_gpu_mb: number
+  max_background_cpu_percent: number
+  max_background_memory_percent: number
+  current_status: HostProtectionStatusInfo
+  current_cpu_percent: number
+  current_memory_percent: number
+  current_gpu_percent: number
+  total_memory_mb: number
+  num_cpu: number
+}
+
+export interface ResourceCheckResultInfo {
+  passed: boolean
+  available: ResourceAllocationInfo
+  required: ResourceAllocationInfo
+  host_protection: HostProtectionStatusInfo
+}
+
+export interface NetworkCheckResultInfo {
+  passed: boolean
+  estimated_transfer_mb: number
+  estimated_latency_ms: number
+  transfer_cost_score: number
+}
+
+export interface DistributionDecisionInfo {
+  application_id: string
+  allowed: boolean
+  effective_mode: DistributionMode
+  policy_applied?: DistributionPolicyInfo
+  compat_result?: any
+  benefit_estimate?: any
+  resource_check: ResourceCheckResultInfo
+  network_check: NetworkCheckResultInfo
+  requires_approval: boolean
+  explanation: string
+  constraints: string[] | null
+  evaluated_at: string
+}
+
+export interface NetworkHealthInfo {
+  worker_id: string
+  latency_ms: number
+  bandwidth_mbps: number
+  packet_loss_pct: number
+  last_measurement: string
+  measurement_count: number
+  is_stale: boolean
+  measured: boolean
+}
+
+export interface RebalanceMoveInfo {
+  task_id: string
+  source_worker_id: string
+  dest_worker_id: string
+  reason: string
+  estimated_benefit: number
+  requires_checkpoint: boolean
+}
+
+export interface RebalanceSafetyCheckInfo {
+  name: string
+  passed: boolean
+  description: string
+}
+
+export interface RebalancerPlanInfo {
+  id: string
+  trigger: string
+  moves: RebalanceMoveInfo[]
+  estimated_benefit: number
+  requires_approval: boolean
+  safety_checks: RebalanceSafetyCheckInfo[]
+  resource_delta: {
+    cpu_cores_delta: number
+    memory_bytes_delta: number
+    slots_delta: number
+    network_cost_delta: number
+  }
+  network_impact: {
+    estimated_transfer_time_sec: number
+    estimated_transfer_size_mb: number
+    network_cost_score: number
+  }
+  created_at: string
+}
+
+export interface DistributionActivityInfo {
+  timestamp: number
+  kind: string
+  severity: string
+  message: string
+}
+
 interface AppStore extends AppState {
   initialize: () => Promise<void>
   setCurrentView: (view: string) => void
@@ -294,6 +441,27 @@ interface AppStore extends AppState {
   GetOffloadBenefitEstimate: (appID: string) => Promise<any>
   GetClusterCapacity: () => Promise<any>
   GetCompatibleWorkers: (appID: string) => Promise<any[]>
+  // M18: Distribution methods
+  GetDistributionMode: () => Promise<DistributionMode>
+  SetDistributionMode: (mode: DistributionMode) => Promise<void>
+  GetDistributionPolicies: () => Promise<DistributionPolicyInfo[]>
+  UpdateDistributionPolicy: (policy: DistributionPolicyInfo) => Promise<void>
+  DeleteDistributionPolicy: (appID: string) => Promise<void>
+  EvaluateDistributionPolicy: (appID: string) => Promise<DistributionDecisionInfo>
+  GetHostResourceProtection: () => Promise<HostResourceProtectionInfo>
+  UpdateHostResourceProtection: (settings: HostResourceProtectionInfo) => Promise<void>
+  GetNetworkHealth: () => Promise<NetworkHealthInfo[]>
+  GetRebalanceStatus: () => Promise<RebalancerPlanInfo | null>
+  EvaluateRebalance: () => Promise<RebalancerPlanInfo | null>
+  ApproveRebalancePlan: (planID: string) => Promise<void>
+  CancelRebalancePlan: (planID: string) => Promise<void>
+  GetDistributionActivity: () => Promise<DistributionActivityInfo[]>
+  setDistributionMode: (mode: DistributionMode) => void
+  setDistributionPolicies: (policies: DistributionPolicyInfo[]) => void
+  setHostResourceProtection: (host: HostResourceProtectionInfo | null) => void
+  setNetworkHealth: (health: NetworkHealthInfo[]) => void
+  setRebalancePlan: (plan: RebalancerPlanInfo | null) => void
+  setDistributionActivity: (activity: DistributionActivityInfo[]) => void
   setDiscoveredApplications: (apps: DiscoveredApplication[]) => void
   setDiscoveryStatus: (status: DiscoveryStatus) => void
   setOffloadRecommendations: (recs: DiscoveredApplication[]) => void
@@ -350,6 +518,13 @@ export const useAppStore = create<AppStore>()(
       benefitEstimate: null,
       clusterCapacity: null,
       compatibleWorkers: [],
+      // M18: Distribution Control Centre
+      distributionMode: 'manual',
+      distributionPolicies: [],
+      hostResourceProtection: null,
+      networkHealth: [],
+      rebalancePlan: null,
+      distributionActivity: [],
 
       initialize: async () => {
         try {
@@ -473,6 +648,27 @@ export const useAppStore = create<AppStore>()(
       setBenefitEstimate: (estimate: any) => set({ benefitEstimate: estimate }),
       setClusterCapacity: (capacity: any) => set({ clusterCapacity: capacity }),
       setCompatibleWorkers: (workers: any[]) => set({ compatibleWorkers: workers }),
+      // M18: Distribution Control Centre
+      GetDistributionMode: () => wails.GetDistributionMode() as Promise<DistributionMode>,
+      SetDistributionMode: (mode: DistributionMode) => wails.SetDistributionMode(mode),
+      GetDistributionPolicies: () => wails.GetDistributionPolicies() as unknown as Promise<DistributionPolicyInfo[]>,
+      UpdateDistributionPolicy: (policy: DistributionPolicyInfo) => wails.UpdateDistributionPolicy(policy as any),
+      DeleteDistributionPolicy: (appID: string) => wails.DeleteDistributionPolicy(appID),
+      EvaluateDistributionPolicy: (appID: string) => wails.EvaluateDistributionPolicy(appID) as unknown as Promise<DistributionDecisionInfo>,
+      GetHostResourceProtection: () => wails.GetHostResourceProtection() as Promise<HostResourceProtectionInfo>,
+      UpdateHostResourceProtection: (settings: HostResourceProtectionInfo) => wails.UpdateHostResourceProtection(settings as any),
+      GetNetworkHealth: () => wails.GetNetworkHealth() as Promise<NetworkHealthInfo[]>,
+      GetRebalanceStatus: () => wails.GetRebalanceStatus() as Promise<RebalancerPlanInfo | null>,
+      EvaluateRebalance: () => wails.EvaluateRebalance() as Promise<RebalancerPlanInfo | null>,
+      ApproveRebalancePlan: (planID: string) => wails.ApproveRebalancePlan(planID),
+      CancelRebalancePlan: (planID: string) => wails.CancelRebalancePlan(planID),
+      GetDistributionActivity: () => wails.GetDistributionActivity() as Promise<DistributionActivityInfo[]>,
+      setDistributionMode: (mode: DistributionMode) => set({ distributionMode: mode }),
+      setDistributionPolicies: (policies: DistributionPolicyInfo[]) => set({ distributionPolicies: policies }),
+      setHostResourceProtection: (host: HostResourceProtectionInfo | null) => set({ hostResourceProtection: host }),
+      setNetworkHealth: (health: NetworkHealthInfo[]) => set({ networkHealth: health }),
+      setRebalancePlan: (plan: RebalancerPlanInfo | null) => set({ rebalancePlan: plan }),
+      setDistributionActivity: (activity: DistributionActivityInfo[]) => set({ distributionActivity: activity }),
     }),
     {
       name: 'nexus-desktop-store',

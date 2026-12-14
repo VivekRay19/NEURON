@@ -415,14 +415,8 @@ func (s *Server) SaveCheckpoint(ctx context.Context, req *v1.SaveCheckpointReque
 		}, nil
 	}
 
-	// Update task with checkpoint data
-	task.CheckpointData = req.Data
-	task.CheckpointVersion = req.Version
-	task.CheckpointSequence = req.Sequence
-	task.CheckpointUpdatedAt = time.Now()
-	task.UpdatedAt = time.Now()
-
-	if err := s.taskQueue.updateTask(task); err != nil {
+	// Persist the checkpoint atomically in both memory and storage.
+	if err := s.taskQueue.SaveCheckpoint(req.TaskId, req.Data, req.Version, req.Sequence); err != nil {
 		log.Error().Err(err).Str("task_id", req.TaskId).Msg("Failed to persist checkpoint")
 		return &v1.SaveCheckpointResponse{
 			Accepted: false,
@@ -658,6 +652,11 @@ func (s *Server) HealthCheck() map[string]any {
 // WorkerRegistry returns the worker registry (for testing).
 func (s *Server) WorkerRegistry() *WorkerRegistry {
 	return s.workerRegistry
+}
+
+// Database returns the coordinator's persistent store.
+func (s *Server) Database() *storage.DB {
+	return s.db
 }
 
 // LeaseManager returns the lease manager (for testing).

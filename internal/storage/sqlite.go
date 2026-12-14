@@ -150,6 +150,38 @@ func (db *DB) Migrate() error {
 		`ALTER TABLE workers ADD COLUMN os TEXT;`,
 		`ALTER TABLE workers ADD COLUMN arch TEXT;`,
 
+		// M18: Distribution policies
+		`CREATE TABLE IF NOT EXISTS distribution_policies (
+			application_id TEXT PRIMARY KEY,
+			mode TEXT NOT NULL,
+			enabled BOOLEAN NOT NULL DEFAULT 1,
+			require_approval BOOLEAN NOT NULL DEFAULT 0,
+			allowed_workload_types TEXT,           -- JSON array
+			approved_adapter_ids TEXT,             -- JSON array
+			min_compatibility_confidence REAL,
+			min_benefit_threshold REAL,
+			max_cpu_percent INTEGER,
+			max_memory_mb INTEGER,
+			max_disk_mb INTEGER,
+			max_gpu_count INTEGER,
+			max_concurrent_tasks INTEGER,
+			max_latency_ms INTEGER,
+			min_bandwidth_mbps REAL,
+			allowed_worker_ids TEXT,               -- JSON array
+			excluded_worker_ids TEXT,              -- JSON array
+			local_execution_preference BOOLEAN DEFAULT 0,
+			priority INTEGER DEFAULT 0,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		);`,
+
+		// M18: Distribution settings (global mode, runtime configuration)
+		`CREATE TABLE IF NOT EXISTS distribution_settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL,
+			updated_at INTEGER NOT NULL
+		);`,
+
 		// Indexes
 		`CREATE INDEX IF NOT EXISTS idx_tasks_job_id ON tasks(job_id);`,
 		`CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);`,

@@ -1,6 +1,6 @@
 ﻿# NEXUS Milestone Progress Tracking
 
-**Last Updated**: December 14, 2026  \n**Current Milestone**: M17 - Workload Intelligence & Offloading Compatibility [COMPLETE]  \n**Next Milestone**: M18 - System-wide Automatic, Manual & Hybrid Distribution
+**Last Updated**: December 14, 2026  \n**Current Milestone**: M18 - System-wide Automatic, Manual & Hybrid Distribution [COMPLETE]  \n**Next Milestone**: M19 - Native Application Integrations
 
 ---
 
@@ -25,7 +25,7 @@
 | M15 | Physical LAN Validation & Cluster Reliability | [DONE] | 2026-12-13 | Wails v2.17.2, React 18, NSIS installer, embedded coordinator |
 | M16 | Application & Process Discovery | [DONE] | 2026-12-13 | Process discovery, classification, adapter matching, workload intelligence, desktop integration |
 | **M17** | **Workload Intelligence & Offloading Compatibility** | **[DONE]** | **2026-12-14** | **Compatibility engine, worker capability reporting, decomposition engine, benefit estimator, scheduler integration, adapter SDK extensions, frontend UI** |
-| M18 | System-wide Automatic, Manual & Hybrid Distribution | [PLANNED] | - | Manual/auto/hybrid modes, host protection, rebalancing |
+| **M18** | **System-wide Automatic, Manual & Hybrid Distribution** | **[DONE]** | **2026-12-14** | **Distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, control centre** |
 | M19 | Native Application Integrations | [PLANNED] | - | Blender, FFmpeg, Python, IDE adapters |
 | M20 | Distributed Image/3D Rendering | [PLANNED] | - | Blender tile/frame/sample rendering |
 | M21 | Distributed Video Rendering | [PLANNED] | - | FFmpeg frame distribution, assembly, encoding |
@@ -493,7 +493,43 @@ wails build -platform windows -clean
 
 ---
 
-## M15: Distributed Image/3D Rendering - PLANNED
+## M18: System-wide Automatic, Manual & Hybrid Distribution - COMPLETE
+
+### Delivered:
+
+- **Distribution Policy Engine** (`internal/distribution/engine.go`): Evaluates per-application policies against M17 compatibility/benefit intelligence; supports manual/automatic/hybrid global modes with per-application overrides, approval workflows, resource ceilings, network constraints, adapter/workload allow-lists, local execution preference, and priority
+- **Host Resource Protection** (`internal/distribution/host_protection.go`, `host_protection_windows.go`, `metrics.go`): CPU/memory/GPU reservations, foreground app detection via Windows API, adaptive throttle with hysteresis, local-worker-only scheduling throttling, config sanitization for NaN/Inf/out-of-bounds
+- **Network Monitoring & Awareness** (`internal/distribution/network.go`): Per-worker latency/bandwidth/packet-loss measurements, recency-weighted aggregation, staleness detection, transfer cost estimation with payload-size awareness, conservative defaults for unknown links, immediate first measurement on startup
+- **Network-Aware Scheduler Integration** (`internal/coordinator/scheduler.go`, `worker_capability.go`): Data-size-aware worker suitability scoring with network cost penalty, host protection throttle limited to `LocalWorkerID`, `CanScheduleWithNetwork` ordering by transfer cost, unhealthy-link exclusion (>500ms latency, >20% loss, cost >100)
+- **Dynamic Workload Rebalancing** (`internal/coordinator/rebalancer.go`): Overload, disconnect, network degradation, and host-pressure triggers; checkpointed-task moves with lease/fencing validation; destination capacity and health checks; approval workflow for low-benefit plans; background evaluation with mode-aware auto-execution
+- **Runtime Settings Persistence** (`internal/distribution/settings.go`, `internal/storage/sqlite.go`): `distribution_policies` and `distribution_settings` SQLite tables; `RuntimeSettings` loaded from DB on startup with config defaults; sanitization on load/save
+- **Wails Bindings** (`internal/desktop/app.go`, `service_distribution.go`, `distribution_dto.go`): 14 new typed DTOs and bound methods (mode, policies, evaluation, host protection, network health, rebalance status/evaluate/approve/cancel, activity); no `map[string]any` in public bindings
+- **Distribution Control Centre** (`desktop/frontend/src/pages/DistributionControl.tsx`): Six-section React page (Mode, Policies, Host Protection, Network Intelligence, Activity, Rebalancing) wired exclusively to real Wails APIs; live refresh, loading/error/empty states, no production mock data
+- **Lifecycle Integration** (`internal/desktop/service.go`): Composition-root construction, immediate host metrics population, periodic loops (5s host metrics, 60s policy evaluation, 30s network measurement, 30s rebalance), idempotent start/stop, clean shutdown ordering
+- **Architecture Fixes**: Import cycle resolved via dependency inversion through `internal/interfaces`; duplicate value types consolidated to single canonical definitions; SQLite temp DB lock fixes; throttle semantics hardened; rebalancer test fixtures cover all trigger/safety paths
+
+### Honest Limitations:
+
+- Manual mode is advisory: NEXUS records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
+- Actual offload execution depends on adapters; M18 provides policy/scheduling foundation; M19 adds native Blender/FFmpeg/Python integrations
+- Periodic network measurements derive conservative values from worker-reported load with jitter; real RTT/throughput probes pending
+- GPU utilization not sampled; reported as unavailable (-1) rather than inferred
+- Host protection is soft; informs scheduling only; no OS-level CPU affinity or hard memory limits
+- Automatic mode executes approval-required rebalance plans; operators wanting confirmation gate should use hybrid mode
+- Rebalancing only moves checkpointed/known-idempotent work; streaming/non-checkpointable tasks never migrated
+
+### Verification:
+
+- Frontend TypeScript compilation: PASS
+- Vite production build: PASS
+- Go build: PASS
+- Go tests: PASS (unit + integration)
+- Go vet: PASS
+- Wails production build: PASS
+
+---
+
+## M19: Native Application Integrations - PLANNED
 
 ### Phase A: Rendering Infrastructure
 - Renderer detection (Blender)
@@ -576,15 +612,15 @@ wails build -platform windows -clean
 
 ## Verification Checklist Per Milestone
 
-| Check | M5 | M6 | M7 | M8 | M9 | M10 | M11 | M12 | M13 | M14 |
-|-------|----|----|----|----|----|-----|-----|-----|-----|-----|
-| `go build ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
-| `go test ./tests/... -count=1` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
-| `go vet ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
-| Race tests | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | | |
-| Manual E2E | [DONE] | [DONE] | N/A | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
-| Docs updated | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | | |
-| Physical LAN test | [PENDING] | [PENDING] | N/A | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] | | |
+| Check | M5 | M6 | M7 | M8 | M9 | M10 | M11 | M12 | M13 | M14 | M15 | M16 | M17 | M18 |
+|-------|----|----|----|----|----|-----|-----|-----|-----|-----|-----|-----|-----|-----|
+| `go build ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] |
+| `go test ./tests/... -count=1` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] |
+| `go vet ./...` | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] |
+| Race tests | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] | [SKIP] |
+| Manual E2E | [DONE] | [DONE] | N/A | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] |
+| Docs updated | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] | [DONE] |
+| Physical LAN test | [PENDING] | [PENDING] | N/A | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] | [PENDING] |
 
 [SKIP] = Requires CGO (not available on Windows build env)  
 [PENDING] = Pending (requires 4 physical laptops)
@@ -593,35 +629,22 @@ wails build -platform windows -clean
 
 ## Next Actions
 
-### Immediate (M13 - Security, Permissions & Execution Isolation)
-1. TLS/mTLS for gRPC (certificate generation, rotation, verification)
-2. Dashboard authentication (API keys, session tokens, OAuth)
-3. Admin API (cluster management, user management, audit logs)
-4. Token rotation (automated expiry and renewal)
-5. Execution isolation (sandboxing, per-task resource limits, namespace separation)
-6. RBAC (role-based access control)
+### Immediate (M19 - Native Application Integrations)
+1. Blender adapter: Python API, render farm protocol, tile/frame/sample distribution
+2. FFmpeg adapter: Argument-parallel, filter graph splitting, frame distribution
+3. Python (PyTorch/TensorFlow) adapter: AI inference, data parallelism
+4. VS Code / JetBrains adapter: Build, test parallelization via Task API
 
-### Short-term (post-M13)
-1. Dynamic adapter plugin loading where safe (`.so`/`.dll` or out-of-process)
-2. Persist workload runtime metadata to resume aggregation after coordinator restart
-3. DAG-aware task scheduling so dependencies gate execution
-4. Asset distribution from coordinator cache to workers
-5. Physical LAN validation for M6/M11 with four laptops
+### Short-term (M20 - M22 Rendering & AI)
+1. Distributed 3D rendering (Blender): frame-based, tile-based, sample-based strategies
+2. Distributed video rendering: FFmpeg frame distribution, assembly, encoding
+3. Distributed AI workloads: independent inference, model management, feasibility investigation
 
-### Medium-term (M14 desktop, M15 discovery)
-1. Windows desktop app with Wails (tray, auto-start, installer, notifications)
-2. Windows application enumeration, process grouping, per-process metrics, GPU telemetry
-3. Host resource reservation for foreground applications
-
-### Long-term (M16 - M21)
-1. Windows desktop app with Wails (tray, auto-start, installer, notifications)
-2. Application & process discovery (M15)
-3. Workload intelligence & offloading compatibility (M16)
-4. System-wide automatic/manual/hybrid distribution (M17)
-5. Native application integrations: Blender, FFmpeg, Python, IDEs (M18)
-6. Distributed image/3D rendering (M19)
-7. Distributed video rendering (M20)
-8. Distributed AI workloads feasibility (M21)
+### Medium-term
+1. Complete M6 Physical LAN Validation with 4 laptops
+2. GPU telemetry integration for scheduling and host protection
+4. Active network RTT/throughput probes
+5. Adapter validation enforcement for all registered adapters
 
 ---
 
