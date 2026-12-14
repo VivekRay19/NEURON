@@ -614,15 +614,62 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - Unit tests + end-to-end integration test through two logical workers
 - Documentation: `docs/ADAPTER_SDK.md`, `docs/WORKLOAD_RUNTIME.md`, `docs/ADAPTER_DEVELOPMENT.md`
 
-### Upcoming Milestones
- 
+#### Milestone 13 - Security, Permissions & Execution Isolation ✅
+- TLS/mTLS for all remote gRPC and HTTP communication
+- mTLS worker identity with certificate-based authentication
+- Secure enrollment with PKI, CA, and certificate rotation
+- Dashboard authentication with session management and RBAC
+- Adapter trust/permission model with capability-based access
+- Execution isolation with resource limits (CPU, memory, disk, GPU)
+- Asset integrity verification with SHA-256 digests
+- Comprehensive audit logging with tamper-evident storage
+
+#### Milestone 14 - Windows Desktop App (Wails) ✅
+- Native Windows desktop application using Wails v2
+- Embedded coordinator/worker management
+- Real-time dashboard with WebSocket updates
+- System tray integration with start/stop controls
+- Single binary deployment with embedded assets
+
+#### Milestone 15 - Physical LAN Validation & Cluster Reliability ✅
+- Multi-machine LAN testing with 4+ nodes
+- Network partition handling and recovery
+- Coordinator high-availability patterns
+- Long-running stability validation (24h+)
+- Cross-platform worker compatibility (Windows/Linux)
+
+#### Milestone 16 - Application & Process Discovery ✅
+- Cross-platform process enumeration (Windows/Linux/macOS)
+- Application classification with 10+ categories
+- Adapter matching based on executable signatures
+- Real-time process monitoring with CPU/memory metrics
+- Discovery status and configuration APIs
+- Dashboard integration with discovered application list
+
+#### Milestone 17 - Workload Intelligence & Offloading Compatibility ✅
+- **Compatibility Engine**: Validates adapter capabilities, versions (SemVer), trust, resources, security, and runtime compatibility
+- **Worker Capability Reporting**: Workers report actual CPU, memory, disk, GPU (VRAM, compute capability), OS, arch, and adapter capabilities
+- **Decomposition Engine**: 10 strategies (batch, data parallel, tile/frame rendering, chunk, Monte Carlo, map-reduce, pipeline, model/pipeline parallel) with task generation, partitioning schemes, and aggregation methods
+- **Benefit Estimator**: Comprehensive offloading benefit estimation with speedup projections, overhead breakdown (communication, scheduling, serialization), break-even analysis, resource savings, cost estimates, and uncertainty quantification
+- **Scheduler Integration**: Compatibility-aware worker filtering, cluster capacity reporting, CanScheduleWorkload/GetCompatibleWorkers APIs
+- **Adapter SDK Extensions**: WorkloadMetadata for adapter validation, ResourceRequirements with GPU support, Min/Max adapter version constraints, Trusted flag, IsolationLevel
+- **Frontend Workload Intelligence Page**: Four-tab UI (Compatibility, Decomposition, Benefits, Execution Readiness) with real-time Wails bindings
+- **Documentation**: `docs/M17_WORKLOAD_COMPATIBILITY.md`, `docs/WORKLOAD_BENEFIT_ESTIMATION.md`
+
+### Completed Milestones (M13-M17)
+
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
 | M13 | Security, Permissions & Execution Isolation | ✅ Complete |
 | M14 | Windows Desktop App (Wails) | ✅ Complete |
 | M15 | Physical LAN Validation & Cluster Reliability | ✅ Complete |
 | M16 | Application & Process Discovery | ✅ Complete |
-| M17 | Workload Intelligence & Offloading Compatibility | 🟡 Planned |
+| M17 | Workload Intelligence & Offloading Compatibility | ✅ Complete |
+
+### Upcoming Milestones
+
+| Milestone | Objective | Status |
+|-----------|-----------|--------|
 | M18 | System-wide Automatic, Manual & Hybrid Distribution | 🟡 Planned |
 | M19 | Native Application Integrations (Blender, FFmpeg, etc.) | 🟡 Planned |
 | M20 | Distributed Image/3D Rendering | 🟡 Planned |

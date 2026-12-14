@@ -17,17 +17,18 @@ import (
 
 // Service is the desktop application service exposed to the frontend
 type Service struct {
-	ctx             context.Context
-	cancel          context.CancelFunc
-	coord           *coordinator.Server
-	setupManager    *setup.SetupManager
-	procManager     *process.ProcessManager
-	discoverySvc    *discovery.DiscoveryService
-	sessionMgr      *security.SessionManager
-	config          *Config
-	coordinatorProc *process.ProcessStatus
-	hostWorkerProc  *process.ProcessStatus
-	startTime       time.Time
+	ctx                 context.Context
+	cancel              context.CancelFunc
+	coord               *coordinator.Server
+	setupManager        *setup.SetupManager
+	procManager         *process.ProcessManager
+	discoverySvc        *discovery.MDNSDiscoveryService       // mDNS discovery
+	appDiscoverySvc     *discovery.AppDiscoveryService       // Application discovery
+	sessionMgr          *security.SessionManager
+	config              *Config
+	coordinatorProc     *process.ProcessStatus
+	hostWorkerProc      *process.ProcessStatus
+	startTime           time.Time
 }
 
 // NewService creates a new desktop service
@@ -35,126 +36,90 @@ func NewService(
 	coord *coordinator.Server,
 	setupManager *setup.SetupManager,
 	procManager *process.ProcessManager,
-	discoverySvc *discovery.DiscoveryService,
+	discoverySvc *discovery.MDNSDiscoveryService,
+	appDiscoverySvc *discovery.AppDiscoveryService,
 	sessionMgr *security.SessionManager,
 	config *Config,
 ) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{
-		ctx:          ctx,
-		cancel:       cancel,
-		coord:        coord,
-		setupManager: setupManager,
-		procManager:  procManager,
-		discoverySvc: discoverySvc,
-		sessionMgr:   sessionMgr,
-		config:       config,
-		startTime:    time.Now(),
+		ctx:              ctx,
+		cancel:           cancel,
+		coord:            coord,
+		setupManager:     setupManager,
+		procManager:      procManager,
+		discoverySvc:     discoverySvc,
+		appDiscoverySvc:  appDiscoverySvc,
+		sessionMgr:       sessionMgr,
+		config:           config,
+		startTime:        time.Now(),
 	}
 	return s
 }
 
 // GetApplicationStatus returns the overall application status
-func (s *Service) GetApplicationStatus() map[string]any {
+func (s *Service) GetApplicationStatus() ClusterStatusDTO {
 	clusterStatus := s.coord.GetClusterStatus()
 	workers := s.coord.GetWorkers()
 	jobs := s.coord.GetJobs()
 
-	onlineWorkers := 0
-	offlineWorkers := 0
-	totalSlots := int32(0)
-	availableSlots := int32(0)
-
-	for _, w := range workers {
-		if w["status"] == "ONLINE" {
-			onlineWorkers++
-		} else {
-			offlineWorkers++
-		}
-		if slots, ok := w["max_concurrent_tasks"].(int32); ok {
-			totalSlots += slots
-		}
-		if slots, ok := w["available_slots"].(int32); ok {
-			availableSlots += slots
-		}
+	coordState := "unknown"
+	if state, ok := clusterStatus["state"].(string); ok {
+		coordState = state
 	}
-
-	activeJobs := 0
-	completedJobs := 0
-	failedJobs := 0
-	for _, j := range jobs {
-		if status, ok := j["status"].(string); ok {
-			switch status {
-			case "RUNNING", "PENDING", "QUEUED":
-				activeJobs++
-			case "COMPLETED":
-				completedJobs++
-			case "FAILED":
-				failedJobs++
-			}
-		}
-	}
-
-	return map[string]any{
-		"version":           "0.13.0",
-		"uptime_seconds":    time.Since(s.startTime).Seconds(),
-		"cluster_name":      s.config.DatabasePath, // placeholder
-		"coordinator_state": clusterStatus,
-		"workers": map[string]any{
-			"online":  onlineWorkers,
-			"offline": offlineWorkers,
-			"total":   len(workers),
-		},
-		"slots": map[string]any{
-			"total":     totalSlots,
-			"available": availableSlots,
-		},
-		"jobs": map[string]any{
-			"active":    activeJobs,
-			"completed": completedJobs,
-			"failed":    failedJobs,
-			"total":     len(jobs),
-		},
-		"host_worker": map[string]any{
-			"enabled": s.config.HostWorkerEnabled,
-			"slots":   s.config.HostWorkerSlots,
-			"running": s.hostWorkerProc != nil && s.hostWorkerProc.Status == "running",
-		},
-		"coordinator": map[string]any{
-			"running": s.coordinatorProc != nil && s.coordinatorProc.Status == "running",
-			"pid":     0,
-		},
-	}
+	return toClusterStatusDTO(coordState, workers, jobs, s.config, s.coordinatorProc, s.hostWorkerProc, s.startTime.Format(time.RFC3339))
 }
 
 // GetClusterStatus returns the cluster status
-func (s *Service) GetClusterStatus() map[string]any {
-	return s.coord.GetClusterStatus()
+func (s *Service) GetClusterStatus() ClusterStatusDTO {
+	clusterStatus := s.coord.GetClusterStatus()
+	workers := s.coord.GetWorkers()
+	jobs := s.coord.GetJobs()
+
+	coordState := "unknown"
+	if state, ok := clusterStatus["state"].(string); ok {
+		coordState = state
+	}
+	return toClusterStatusDTO(coordState, workers, jobs, s.config, s.coordinatorProc, s.hostWorkerProc, s.startTime.Format(time.RFC3339))
 }
 
 // GetWorkers returns all registered workers
-func (s *Service) GetWorkers() []map[string]any {
-	return s.coord.GetWorkers()
+func (s *Service) GetWorkers() []WorkerDTO {
+	workers := s.coord.GetWorkers()
+	return toWorkerDTOs(workers)
 }
 
 // GetJobs returns all jobs
-func (s *Service) GetJobs() []map[string]any {
-	return s.coord.GetJobs()
+func (s *Service) GetJobs() []JobDTO {
+	jobs := s.coord.GetJobs()
+	return toJobDTOs(jobs)
 }
 
 // GetJob returns a specific job
-func (s *Service) GetJob(jobID string) (map[string]any, bool) {
-	return s.coord.GetJob(jobID)
+func (s *Service) GetJob(jobID string) (JobDTO, bool) {
+	job, ok := s.coord.GetJob(jobID)
+	if !ok {
+		return JobDTO{}, false
+	}
+	return toJobDTOs([]map[string]any{job})[0], true
 }
 
 // GetJobTasks returns all tasks for a job
-func (s *Service) GetJobTasks(jobID string) []map[string]any {
-	return s.coord.GetJobTasks(jobID)
+func (s *Service) GetJobTasks(jobID string) []TaskDTO {
+	tasks := s.coord.GetJobTasks(jobID)
+	return toTaskDTOs(tasks)
 }
 
 // SubmitJob submits a new job
-func (s *Service) SubmitJob(jobType string, config map[string]any, taskBatchSize int) (string, error) {
-	return s.coord.CreateJob(jobType, config, taskBatchSize)
+func (s *Service) SubmitJob(jobType string, config SubmitJobConfig, taskBatchSize int) (string, error) {
+	// Convert typed config to map for coordinator
+	configMap := map[string]any{
+		"priority":             config.Priority,
+		"share_weight":         config.ShareWeight,
+		"execution_constraints": config.ExecutionConstraints,
+		"metadata":             config.Metadata,
+	}
+	return s.coord.CreateJob(jobType, configMap, taskBatchSize)
 }
 
 // CancelJob cancels a job
@@ -163,30 +128,32 @@ func (s *Service) CancelJob(jobID string) error {
 }
 
 // GetAdapters returns all registered adapters
-func (s *Service) GetAdapters() []map[string]any {
+func (s *Service) GetAdapters() []AdapterDTO {
 	registered := s.coord.AdapterRegistry().ListAll()
-	result := make([]map[string]any, 0, len(registered))
+	result := make([]AdapterDTO, 0, len(registered))
 	for _, item := range registered {
-		result = append(result, map[string]any{
-			"id":                       item.Manifest.ID,
-			"name":                     item.Manifest.Name,
-			"version":                  item.Manifest.Version,
-			"description":              item.Manifest.Description,
-			"publisher":                item.Manifest.Publisher,
-			"enabled":                  item.Enabled,
-			"supports_discovery":       item.Manifest.SupportsDiscovery,
-			"supports_aggregation":     item.Manifest.SupportsAggregation,
-			"supports_checkpointing":   item.Manifest.SupportsCheckpointing,
-			"supported_workload_types": item.Manifest.SupportedWorkloadTypes,
-			"required_capabilities":    item.Manifest.RequiredCapabilities,
-			"registered_at":            item.RegisteredAt,
+		result = append(result, AdapterDTO{
+			ID:                       item.Manifest.ID,
+			Name:                     item.Manifest.Name,
+			Version:                  item.Manifest.Version,
+			Description:              item.Manifest.Description,
+			Publisher:                item.Manifest.Publisher,
+			Enabled:                  item.Enabled,
+			SupportsDiscovery:        item.Manifest.SupportsDiscovery,
+			SupportsAggregation:      item.Manifest.SupportsAggregation,
+			SupportsCheckpointing:    item.Manifest.SupportsCheckpointing,
+			SupportedWorkloadTypes:   item.Manifest.SupportedWorkloadTypes,
+			RequiredCapabilities:     item.Manifest.RequiredCapabilities,
+			RegisteredAt:             item.RegisteredAt.UnixMilli(),
+			Trusted:                  item.Enabled,
+			Permissions:              item.Manifest.RequiredCapabilities,
 		})
 	}
 	return result
 }
 
 // GetSecurityStatus returns the security status
-func (s *Service) GetSecurityStatus() map[string]any {
+func (s *Service) GetSecurityStatus() SecurityStatusDTO {
 	tlsEnabled := s.coord.GetTLSConfig() != nil
 	mtlsEnabled := s.config.RequireMTLS
 
@@ -231,24 +198,19 @@ func (s *Service) GetSecurityStatus() map[string]any {
 		})
 	}
 
-	return map[string]any{
-		"tls":           certInfo,
-		"workers":       workerCerts,
-		"adapters":      adapterTrust,
-		"audit_enabled": s.config.AuditLogPath != "",
-	}
+	return toSecurityStatusDTO(certInfo, workerCerts, adapterTrust, s.config.AuditLogPath != "")
 }
 
 // GetAuditEvents returns recent audit events
-func (s *Service) GetAuditEvents(limit int) []map[string]any {
+func (s *Service) GetAuditEvents(limit int) []AuditEventDTO {
 	if s.config.AuditLogPath == "" {
-		return []map[string]any{}
+		return []AuditEventDTO{}
 	}
 
 	// Read audit log file
 	data, err := os.ReadFile(s.config.AuditLogPath)
 	if err != nil {
-		return []map[string]any{}
+		return []AuditEventDTO{}
 	}
 
 	var events []map[string]any
@@ -264,11 +226,11 @@ func (s *Service) GetAuditEvents(limit int) []map[string]any {
 		}
 		events = append(events, event)
 	}
-	return events
+	return toAuditEventDTOs(events)
 }
 
 // GetActivity returns recent activity events
-func (s *Service) GetActivity(limit int) []map[string]any {
+func (s *Service) GetActivity(limit int) []ActivityEventDTO {
 	activities := s.coord.GetActivity(limit)
 	result := make([]map[string]any, len(activities))
 	for i, a := range activities {
@@ -279,17 +241,55 @@ func (s *Service) GetActivity(limit int) []map[string]any {
 			"timestamp": a.Timestamp,
 		}
 	}
-	return result
+	return toActivityEventDTOs(result)
+}
+
+// ProcessStatusDTO represents a process status for the frontend
+type ProcessStatusDTO struct {
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+	PID        int    `json:"pid"`
+	Status     string `json:"status"`
+	StartedAt  string `json:"started_at,omitempty"`
+	StoppedAt  string `json:"stopped_at,omitempty"`
+	Error      string `json:"error,omitempty"`
+	Config     map[string]string `json:"config,omitempty"`
+}
+
+// processStatusToDTO converts a process.ProcessStatus to DTO
+func processStatusToDTO(status *process.ProcessStatus) ProcessStatusDTO {
+	if status == nil {
+		return ProcessStatusDTO{}
+	}
+	var startedAt string
+	if status.StartedAt != nil {
+		startedAt = status.StartedAt.Format(time.RFC3339)
+	}
+	var stoppedAt string
+	if status.StoppedAt != nil {
+		stoppedAt = status.StoppedAt.Format(time.RFC3339)
+	}
+
+	return ProcessStatusDTO{
+		Name:      status.Name,
+		Type:      string(status.Type),
+		PID:       status.PID,
+		Status:    status.Status,
+		StartedAt: startedAt,
+		StoppedAt: stoppedAt,
+		Error:     status.Error,
+		Config:    status.Config,
+	}
 }
 
 // StartCoordinator starts the coordinator process
-func (s *Service) StartCoordinator(config map[string]string) (map[string]any, error) {
+func (s *Service) StartCoordinator(config map[string]string) (ProcessStatusDTO, error) {
 	proc, err := s.procManager.StartCoordinator(s.ctx, config)
 	if err != nil {
-		return nil, err
+		return ProcessStatusDTO{}, err
 	}
 	s.coordinatorProc = proc.GetStatusPtr()
-	return processStatusToMap(proc.GetStatusPtr()), nil
+	return processStatusToDTO(proc.GetStatusPtr()), nil
 }
 
 // StopCoordinator stops the coordinator process
@@ -301,9 +301,9 @@ func (s *Service) StopCoordinator() error {
 }
 
 // StartHostWorker starts the local host worker
-func (s *Service) StartHostWorker() (map[string]any, error) {
+func (s *Service) StartHostWorker() (ProcessStatusDTO, error) {
 	if !s.config.HostWorkerEnabled {
-		return nil, fmt.Errorf("host worker is disabled in settings")
+		return ProcessStatusDTO{}, fmt.Errorf("host worker is disabled in settings")
 	}
 
 	config := map[string]string{
@@ -317,10 +317,10 @@ func (s *Service) StartHostWorker() (map[string]any, error) {
 
 	proc, err := s.procManager.StartWorker(s.ctx, config)
 	if err != nil {
-		return nil, err
+		return ProcessStatusDTO{}, err
 	}
 	s.hostWorkerProc = proc.GetStatusPtr()
-	return processStatusToMap(proc.GetStatusPtr()), nil
+	return processStatusToDTO(proc.GetStatusPtr()), nil
 }
 
 // StopHostWorker stops the local host worker
@@ -329,96 +329,42 @@ func (s *Service) StopHostWorker() error {
 }
 
 // GetSettings returns the current settings
-func (s *Service) GetSettings() map[string]any {
-	return map[string]any{
-		"theme":                   s.config.Theme,
-		"start_minimized":         s.config.StartMinimized,
-		"auto_start":              s.config.AutoStart,
-		"close_to_tray":           s.config.CloseToTray,
-		"notifications":           s.config.Notifications,
-		"check_updates":           s.config.CheckUpdates,
-		"update_channel":          s.config.UpdateChannel,
-		"host_worker_enabled":     s.config.HostWorkerEnabled,
-		"host_worker_slots":       s.config.HostWorkerSlots,
-		"host_worker_task_types":  s.config.HostWorkerTaskTypes,
-		"host_worker_cpu_percent": s.config.HostWorkerCPUPercent,
-		"require_mtls":            s.config.RequireMTLS,
-		"insecure_dev_mode":       s.config.InsecureDevMode,
-	}
+func (s *Service) GetSettings() AppSettingsDTO {
+	return toAppSettingsDTO(s.config)
 }
 
 // SaveSettings saves the settings
-func (s *Service) SaveSettings(settings map[string]any) error {
-	if theme, ok := settings["theme"].(string); ok {
-		s.config.Theme = theme
-	}
-	if val, ok := settings["start_minimized"].(bool); ok {
-		s.config.StartMinimized = val
-	}
-	if val, ok := settings["auto_start"].(bool); ok {
-		s.config.AutoStart = val
-	}
-	if val, ok := settings["close_to_tray"].(bool); ok {
-		s.config.CloseToTray = val
-	}
-	if val, ok := settings["notifications"].(bool); ok {
-		s.config.Notifications = val
-	}
-	if val, ok := settings["check_updates"].(bool); ok {
-		s.config.CheckUpdates = val
-	}
-	if val, ok := settings["update_channel"].(string); ok {
-		s.config.UpdateChannel = val
-	}
-	if val, ok := settings["host_worker_enabled"].(bool); ok {
-		s.config.HostWorkerEnabled = val
-	}
-	if val, ok := settings["host_worker_slots"].(float64); ok {
-		s.config.HostWorkerSlots = int(val)
-	}
-	if val, ok := settings["host_worker_task_types"].(string); ok {
-		s.config.HostWorkerTaskTypes = val
-	}
-	if val, ok := settings["host_worker_cpu_percent"].(float64); ok {
-		s.config.HostWorkerCPUPercent = int(val)
-	}
-	if val, ok := settings["require_mtls"].(bool); ok {
-		s.config.RequireMTLS = val
-	}
-	if val, ok := settings["insecure_dev_mode"].(bool); ok {
-		s.config.InsecureDevMode = val
-	}
+func (s *Service) SaveSettings(settings AppSettingsDTO) error {
+	// Update config from settings
+	s.config.Theme = settings.Theme
+	s.config.StartMinimized = settings.StartMinimized
+	s.config.AutoStart = settings.AutoStart
+	s.config.CloseToTray = settings.CloseToTray
+	s.config.Notifications = settings.Notifications
+	s.config.CheckUpdates = settings.CheckUpdates
+	s.config.UpdateChannel = settings.UpdateChannel
+	s.config.HostWorkerEnabled = settings.HostWorkerEnabled
+	s.config.HostWorkerSlots = settings.HostWorkerSlots
+	s.config.HostWorkerTaskTypes = settings.HostWorkerTaskTypes
+	s.config.HostWorkerCPUPercent = settings.HostWorkerCpuPercent
+	s.config.RequireMTLS = settings.RequireMTLS
+	s.config.InsecureDevMode = settings.InsecureDevMode
 
 	return s.config.SaveConfig()
 }
 
 // CheckForUpdates checks for application updates
-func (s *Service) CheckForUpdates() (map[string]any, error) {
-	return map[string]any{
-		"current_version":  "0.13.0",
-		"latest_version":   "0.13.0",
-		"update_available": false,
-	}, nil
+func (s *Service) CheckForUpdates() (VersionInfoDTO, error) {
+	return toVersionInfoDTO(), nil
 }
 
 // GetDiscoveredCoordinators returns discovered coordinators via mDNS
-func (s *Service) GetDiscoveredCoordinators() []map[string]any {
+func (s *Service) GetDiscoveredCoordinators() []DiscoveredCoordinatorDTO {
 	if s.discoverySvc == nil {
-		return []map[string]any{}
+		return []DiscoveredCoordinatorDTO{}
 	}
 	coordinators := s.discoverySvc.GetDiscoveredCoordinators()
-	result := make([]map[string]any, len(coordinators))
-	for i, c := range coordinators {
-		result[i] = map[string]any{
-			"id":        c.ID,
-			"name":      c.Name,
-			"address":   c.Address,
-			"port":      c.Port,
-			"metadata":  c.Metadata,
-			"last_seen": c.LastSeen,
-		}
-	}
-	return result
+	return toDiscoveredCoordinatorDTOs(coordinators)
 }
 
 // JoinCluster joins an existing cluster
@@ -432,34 +378,35 @@ func (s *Service) CreateCluster(name string) error {
 }
 
 // GetDataDir returns the data directory
-func (s *Service) GetDataDir() string {
-	return s.config.DataDir
+func (s *Service) GetDataDir() StringResponse {
+	return StringResponse{Value: s.config.DataDir}
 }
 
 // GetConfigPath returns the config file path
-func (s *Service) GetConfigPath() string {
-	return GetConfigPath()
+func (s *Service) GetConfigPath() StringResponse {
+	return StringResponse{Value: GetConfigPath()}
 }
 
 // GetRuntimeDir returns the runtime directory
-func (s *Service) GetRuntimeDir() string {
-	return GetRuntimeDir()
+func (s *Service) GetRuntimeDir() StringResponse {
+	return StringResponse{Value: GetRuntimeDir()}
 }
 
 // GetVersion returns the application version
-func (s *Service) GetVersion() string {
-	return "0.13.0"
+func (s *Service) GetVersion() VersionInfoDTO {
+	return toVersionInfoDTO()
 }
 
 // GetPlatform returns the platform information
-func (s *Service) GetPlatform() string {
-	return runtime.GOOS + "/" + runtime.GOARCH
+func (s *Service) GetPlatform() StringResponse {
+	return StringResponse{Value: runtime.GOOS + "/" + runtime.GOARCH}
 }
 
 // Shutdown gracefully shuts down the service
-func (s *Service) Shutdown() {
+func (s *Service) Shutdown() BoolResponse {
 	s.cancel()
 	s.coord.Shutdown()
+	return BoolResponse{Value: true}
 }
 
 // Helper function to split lines
@@ -492,5 +439,323 @@ func processStatusToMap(status *process.ProcessStatus) map[string]any {
 		"stopped_at": status.StoppedAt,
 		"error":      status.Error,
 		"config":     status.Config,
+	}
+}
+
+// toClusterStatusDTO converts cluster status to DTO
+func toClusterStatusDTO(status string, workers []map[string]any, jobs []map[string]any, config *Config, coordinatorProc, hostWorkerProc *process.ProcessStatus, startTime string) ClusterStatusDTO {
+	onlineWorkers := 0
+	offlineWorkers := 0
+	totalSlots := int32(0)
+	availableSlots := int32(0)
+
+	for _, w := range workers {
+		if w["status"] == "ONLINE" {
+			onlineWorkers++
+		} else {
+			offlineWorkers++
+		}
+		if slots, ok := w["max_concurrent_tasks"].(int32); ok {
+			totalSlots += slots
+		}
+		if slots, ok := w["available_slots"].(int32); ok {
+			availableSlots += slots
+		}
+	}
+
+	activeJobs := 0
+	completedJobs := 0
+	failedJobs := 0
+	for _, j := range jobs {
+		if status, ok := j["status"].(string); ok {
+			switch status {
+			case "RUNNING", "PENDING", "QUEUED":
+				activeJobs++
+			case "COMPLETED":
+				completedJobs++
+			case "FAILED":
+				failedJobs++
+			}
+		}
+	}
+
+	var uptimeSeconds float64
+	if t, err := time.Parse(time.RFC3339, startTime); err == nil {
+		uptimeSeconds = time.Since(t).Seconds()
+	}
+
+	return ClusterStatusDTO{
+		ClusterName:       config.DatabasePath,
+		CoordinatorState:  status,
+		OnlineWorkers:     onlineWorkers,
+		OfflineWorkers:    offlineWorkers,
+		TotalSlots:        totalSlots,
+		AvailableSlots:    availableSlots,
+		ActiveJobs:        activeJobs,
+		CompletedJobs:     completedJobs,
+		FailedJobs:        failedJobs,
+		Version:           "0.16.0",
+		UptimeSeconds:     uptimeSeconds,
+		SecurityEnabled:   coordinatorProc != nil && coordinatorProc.Status == "running",
+		HostWorkerRunning: hostWorkerProc != nil && hostWorkerProc.Status == "running",
+	}
+}
+
+// toWorkerDTOs converts worker maps to DTOs
+func toWorkerDTOs(workers []map[string]any) []WorkerDTO {
+	result := make([]WorkerDTO, 0, len(workers))
+	for _, w := range workers {
+		dto := WorkerDTO{
+			WorkerID:           getString(w, "worker_id"),
+			Hostname:           getString(w, "hostname"),
+			CPUCores:           getInt(w, "cpu_cores"),
+			MaxConcurrentTasks: getInt32(w, "max_concurrent_tasks"),
+			Status:             getString(w, "status"),
+			LastHeartbeat:      getInt64(w, "last_heartbeat"),
+			AvailableSlots:     getInt32(w, "available_slots"),
+			ActiveTasks:        getInt32(w, "active_tasks"),
+			CPUUtilization:     getFloat64(w, "cpu_utilization"),
+			MemoryUtilization:  getFloat64(w, "memory_utilization"),
+			RegisteredAt:       getInt64(w, "registered_at"),
+			IsHostWorker:       getBool(w, "is_host_worker"),
+		}
+		result = append(result, dto)
+	}
+	return result
+}
+
+// toJobDTOs converts job maps to DTOs
+func toJobDTOs(jobs []map[string]any) []JobDTO {
+	result := make([]JobDTO, 0, len(jobs))
+	for _, j := range jobs {
+		dto := JobDTO{
+			JobID:          getString(j, "job_id"),
+			JobType:        getString(j, "job_type"),
+			Status:         getString(j, "status"),
+			Priority:       getInt(j, "priority"),
+			TotalTasks:     getInt(j, "total_tasks"),
+			CompletedTasks: getInt(j, "completed_tasks"),
+			FailedTasks:    getInt(j, "failed_tasks"),
+			CreatedAt:      getInt64(j, "created_at"),
+			CompletedAt:    getInt64Ptr(j, "completed_at"),
+		}
+		result = append(result, dto)
+	}
+	return result
+}
+
+// toTaskDTOs converts task maps to DTOs
+func toTaskDTOs(tasks []map[string]any) []TaskDTO {
+	result := make([]TaskDTO, 0, len(tasks))
+	for _, t := range tasks {
+		dto := TaskDTO{
+			TaskID:        getString(t, "task_id"),
+			JobID:         getString(t, "job_id"),
+			WorkerID:      getString(t, "worker_id"),
+			Status:        getString(t, "status"),
+			CreatedAt:     getInt64(t, "created_at"),
+			StartedAt:     getInt64Ptr(t, "started_at"),
+			CompletedAt:   getInt64Ptr(t, "completed_at"),
+			Retries:       getInt(t, "retries"),
+			Error:         getString(t, "error"),
+		}
+		result = append(result, dto)
+	}
+	return result
+}
+
+// toAdapterDTOs converts adapter maps to DTOs
+func toAdapterDTOs(adapters []map[string]any) []AdapterDTO {
+	result := make([]AdapterDTO, 0, len(adapters))
+	for _, a := range adapters {
+		dto := AdapterDTO{
+			ID:                   getString(a, "id"),
+			Name:                 getString(a, "name"),
+			Version:              getString(a, "version"),
+			Description:          getString(a, "description"),
+			Publisher:            getString(a, "publisher"),
+			Enabled:              getBool(a, "enabled"),
+			SupportsDiscovery:    getBool(a, "supports_discovery"),
+			SupportsAggregation:  getBool(a, "supports_aggregation"),
+			SupportsCheckpointing: getBool(a, "supports_checkpointing"),
+			SupportedWorkloadTypes: getStringSlice(a, "supported_workload_types"),
+			RequiredCapabilities:  getStringSlice(a, "required_capabilities"),
+			RegisteredAt:         getInt64(a, "registered_at"),
+			Trusted:              getBool(a, "trusted"),
+			Permissions:          getStringSlice(a, "permissions"),
+		}
+		result = append(result, dto)
+	}
+	return result
+}
+
+// toSecurityStatusDTO converts security status to DTO
+func toSecurityStatusDTO(certInfo map[string]any, workers []map[string]any, adapters []map[string]any, auditEnabled bool) SecurityStatusDTO {
+	dto := SecurityStatusDTO{
+		TLS: SecurityTLSConfigDTO{
+			Enabled: getBool(certInfo, "enabled"),
+			MTLS:    getBool(certInfo, "mtls"),
+			DevMode: getBool(certInfo, "dev_mode"),
+		},
+		AuditEnabled: auditEnabled,
+	}
+
+	for _, w := range workers {
+		dto.Workers = append(dto.Workers, SecurityWorkerInfoDTO{
+			WorkerID:     getString(w, "worker_id"),
+			Status:       getString(w, "status"),
+			CertVerified: getBool(w, "cert_verified"),
+		})
+	}
+
+	for _, a := range adapters {
+		dto.Adapters = append(dto.Adapters, SecurityAdapterInfoDTO{
+			ID:          getString(a, "id"),
+			Version:     getString(a, "version"),
+			Trusted:     getBool(a, "trusted"),
+			Permissions: getStringSlice(a, "permissions"),
+		})
+	}
+
+	return dto
+}
+
+// toAuditEventDTOs converts audit events to DTOs
+func toAuditEventDTOs(events []map[string]any) []AuditEventDTO {
+	result := make([]AuditEventDTO, 0, len(events))
+	for _, e := range events {
+		dto := AuditEventDTO{
+			Timestamp: getInt64(e, "timestamp"),
+			Level:     getString(e, "level"),
+			Component: getString(e, "component"),
+			Action:    getString(e, "action"),
+			Actor:     getString(e, "actor"),
+			Target:    getString(e, "target"),
+			Result:    getString(e, "result"),
+			Details:   getString(e, "details"),
+		}
+		result = append(result, dto)
+	}
+	return result
+}
+
+// toActivityEventDTOs converts activity events to DTOs
+func toActivityEventDTOs(activities []map[string]any) []ActivityEventDTO {
+	result := make([]ActivityEventDTO, 0, len(activities))
+	for _, a := range activities {
+		dto := ActivityEventDTO{
+			Timestamp: getInt64(a, "timestamp"),
+			Type:      getString(a, "kind"),
+			Title:     getString(a, "kind"),
+			Message:   getString(a, "message"),
+			Metadata:  getStringStringMap(a, "metadata"),
+		}
+		result = append(result, dto)
+	}
+	return result
+}
+
+// toDiscoveredCoordinatorDTOs converts discovered coordinators to DTOs
+func toDiscoveredCoordinatorDTOs(coordinators []*discovery.DiscoveredCoordinator) []DiscoveredCoordinatorDTO {
+	result := make([]DiscoveredCoordinatorDTO, 0, len(coordinators))
+	for _, c := range coordinators {
+		dto := DiscoveredCoordinatorDTO{
+			ID:       c.ID,
+			Name:     c.Name,
+			Address:  c.Address,
+			Port:     c.Port,
+			Metadata: c.Metadata,
+			LastSeen: c.LastSeen.Format(time.RFC3339),
+		}
+		result = append(result, dto)
+	}
+	return result
+}
+
+// toAppSettingsDTO converts config to settings DTO
+func toAppSettingsDTO(config *Config) AppSettingsDTO {
+	return AppSettingsDTO{
+		Theme:                  config.Theme,
+		StartMinimized:         config.StartMinimized,
+		AutoStart:              config.AutoStart,
+		CloseToTray:            config.CloseToTray,
+		Notifications:          config.Notifications,
+		CheckUpdates:           config.CheckUpdates,
+		UpdateChannel:          config.UpdateChannel,
+		HostWorkerEnabled:      config.HostWorkerEnabled,
+		HostWorkerSlots:        config.HostWorkerSlots,
+		HostWorkerTaskTypes:    config.HostWorkerTaskTypes,
+		HostWorkerCpuPercent:   config.HostWorkerCPUPercent,
+		RequireMTLS:            config.RequireMTLS,
+		InsecureDevMode:        config.InsecureDevMode,
+	}
+}
+
+// toAppConfigDTO returns config DTO
+func toAppConfigDTO(config *Config) AppConfigDTO {
+	return AppConfigDTO{
+		DataDir: config.DataDir,
+	}
+}
+
+func getInt32(m map[string]any, key string) int32 {
+	if v, ok := m[key].(int32); ok {
+		return v
+	}
+	if v, ok := m[key].(int); ok {
+		return int32(v)
+	}
+	if v, ok := m[key].(int64); ok {
+		return int32(v)
+	}
+	if v, ok := m[key].(float64); ok {
+		return int32(v)
+	}
+	return 0
+}
+
+func getInt64Ptr(m map[string]any, key string) *int64 {
+	if v, ok := m[key]; ok && v != nil {
+		val := getInt64(m, key)
+		return &val
+	}
+	return nil
+}
+
+func getStringMap(m map[string]any, key string) map[string]any {
+	if v, ok := m[key].(map[string]any); ok {
+		return v
+	}
+	if v, ok := m[key].(map[string]string); ok {
+		result := make(map[string]any, len(v))
+		for k, val := range v {
+			result[k] = val
+		}
+		return result
+	}
+	return nil
+}
+
+func getStringStringMap(m map[string]any, key string) map[string]string {
+	if v, ok := m[key].(map[string]string); ok {
+		return v
+	}
+	if v, ok := m[key].(map[string]any); ok {
+		result := make(map[string]string, len(v))
+		for k, val := range v {
+			if s, ok := val.(string); ok {
+				result[k] = s
+			}
+		}
+		return result
+	}
+	return nil
+}
+
+// toVersionInfoDTO returns version info DTO
+func toVersionInfoDTO() VersionInfoDTO {
+	return VersionInfoDTO{
+		Version: "0.16.0",
+		Platform: "windows/amd64",
 	}
 }

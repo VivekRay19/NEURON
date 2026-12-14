@@ -40,6 +40,16 @@ type Worker struct {
 	CPUUtilization    float64
 	MemoryUtilization float64
 	RegisteredAt      time.Time
+	// Extended capability fields (from worker registration/heartbeat)
+	TotalMemoryBytes   int64
+	AvailableMemoryBytes int64
+	TotalDiskBytes     int64
+	AvailableDiskBytes int64
+	OS                 string
+	Arch               string
+	GPUs               []*v1.GPUInfo
+	SupportedWorkloadTypes []string
+	AdapterCapabilities  []*v1.AdapterCapability
 	mu                sync.RWMutex
 }
 
@@ -274,6 +284,15 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 			ActiveLeaseIDs:     make(map[string]bool),
 			RegisteredAt:       now,
 			LastHeartbeat:      now,
+			TotalMemoryBytes:   req.TotalMemoryBytes,
+			AvailableMemoryBytes: req.TotalMemoryBytes,
+			TotalDiskBytes:     req.TotalDiskBytes,
+			AvailableDiskBytes: req.TotalDiskBytes,
+			OS:                 req.Os,
+			Arch:               req.Arch,
+			GPUs:               req.Gpus,
+			SupportedWorkloadTypes: req.SupportedWorkloadTypes,
+			AdapterCapabilities:    req.AdapterCapabilities,
 		}
 		worker.availableSlots.Store(req.MaxConcurrentTasks)
 		fmt.Printf("RegisterWorker: worker=%s created with AvailableSlots=%d\n", req.WorkerId, req.MaxConcurrentTasks)
@@ -289,6 +308,10 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 			Str("hostname", req.Hostname).
 			Int32("cpu_cores", req.CpuCores).
 			Int32("slots", req.MaxConcurrentTasks).
+			Int64("memory_bytes", req.TotalMemoryBytes).
+			Int64("disk_bytes", req.TotalDiskBytes).
+			Str("os", req.Os).
+			Str("arch", req.Arch).
 			Msg("Worker registered")
 	} else {
 		// Update existing worker. Preserve active task/lease tracking so a
@@ -303,6 +326,30 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 			worker.setAvailableSlots(0)
 		}
 		worker.LastHeartbeat = now
+		// Update capability fields
+		if req.TotalMemoryBytes > 0 {
+			worker.TotalMemoryBytes = req.TotalMemoryBytes
+			worker.AvailableMemoryBytes = req.TotalMemoryBytes
+		}
+		if req.TotalDiskBytes > 0 {
+			worker.TotalDiskBytes = req.TotalDiskBytes
+			worker.AvailableDiskBytes = req.TotalDiskBytes
+		}
+		if req.Os != "" {
+			worker.OS = req.Os
+		}
+		if req.Arch != "" {
+			worker.Arch = req.Arch
+		}
+		if len(req.Gpus) > 0 {
+			worker.GPUs = req.Gpus
+		}
+		if len(req.SupportedWorkloadTypes) > 0 {
+			worker.SupportedWorkloadTypes = req.SupportedWorkloadTypes
+		}
+		if len(req.AdapterCapabilities) > 0 {
+			worker.AdapterCapabilities = req.AdapterCapabilities
+		}
 		worker.mu.Unlock()
 
 		if err := r.updateWorker(worker); err != nil {
@@ -347,6 +394,22 @@ func (r *WorkerRegistry) Heartbeat(ctx context.Context, req *v1.HeartbeatRequest
 	worker.setAvailableSlots(req.AvailableSlots)
 	worker.CPUUtilization = req.CpuUtilization
 	worker.MemoryUtilization = req.MemoryUtilization
+
+	// Update available memory/disk from heartbeat if provided
+	if req.AvailableMemoryBytes > 0 {
+		worker.AvailableMemoryBytes = req.AvailableMemoryBytes
+	}
+	if req.AvailableDiskBytes > 0 {
+		worker.AvailableDiskBytes = req.AvailableDiskBytes
+	}
+	// Update GPU info if provided
+	if len(req.Gpus) > 0 {
+		worker.GPUs = req.Gpus
+	}
+	// Update adapter capabilities if provided
+	if len(req.AdapterCapabilities) > 0 {
+		worker.AdapterCapabilities = req.AdapterCapabilities
+	}
 
 	// Update active tasks and leases
 	worker.ActiveTaskIDs = make(map[string]bool, len(req.ActiveTaskIds))
@@ -631,9 +694,10 @@ func (r *WorkerRegistry) persistWorker(w *Worker) error {
 	defer w.mu.RUnlock()
 
 	_, err := r.server.db.Exec(`
-		INSERT OR REPLACE INTO workers (worker_id, hostname, cpu_cores, max_concurrent_tasks, status, last_heartbeat, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`, w.ID, w.Hostname, w.CPUCores, w.MaxConcurrentTasks, w.Status, w.LastHeartbeat.UnixMilli(), w.RegisteredAt.UnixMilli())
+		INSERT OR REPLACE INTO workers (worker_id, hostname, cpu_cores, max_concurrent_tasks, status, last_heartbeat, created_at, total_memory_bytes, total_disk_bytes, os, arch)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, w.ID, w.Hostname, w.CPUCores, w.MaxConcurrentTasks, w.Status, w.LastHeartbeat.UnixMilli(), w.RegisteredAt.UnixMilli(),
+		w.TotalMemoryBytes, w.TotalDiskBytes, w.OS, w.Arch)
 
 	return err
 }
@@ -644,8 +708,8 @@ func (r *WorkerRegistry) updateWorker(w *Worker) error {
 	defer w.mu.RUnlock()
 
 	_, err := r.server.db.Exec(`
-		UPDATE workers SET hostname=?, cpu_cores=?, max_concurrent_tasks=?, status=?, last_heartbeat=? WHERE worker_id=?
-	`, w.Hostname, w.CPUCores, w.MaxConcurrentTasks, w.Status, w.LastHeartbeat.UnixMilli(), w.ID)
+		UPDATE workers SET hostname=?, cpu_cores=?, max_concurrent_tasks=?, status=?, last_heartbeat=?, total_memory_bytes=?, total_disk_bytes=?, os=?, arch=? WHERE worker_id=?
+	`, w.Hostname, w.CPUCores, w.MaxConcurrentTasks, w.Status, w.LastHeartbeat.UnixMilli(), w.TotalMemoryBytes, w.TotalDiskBytes, w.OS, w.Arch, w.ID)
 
 	return err
 }
@@ -653,7 +717,7 @@ func (r *WorkerRegistry) updateWorker(w *Worker) error {
 // LoadWorkers loads workers from the database on startup.
 func (r *WorkerRegistry) LoadWorkers() error {
 	rows, err := r.server.db.Query(`
-		SELECT worker_id, hostname, cpu_cores, max_concurrent_tasks, status, last_heartbeat, created_at
+		SELECT worker_id, hostname, cpu_cores, max_concurrent_tasks, status, last_heartbeat, created_at, total_memory_bytes, total_disk_bytes, os, arch
 		FROM workers
 	`)
 	if err != nil {
@@ -665,8 +729,10 @@ func (r *WorkerRegistry) LoadWorkers() error {
 		var w Worker
 		var status string
 		var lastHeartbeat, createdAt int64
+		var totalMemoryBytes, totalDiskBytes int64
+		var os, arch string
 
-		if err := rows.Scan(&w.ID, &w.Hostname, &w.CPUCores, &w.MaxConcurrentTasks, &status, &lastHeartbeat, &createdAt); err != nil {
+		if err := rows.Scan(&w.ID, &w.Hostname, &w.CPUCores, &w.MaxConcurrentTasks, &status, &lastHeartbeat, &createdAt, &totalMemoryBytes, &totalDiskBytes, &os, &arch); err != nil {
 			return err
 		}
 
@@ -676,6 +742,12 @@ func (r *WorkerRegistry) LoadWorkers() error {
 		w.ActiveTaskIDs = make(map[string]bool)
 		w.ActiveLeaseIDs = make(map[string]bool)
 		w.setAvailableSlots(w.MaxConcurrentTasks)
+		w.TotalMemoryBytes = totalMemoryBytes
+		w.AvailableMemoryBytes = totalMemoryBytes
+		w.TotalDiskBytes = totalDiskBytes
+		w.AvailableDiskBytes = totalDiskBytes
+		w.OS = os
+		w.Arch = arch
 
 		// Mark as offline on startup
 		w.Status = WorkerStatusOffline

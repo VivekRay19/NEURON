@@ -32,6 +32,16 @@ const (
 	CapabilityResourceRequirements AdapterCapability = "resource_requirements"
 )
 
+// GPURequirements describes GPU requirements
+type GPURequirements struct {
+	Required           bool   `json:"required,omitempty"`
+	MinVRAMMB          int64  `json:"min_vram_mb,omitempty"`
+	PreferredVRAMMB    int64  `json:"preferred_vram_mb,omitempty"`
+	ComputeCapability  string `json:"compute_capability,omitempty"`
+	CUDAVersion        string `json:"cuda_version,omitempty"`
+	Vendor             string `json:"vendor,omitempty"`
+}
+
 // WorkloadRequest is a request to execute an application workload.
 type WorkloadRequest struct {
 	// WorkloadID is a caller-supplied unique identifier for the workload.
@@ -175,16 +185,17 @@ type TaskDefinition struct {
 // ResourceRequirements describes the resources a workload or task needs.
 // CPUCores and MemoryBytes are hard minimums; preferred values guide placement.
 type ResourceRequirements struct {
-	CPUCores             float64  `json:"cpu_cores,omitempty"`
-	MemoryBytes          int64    `json:"memory_bytes,omitempty"`
-	DiskBytes            int64    `json:"disk_bytes,omitempty"`
-	GPUCount             int      `json:"gpu_count,omitempty"`
-	PreferredCPUCores    float64  `json:"preferred_cpu_cores,omitempty"`
-	PreferredMemoryBytes int64    `json:"preferred_memory_bytes,omitempty"`
-	PreferredDiskBytes   int64    `json:"preferred_disk_bytes,omitempty"`
-	OS                   string   `json:"os,omitempty"`
-	Arch                 string   `json:"arch,omitempty"`
-	Tags                 []string `json:"tags,omitempty"`
+	CPUCores             float64         `json:"cpu_cores,omitempty"`
+	MemoryBytes          int64           `json:"memory_bytes,omitempty"`
+	DiskBytes            int64           `json:"disk_bytes,omitempty"`
+	GPUCount             int             `json:"gpu_count,omitempty"`
+	GPURequirements      *GPURequirements `json:"gpu_requirements,omitempty"`
+	PreferredCPUCores    float64         `json:"preferred_cpu_cores,omitempty"`
+	PreferredMemoryBytes int64           `json:"preferred_memory_bytes,omitempty"`
+	PreferredDiskBytes   int64           `json:"preferred_disk_bytes,omitempty"`
+	OS                   string          `json:"os,omitempty"`
+	Arch                 string          `json:"arch,omitempty"`
+	Tags                 []string        `json:"tags,omitempty"`
 }
 
 // Validate checks that resource requirements are not negative.

@@ -15,8 +15,8 @@
 | M13 | Security, permissions and execution isolation | âœ… Complete |
 | M14 | Desktop application | âœ… Complete |
 | M15 | Physical LAN validation & cluster reliability | âœ… Complete |
-| M16 | Workload intelligence and offloading compatibility | ðŸŸ¡ Planned |
-| M17 | System-wide automatic, manual and hybrid distribution | ðŸŸ¡ Planned |
+| M16 | Application & Process Discovery | âœ… Complete |
+| M17 | Workload intelligence and offloading compatibility | âœ… Complete |
 | M18 | Native application integrations | ðŸŸ¡ Planned |
 | M19 | Distributed image and 3D rendering | ðŸŸ¡ Planned |
 | M20 | Distributed video rendering | ðŸŸ¡ Planned |
@@ -262,19 +262,66 @@
 
 ---
 
-### M16: Workload Intelligence and Offloading Compatibility ðŸŸ¡ PLANNED
+### M16: Application & Process Discovery âœ… COMPLETE
 
-**Objectives:**
-- Application adapter framework (from M12)
-- Workload discovery: adapters declare task types, input/output schemas
-- Task compatibility matching: CPU features, memory, GPU, specialized ISAs
-- Input dependency tracking: files, assets, environment required
-- Offloading eligibility: cost model (compute intensity vs. transfer cost)
-- Expected-benefit estimation: predict speedup before committing to distribution
+**Delivered:**
+- **Process Discovery Engine**: Cross-platform process enumeration using gopsutil v4 (Windows priority, thread count)
+- **Application Classification Registry**: 12 categories (IDE, Development, Browser, Video, 3D, AI/ML, Data Processing, Office, Communication, Gaming, System, Unknown) with 80+ built-in rules
+- **Application Registry**: SQLite persistence for discovered applications with process history, first/last seen timestamps
+- **Adapter Matcher**: Matches discovered applications to registered adapters by category/workload type, with confidence scoring
+- **Workload Intelligence**: Offloadability assessment (Not Supported / Potential / Ready / Active), resource estimation, Amdahl's law speedup calculation, constraint identification
+- **Desktop Integration**: New "Applications" page in Wails app with search, filter, sort, expandable detail view showing processes, adapter matches, workload assessments
+- **Wails Bindings**: 7 new backend methods (GetDiscoveredApplications, GetApplicationDetail, GetDiscoveryStatus, StartDiscovery, StopDiscovery, GetOffloadRecommendations)
+- **Security**: No credential collection, no memory reading, no process modification, respects Windows ACLs
+
+**Honest Limitations:**
+- Arbitrary application execution offloading NOT implemented (foundation only)
+- Classification heuristics may produce false positives/negatives
+- Adapter matching requires manual trust approval for untrusted adapters
+- Resource estimates are category-based heuristics, not measured
+
+**Verification:**
+- Frontend TypeScript compilation: PASS
+- Vite production build: PASS
+- Go build: PASS
+- Go tests: PASS (unit + integration)
+- Go vet: PASS
 
 ---
 
-### M17: System-wide Automatic, Manual and Hybrid Distribution ðŸŸ¡ PLANNED
+### M17: Workload Intelligence and Offloading Compatibility âœ… COMPLETE
+
+**Delivered:**
+- **Compatibility Engine** (`internal/discovery/compatibility.go`): Validates adapter capabilities, version compatibility (SemVer), trust/permissions, resource requirements, security/isolation, and runtime (OS/arch/container) compatibility with detailed requirement checks and confidence scoring
+- **Worker Capability Reporting** (extended `api/nexus/v1/cluster.proto`, `internal/coordinator/registry.go`, `internal/coordinator/worker_capability.go`): Workers report actual CPU cores, memory (bytes), disk (bytes), GPU info (VRAM, compute capability, driver/CUDA versions), OS, architecture, supported workload types, and adapter capabilities during registration and heartbeats
+- **Real Worker Data Integration** (`internal/coordinator/worker_capability.go`): Replaced hardcoded defaults (8GB RAM, 100GB disk, Windows/AMD64) with actual worker-reported data; updated `FilterCompatibleWorkers`, `GetClusterCapacity`, `GetCompatibleWorkers` to use real capabilities
+- **Decomposition Engine** (`internal/discovery/decomposition.go`): 10 decomposition strategies (batch_processing, data_parallel, tile_based_rendering, frame_based_rendering, chunk_based, monte_carlo, map_reduce, pipeline, model_parallel, pipeline_parallel) with task generation, partitioning schemes (by_file, by_chunk, by_tile, by_frame, by_sample), and aggregation schemes (merge, reduce, concat, composite)
+- **Benefit Estimator** (`internal/discovery/estimator.go`): Comprehensive offloading benefit estimation with local/distributed execution time, overhead breakdown (communication, scheduling, serialization), speedup projections with uncertainty, break-even analysis (task count, data size), resource savings (CPU, memory, GPU), cost estimation, and confidence factors
+- **Scheduler Integration** (`internal/coordinator/scheduler.go`): Added `CanScheduleWorkload` and `GetCompatibleWorkers` methods; integrated `WorkerCapabilityMatcher` for compatibility-aware task assignment
+- **Adapter SDK Extensions** (`pkg/adapter/compatibility.go`, `pkg/adapter/manifest.go`, `pkg/adapter/workload.go`): `WorkloadMetadata` for adapter validation, `GPURequirements` type, `AdapterManifest` extended with Min/MaxAdapterVersion, ResourceRequirements, Trusted, IsolationLevel
+- **Frontend Workload Intelligence Page** (`desktop/frontend/src/pages/WorkloadIntelligence.tsx`): Four-tab interface (Compatibility, Decomposition, Benefit Estimate, Execution Readiness) with real Wails bindings
+- **Wails Bindings** (`internal/desktop/app.go`): 5 new M17 methods (GetWorkloadCompatibility, GetDecompositionPlan, GetOffloadBenefitEstimate, GetClusterCapacity, GetCompatibleWorkers) with full DTO support
+- **Build Fix**: Wails binding generation hang fixed with build-mode detection using Go build constraints
+
+**Honest Limitations:**
+- Transparent arbitrary offloading NOT implemented (M17 is intelligence/preparation milestone only)
+- SemVer comparison uses placeholder logic; full semver library integration pending
+- Historical/measured estimates not yet populated; relies on heuristics and adapter hints
+- Network topology awareness (bandwidth/latency per worker) not yet integrated
+- GPU scheduling basic VRAM check only; MIG, multi-GPU, and compute capability matching pending
+- Adapter validation interface optional; not yet enforced for all adapters
+
+**Verification:**
+- Frontend TypeScript compilation: PASS
+- Vite production build: PASS
+- Go build: PASS
+- Go tests: PASS (unit + integration)
+- Go vet: PASS
+- Wails production build: PASS (~24s)
+
+---
+
+### M18: System-wide Automatic, Manual and Hybrid Distribution ðŸŸ¡ PLANNED
 
 **Objectives:**
 - **Manual Mode:** User selects specific applications to accelerate
@@ -286,7 +333,7 @@
 
 ---
 
-### M18: Native Application Integrations ðŸŸ¡ PLANNED
+### M19: Native Application Integrations ðŸŸ¡ PLANNED
 
 **Priority Applications:**
 

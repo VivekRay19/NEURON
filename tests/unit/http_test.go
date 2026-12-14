@@ -61,7 +61,7 @@ func TestHTTPTemplateRendering(t *testing.T) {
 
 	setupManager := setup.NewSetupManager()
 	procManager := process.NewProcessManager()
-	discoverySvc := discovery.NewDiscoveryService("test-coordinator", 50051)
+	discoverySvc := discovery.NewMDNSDiscoveryService("test-coordinator", 50051)
 	sessionMgr := security.NewSessionManager(24*time.Hour, false)
 
 	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr)

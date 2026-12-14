@@ -344,9 +344,9 @@ func (a *App) GetJobTasks(jobID string) []TaskDTO {
 	return a.service.GetJobTasks(jobID)
 }
 
-// func (a *App) SubmitJob(jobType string, config SubmitJobConfig, taskBatchSize int) (string, error) {
-// 	return a.service.SubmitJob(jobType, config, taskBatchSize)
-// }
+func (a *App) SubmitJob(jobType string, config SubmitJobConfig, taskBatchSize int) (string, error) {
+	return a.service.SubmitJob(jobType, config, taskBatchSize)
+}
 
 func (a *App) CancelJob(jobID string) error {
 	return a.service.CancelJob(jobID)

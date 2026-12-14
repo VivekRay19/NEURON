@@ -21,5 +21,6 @@
     }
   },
   "include": ["src"],
+  "exclude": ["wailsjs"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

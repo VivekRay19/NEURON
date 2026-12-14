@@ -33,7 +33,7 @@ func newDashboardTestServer(t *testing.T) (*httptest.Server, *coordinator.Server
 
 	setupManager := setup.NewSetupManager()
 	procManager := process.NewProcessManager()
-	discoverySvc := discovery.NewDiscoveryService("test-coordinator", 50051)
+	discoverySvc := discovery.NewMDNSDiscoveryService("test-coordinator", 50051)
 	sessionMgr := security.NewSessionManager(24*time.Hour, false)
 
 	// Create a test admin user

@@ -20,6 +20,12 @@ type AdapterManifest struct {
 	// Version is the adapter's semantic version (e.g., "1.0.0").
 	Version string `json:"version"`
 
+	// MinAdapterVersion is the minimum adapter version required by the workload.
+	MinAdapterVersion string `json:"min_adapter_version,omitempty"`
+
+	// MaxAdapterVersion is the maximum adapter version supported by the workload.
+	MaxAdapterVersion string `json:"max_adapter_version,omitempty"`
+
 	// APIVersion is the NEXUS adapter API version this adapter was built against.
 	APIVersion int `json:"api_version"`
 
@@ -46,6 +52,15 @@ type AdapterManifest struct {
 
 	// RequiredPermissions lists permissions needed by the adapter.
 	RequiredPermissions []string `json:"required_permissions,omitempty"`
+
+	// ResourceRequirements describes the default resource requirements for this adapter.
+	ResourceRequirements *ResourceRequirements `json:"resource_requirements,omitempty"`
+
+	// Trusted indicates if this adapter is trusted (signed/verified).
+	Trusted bool `json:"trusted,omitempty"`
+
+	// IsolationLevel specifies the required isolation level.
+	IsolationLevel string `json:"isolation_level,omitempty"`
 
 	// ConfigSchema is a JSON Schema document describing the adapter's configuration.
 	ConfigSchema string `json:"config_schema,omitempty"`

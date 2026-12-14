@@ -132,7 +132,7 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 
 	setupManager := setup.NewSetupManager()
 	procManager := process.NewProcessManager()
-	discoverySvc := discovery.NewDiscoveryService("adapter-test", 50051)
+	discoverySvc := discovery.NewMDNSDiscoveryService("adapter-test", 50051)
 	sessionMgr := security.NewSessionManager(24*time.Hour, false)
 	// Create a test admin user
 	_, err = sessionMgr.CreateUser("admin", "admin12345678", security.RoleAdmin)

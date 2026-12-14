@@ -35,6 +35,33 @@ message RegisterWorkerRequest {
   int32 cpu_cores = 3;
   int32 max_concurrent_tasks = 4;
   string auth_token = 5;
+  // System information
+  int64 total_memory_bytes = 6;
+  int64 total_disk_bytes = 7;
+  string os = 8;
+  string arch = 9;
+  // GPU information
+  repeated GPUInfo gpus = 10;
+  // Supported workload types and adapters
+  repeated string supported_workload_types = 11;
+  repeated AdapterCapability adapter_capabilities = 12;
+}
+
+message GPUInfo {
+  int32 device_id = 1;
+  string name = 2;
+  int64 vram_bytes = 3;
+  string compute_capability = 4;
+  string driver_version = 5;
+  string cuda_version = 6;
+}
+
+message AdapterCapability {
+  string adapter_id = 1;
+  string adapter_name = 2;
+  repeated string supported_workload_types = 3;
+  bool enabled = 4;
+  bool trusted = 5;
 }
 
 message RegisterWorkerResponse {
@@ -52,6 +79,11 @@ message HeartbeatRequest {
   double cpu_utilization = 5;
   double memory_utilization = 6;
   int64 timestamp = 7;
+  // Optional capability updates (sent periodically)
+  int64 available_memory_bytes = 8;
+  int64 available_disk_bytes = 9;
+  repeated GPUInfo gpus = 10;
+  repeated AdapterCapability adapter_capabilities = 11;
 }
 
 message HeartbeatResponse {

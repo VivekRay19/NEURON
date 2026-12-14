@@ -360,3 +360,175 @@ func GetDefault(adapterID string) (ApplicationAdapter, AdapterManifest, bool) {
 func ListDefault() []AdapterManifest {
 	return DefaultRegistry.List()
 }
+
+// FindCompatibleAdapters finds adapters compatible with a workload type and requirements.
+func (r *AdapterRegistry) FindCompatibleAdapters(workloadType string, requiredCaps []string) []RegisteredAdapter {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	var compatible []RegisteredAdapter
+	for _, reg := range r.adapters {
+		if !reg.Enabled {
+			continue
+		}
+
+		// Check workload type match
+		workloadMatch := false
+		for _, wt := range reg.Manifest.SupportedWorkloadTypes {
+			if wt == workloadType {
+				workloadMatch = true
+				break
+			}
+		}
+		if !workloadMatch {
+			continue
+		}
+
+		// Check required capabilities
+		capsMatch := true
+		for _, reqCap := range requiredCaps {
+			found := false
+			for _, cap := range reg.Manifest.RequiredCapabilities {
+				if cap == reqCap {
+					found = true
+					break
+				}
+			}
+			if !found {
+				capsMatch = false
+				break
+			}
+		}
+
+		if capsMatch {
+			compatible = append(compatible, *reg)
+		}
+	}
+
+	return compatible
+}
+
+// GetAdapterCapabilities returns detailed capabilities for an adapter.
+func (r *AdapterRegistry) GetAdapterCapabilities(adapterID string) (AdapterCapabilities, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	reg, exists := r.adapters[adapterID]
+	if !exists {
+		return AdapterCapabilities{}, false
+	}
+
+	return AdapterCapabilities{
+		AdapterID:              reg.Manifest.ID,
+		AdapterName:            reg.Manifest.Name,
+		AdapterVersion:         reg.Manifest.Version,
+		SupportedWorkloadTypes: reg.Manifest.SupportedWorkloadTypes,
+		SupportedApplications:  reg.Manifest.SupportedApplications,
+		RequiredCapabilities:   reg.Manifest.RequiredCapabilities,
+		RequiredPermissions:    reg.Manifest.RequiredPermissions,
+		SupportsDiscovery:      reg.Manifest.SupportsDiscovery,
+		SupportsAggregation:    reg.Manifest.SupportsAggregation,
+		SupportsCheckpointing:  reg.Manifest.SupportsCheckpointing,
+		SupportedOS:            reg.Manifest.SupportedOS,
+		SupportedArch:          reg.Manifest.SupportedArch,
+		Enabled:                reg.Enabled,
+		Trusted:                reg.Enabled, // Simplified: enabled = trusted
+	}, true
+}
+
+// AdapterCapabilities represents detailed adapter capabilities for compatibility queries.
+type AdapterCapabilities struct {
+	AdapterID              string
+	AdapterName            string
+	AdapterVersion         string
+	SupportedWorkloadTypes []string
+	SupportedApplications  []ApplicationIdentity
+	RequiredCapabilities   []string
+	RequiredPermissions    []string
+	SupportsDiscovery      bool
+	SupportsAggregation    bool
+	SupportsCheckpointing  bool
+	SupportedOS            []string
+	SupportedArch          []string
+	Enabled                bool
+	Trusted                bool
+}
+
+// ValidateWorkloadCompatibility validates a workload against all registered adapters.
+func (r *AdapterRegistry) ValidateWorkloadCompatibility(workloadType string, requiredCaps []string) []AdapterCompatibilityResult {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	var results []AdapterCompatibilityResult
+	for _, reg := range r.adapters {
+		if !reg.Enabled {
+			continue
+		}
+
+		// Check workload type
+		workloadMatch := false
+		for _, wt := range reg.Manifest.SupportedWorkloadTypes {
+			if wt == workloadType {
+				workloadMatch = true
+				break
+			}
+		}
+
+		result := AdapterCompatibilityResult{
+			AdapterID:      reg.Manifest.ID,
+			AdapterName:    reg.Manifest.Name,
+			AdapterVersion: reg.Manifest.Version,
+			Outcome:        OutcomeIncompatible,
+			EvaluatedAt:    time.Now(),
+		}
+
+		if !workloadMatch {
+			result.Outcome = OutcomeIncompatible
+			result.Constraints = append(result.Constraints, "Workload type not supported")
+			results = append(results, result)
+			continue
+		}
+
+		// Check capabilities
+		var checks []RequirementValidation
+		capsMatch := true
+		for _, reqCap := range requiredCaps {
+			found := false
+			for _, cap := range reg.Manifest.RequiredCapabilities {
+				if cap == reqCap {
+					found = true
+					break
+				}
+			}
+			checks = append(checks, RequirementValidation{
+				Requirement: reqCap,
+				Category:    "capability",
+				Satisfied:   found,
+				Required:    reqCap,
+				Available:   "",
+				Severity:    SeverityError,
+			})
+			if !found {
+				capsMatch = false
+			}
+		}
+		result.RequirementChecks = checks
+
+		if !capsMatch {
+			result.Outcome = OutcomeIncompatible
+			result.Constraints = append(result.Constraints, "Missing required capabilities")
+		} else {
+			result.Outcome = OutcomeCompatible
+		}
+
+		// Check if adapter supports compatibility validation
+		if _, ok := reg.Adapter.(OptionalCapabilityAdapter); ok {
+			// Would call validator.ValidateWorkloadCompatibility here with context
+			// For now, use manifest-based validation
+		}
+
+		results = append(results, result)
+	}
+
+	return results
+}

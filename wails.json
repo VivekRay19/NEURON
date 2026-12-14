@@ -2,6 +2,7 @@
   "name": "NEXUS",
   "outputfilename": "nexus-desktop",
   "binary": "main.go",
+  "frontend:dir": "desktop/frontend",
   "frontend:install": "powershell -Command \"cd desktop/frontend; npm install\"",
   "frontend:build": "powershell -Command \"cd desktop/frontend; npm run build\"",
   "frontend:dev:watcher": "powershell -Command \"cd desktop/frontend; npm run dev\"",

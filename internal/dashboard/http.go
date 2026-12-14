@@ -39,7 +39,7 @@ type Handler struct {
 	coord         *coordinator.Server
 	setupManager  *setup.SetupManager
 	procManager   *process.ProcessManager
-	discoverySvc  *discovery.DiscoveryService
+	discoverySvc  *discovery.MDNSDiscoveryService
 	sessionMgr    *security.SessionManager
 	upgrader      websocket.Upgrader
 	clients       map[*wsClient]bool
@@ -48,7 +48,7 @@ type Handler struct {
 }
 
 // NewHandler creates a new dashboard handler.
-func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.DiscoveryService, sessionMgr *security.SessionManager) *Handler {
+func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.MDNSDiscoveryService, sessionMgr *security.SessionManager) *Handler {
 	h := &Handler{
 		coord:        coord,
 		setupManager: setupManager,

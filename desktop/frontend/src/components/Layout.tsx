@@ -18,6 +18,8 @@ import {
   ChevronDown,
   LogOut,
   User,
+  Zap,
+  Brain,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
@@ -28,6 +30,8 @@ const navigation = [
   { name: 'Computers', href: '/computers', icon: Monitor },
   { name: 'Jobs', href: '/jobs', icon: Briefcase },
   { name: 'Adapters', href: '/adapters', icon: Shield },
+  { name: 'Applications', href: '/applications', icon: Zap },
+  { name: 'Workload Intelligence', href: '/workload-intelligence', icon: Brain },
   { name: 'Activity', href: '/activity', icon: Activity },
   { name: 'Security', href: '/security', icon: Settings },
 ]

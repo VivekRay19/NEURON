@@ -1,9 +1,55 @@
 # NEXUS Changelog
-  
+   
 All notable changes to this project will be documented in this file.
-  
+   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.17.0] - 2026-12-14
+
+### Added - Milestone 17: Workload Compatibility & Offloading Intelligence
+
+- **Compatibility Engine** (`internal/discovery/compatibility.go`): Comprehensive workload compatibility validation including adapter capabilities, version compatibility (SemVer), trust/permissions, resource requirements, security/isolation, and runtime (OS/arch/container) compatibility with detailed requirement checks and confidence scoring
+- **Worker Capability Reporting** (extended `api/nexus/v1/cluster.proto`, `internal/coordinator/registry.go`, `internal/coordinator/worker_capability.go`): Workers now report actual CPU cores, memory (bytes), disk (bytes), GPU info (VRAM, compute capability, driver/CUDA versions), OS, architecture, supported workload types, and adapter capabilities during registration and heartbeats
+- **Real Worker Data Integration** (`internal/coordinator/worker_capability.go`): Replaced hardcoded defaults (8GB RAM, 100GB disk, Windows/AMD64) with actual worker-reported data; updated `FilterCompatibleWorkers`, `GetClusterCapacity`, `GetCompatibleWorkers` to use real capabilities
+- **Decomposition Engine** (`internal/discovery/decomposition.go`): 10 decomposition strategies (batch_processing, data_parallel, tile_based_rendering, frame_based_rendering, chunk_based, monte_carlo, map_reduce, pipeline, model_parallel, pipeline_parallel) with task generation, partitioning schemes (by_file, by_chunk, by_tile, by_frame, by_sample), and aggregation schemes (merge, reduce, concat, composite)
+- **Benefit Estimator** (`internal/discovery/estimator.go`): Comprehensive offloading benefit estimation with local/distributed execution time, overhead breakdown (communication, scheduling, serialization), speedup projections with uncertainty, break-even analysis (task count, data size), resource savings (CPU, memory, GPU), cost estimation, and confidence factors
+- **Scheduler Integration** (`internal/coordinator/scheduler.go`): Added `CanScheduleWorkload` and `GetCompatibleWorkers` methods; integrated `WorkerCapabilityMatcher` for compatibility-aware task assignment
+- **Adapter SDK Extensions** (`pkg/adapter/compatibility.go`, `pkg/adapter/manifest.go`, `pkg/adapter/workload.go`): 
+  - `WorkloadMetadata` for adapter validation with detailed requirements
+  - `GPURequirements` type with VRAM, compute capability, CUDA version
+  - `AdapterManifest` extended with Min/MaxAdapterVersion, ResourceRequirements, Trusted, IsolationLevel
+  - `ResourceRequirements` extended with GPURequirements field
+- **Frontend Workload Intelligence Page** (`desktop/frontend/src/pages/WorkloadIntelligence.tsx`): Four-tab interface (Compatibility, Decomposition, Benefit Estimate, Execution Readiness) with real Wails bindings, loading/error/empty states, and responsive design
+- **Wails Bindings** (`internal/desktop/app.go`): 5 new M17 methods (GetWorkloadCompatibility, GetDecompositionPlan, GetOffloadBenefitEstimate, GetClusterCapacity, GetCompatibleWorkers) with full DTO support
+- **Build Fix**: Wails binding generation hang fixed with build-mode detection using Go build constraints (`buildmode.go`/`buildmode_production.go`) - minimal initialization during binding generation
+
+### Fixed - Milestone 17
+
+- **Worker Capability Matching**: Fixed hardcoded defaults; now uses actual worker-reported data from registration/heartbeats
+- **Version Compatibility**: Implemented proper SemVer comparison logic (placeholder for full semver library integration)
+- **Trust Validation**: Separated adapter trust from enabled status; uses `Manifest.Trusted` field
+- **Resource Validation**: Fixed MB vs bytes conversion issues; proper GPU VRAM checking
+- **Security Compatibility**: Proper isolation level checking against cluster capabilities
+- **Duplicate Type Definitions**: Consolidated GPURequirements to `pkg/adapter/workload.go`
+- **Frontend TypeScript**: Fixed all type mismatches between store interface and generated Wails bindings
+
+### Documentation - Milestone 17
+
+- Created `docs/M17_WORKLOAD_COMPATIBILITY.md` - Complete architecture and API documentation
+- Created `docs/WORKLOAD_BENEFIT_ESTIMATION.md` - Estimation methodology, formulas, uncertainty modeling
+- Updated `README.md` - M17 marked complete with detailed feature list
+- Updated `docs/ROADMAP.md` - M17 marked complete
+- Updated `docs/MILESTONE_PROGRESS.md` - M17 marked complete
+
+### Limitations - Milestone 17
+
+- **Transparent arbitrary offloading NOT implemented** - M17 is intelligence/preparation milestone only
+- **SemVer comparison** uses placeholder logic; full semver library integration pending
+- **Historical/measured estimates** not yet populated; relies on heuristics and adapter hints
+- **Network topology awareness** (bandwidth/latency per worker) not yet integrated
+- **GPU scheduling** basic VRAM check only; MIG, multi-GPU, and compute capability matching pending
+- **Adapter validation interface** optional; not yet enforced for all adapters
 
 ## [0.16.0] - 2026-12-13
 

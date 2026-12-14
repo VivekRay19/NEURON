@@ -29,8 +29,18 @@ type RegisterWorkerRequest struct {
 	CpuCores           int32                  `protobuf:"varint,3,opt,name=cpu_cores,json=cpuCores,proto3" json:"cpu_cores,omitempty"`
 	MaxConcurrentTasks int32                  `protobuf:"varint,4,opt,name=max_concurrent_tasks,json=maxConcurrentTasks,proto3" json:"max_concurrent_tasks,omitempty"`
 	AuthToken          string                 `protobuf:"bytes,5,opt,name=auth_token,json=authToken,proto3" json:"auth_token,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// System information
+	TotalMemoryBytes int64  `protobuf:"varint,6,opt,name=total_memory_bytes,json=totalMemoryBytes,proto3" json:"total_memory_bytes,omitempty"`
+	TotalDiskBytes   int64  `protobuf:"varint,7,opt,name=total_disk_bytes,json=totalDiskBytes,proto3" json:"total_disk_bytes,omitempty"`
+	Os               string `protobuf:"bytes,8,opt,name=os,proto3" json:"os,omitempty"`
+	Arch             string `protobuf:"bytes,9,opt,name=arch,proto3" json:"arch,omitempty"`
+	// GPU information
+	Gpus []*GPUInfo `protobuf:"bytes,10,rep,name=gpus,proto3" json:"gpus,omitempty"`
+	// Supported workload types and adapters
+	SupportedWorkloadTypes []string             `protobuf:"bytes,11,rep,name=supported_workload_types,json=supportedWorkloadTypes,proto3" json:"supported_workload_types,omitempty"`
+	AdapterCapabilities    []*AdapterCapability `protobuf:"bytes,12,rep,name=adapter_capabilities,json=adapterCapabilities,proto3" json:"adapter_capabilities,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *RegisterWorkerRequest) Reset() {
@@ -98,6 +108,215 @@ func (x *RegisterWorkerRequest) GetAuthToken() string {
 	return ""
 }
 
+func (x *RegisterWorkerRequest) GetTotalMemoryBytes() int64 {
+	if x != nil {
+		return x.TotalMemoryBytes
+	}
+	return 0
+}
+
+func (x *RegisterWorkerRequest) GetTotalDiskBytes() int64 {
+	if x != nil {
+		return x.TotalDiskBytes
+	}
+	return 0
+}
+
+func (x *RegisterWorkerRequest) GetOs() string {
+	if x != nil {
+		return x.Os
+	}
+	return ""
+}
+
+func (x *RegisterWorkerRequest) GetArch() string {
+	if x != nil {
+		return x.Arch
+	}
+	return ""
+}
+
+func (x *RegisterWorkerRequest) GetGpus() []*GPUInfo {
+	if x != nil {
+		return x.Gpus
+	}
+	return nil
+}
+
+func (x *RegisterWorkerRequest) GetSupportedWorkloadTypes() []string {
+	if x != nil {
+		return x.SupportedWorkloadTypes
+	}
+	return nil
+}
+
+func (x *RegisterWorkerRequest) GetAdapterCapabilities() []*AdapterCapability {
+	if x != nil {
+		return x.AdapterCapabilities
+	}
+	return nil
+}
+
+type GPUInfo struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId          int32                  `protobuf:"varint,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Name              string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	VramBytes         int64                  `protobuf:"varint,3,opt,name=vram_bytes,json=vramBytes,proto3" json:"vram_bytes,omitempty"`
+	ComputeCapability string                 `protobuf:"bytes,4,opt,name=compute_capability,json=computeCapability,proto3" json:"compute_capability,omitempty"`
+	DriverVersion     string                 `protobuf:"bytes,5,opt,name=driver_version,json=driverVersion,proto3" json:"driver_version,omitempty"`
+	CudaVersion       string                 `protobuf:"bytes,6,opt,name=cuda_version,json=cudaVersion,proto3" json:"cuda_version,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GPUInfo) Reset() {
+	*x = GPUInfo{}
+	mi := &file_nexus_v1_cluster_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GPUInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GPUInfo) ProtoMessage() {}
+
+func (x *GPUInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_nexus_v1_cluster_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GPUInfo.ProtoReflect.Descriptor instead.
+func (*GPUInfo) Descriptor() ([]byte, []int) {
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GPUInfo) GetDeviceId() int32 {
+	if x != nil {
+		return x.DeviceId
+	}
+	return 0
+}
+
+func (x *GPUInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GPUInfo) GetVramBytes() int64 {
+	if x != nil {
+		return x.VramBytes
+	}
+	return 0
+}
+
+func (x *GPUInfo) GetComputeCapability() string {
+	if x != nil {
+		return x.ComputeCapability
+	}
+	return ""
+}
+
+func (x *GPUInfo) GetDriverVersion() string {
+	if x != nil {
+		return x.DriverVersion
+	}
+	return ""
+}
+
+func (x *GPUInfo) GetCudaVersion() string {
+	if x != nil {
+		return x.CudaVersion
+	}
+	return ""
+}
+
+type AdapterCapability struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	AdapterId              string                 `protobuf:"bytes,1,opt,name=adapter_id,json=adapterId,proto3" json:"adapter_id,omitempty"`
+	AdapterName            string                 `protobuf:"bytes,2,opt,name=adapter_name,json=adapterName,proto3" json:"adapter_name,omitempty"`
+	SupportedWorkloadTypes []string               `protobuf:"bytes,3,rep,name=supported_workload_types,json=supportedWorkloadTypes,proto3" json:"supported_workload_types,omitempty"`
+	Enabled                bool                   `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Trusted                bool                   `protobuf:"varint,5,opt,name=trusted,proto3" json:"trusted,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *AdapterCapability) Reset() {
+	*x = AdapterCapability{}
+	mi := &file_nexus_v1_cluster_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdapterCapability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdapterCapability) ProtoMessage() {}
+
+func (x *AdapterCapability) ProtoReflect() protoreflect.Message {
+	mi := &file_nexus_v1_cluster_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdapterCapability.ProtoReflect.Descriptor instead.
+func (*AdapterCapability) Descriptor() ([]byte, []int) {
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AdapterCapability) GetAdapterId() string {
+	if x != nil {
+		return x.AdapterId
+	}
+	return ""
+}
+
+func (x *AdapterCapability) GetAdapterName() string {
+	if x != nil {
+		return x.AdapterName
+	}
+	return ""
+}
+
+func (x *AdapterCapability) GetSupportedWorkloadTypes() []string {
+	if x != nil {
+		return x.SupportedWorkloadTypes
+	}
+	return nil
+}
+
+func (x *AdapterCapability) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *AdapterCapability) GetTrusted() bool {
+	if x != nil {
+		return x.Trusted
+	}
+	return false
+}
+
 type RegisterWorkerResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
@@ -109,7 +328,7 @@ type RegisterWorkerResponse struct {
 
 func (x *RegisterWorkerResponse) Reset() {
 	*x = RegisterWorkerResponse{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[1]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -121,7 +340,7 @@ func (x *RegisterWorkerResponse) String() string {
 func (*RegisterWorkerResponse) ProtoMessage() {}
 
 func (x *RegisterWorkerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[1]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -134,7 +353,7 @@ func (x *RegisterWorkerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterWorkerResponse.ProtoReflect.Descriptor instead.
 func (*RegisterWorkerResponse) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{1}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RegisterWorkerResponse) GetSuccess() bool {
@@ -168,13 +387,18 @@ type HeartbeatRequest struct {
 	CpuUtilization    float64                `protobuf:"fixed64,5,opt,name=cpu_utilization,json=cpuUtilization,proto3" json:"cpu_utilization,omitempty"`
 	MemoryUtilization float64                `protobuf:"fixed64,6,opt,name=memory_utilization,json=memoryUtilization,proto3" json:"memory_utilization,omitempty"`
 	Timestamp         int64                  `protobuf:"varint,7,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Optional capability updates (sent periodically)
+	AvailableMemoryBytes int64                `protobuf:"varint,8,opt,name=available_memory_bytes,json=availableMemoryBytes,proto3" json:"available_memory_bytes,omitempty"`
+	AvailableDiskBytes   int64                `protobuf:"varint,9,opt,name=available_disk_bytes,json=availableDiskBytes,proto3" json:"available_disk_bytes,omitempty"`
+	Gpus                 []*GPUInfo           `protobuf:"bytes,10,rep,name=gpus,proto3" json:"gpus,omitempty"`
+	AdapterCapabilities  []*AdapterCapability `protobuf:"bytes,11,rep,name=adapter_capabilities,json=adapterCapabilities,proto3" json:"adapter_capabilities,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *HeartbeatRequest) Reset() {
 	*x = HeartbeatRequest{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[2]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -186,7 +410,7 @@ func (x *HeartbeatRequest) String() string {
 func (*HeartbeatRequest) ProtoMessage() {}
 
 func (x *HeartbeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[2]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -199,7 +423,7 @@ func (x *HeartbeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatRequest.ProtoReflect.Descriptor instead.
 func (*HeartbeatRequest) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{2}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *HeartbeatRequest) GetWorkerId() string {
@@ -251,6 +475,34 @@ func (x *HeartbeatRequest) GetTimestamp() int64 {
 	return 0
 }
 
+func (x *HeartbeatRequest) GetAvailableMemoryBytes() int64 {
+	if x != nil {
+		return x.AvailableMemoryBytes
+	}
+	return 0
+}
+
+func (x *HeartbeatRequest) GetAvailableDiskBytes() int64 {
+	if x != nil {
+		return x.AvailableDiskBytes
+	}
+	return 0
+}
+
+func (x *HeartbeatRequest) GetGpus() []*GPUInfo {
+	if x != nil {
+		return x.Gpus
+	}
+	return nil
+}
+
+func (x *HeartbeatRequest) GetAdapterCapabilities() []*AdapterCapability {
+	if x != nil {
+		return x.AdapterCapabilities
+	}
+	return nil
+}
+
 type HeartbeatResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Success          bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
@@ -265,7 +517,7 @@ type HeartbeatResponse struct {
 
 func (x *HeartbeatResponse) Reset() {
 	*x = HeartbeatResponse{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[3]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -277,7 +529,7 @@ func (x *HeartbeatResponse) String() string {
 func (*HeartbeatResponse) ProtoMessage() {}
 
 func (x *HeartbeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[3]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -290,7 +542,7 @@ func (x *HeartbeatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatResponse.ProtoReflect.Descriptor instead.
 func (*HeartbeatResponse) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{3}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *HeartbeatResponse) GetSuccess() bool {
@@ -339,7 +591,7 @@ type LeaseRenewal struct {
 
 func (x *LeaseRenewal) Reset() {
 	*x = LeaseRenewal{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[4]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -351,7 +603,7 @@ func (x *LeaseRenewal) String() string {
 func (*LeaseRenewal) ProtoMessage() {}
 
 func (x *LeaseRenewal) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[4]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -364,7 +616,7 @@ func (x *LeaseRenewal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaseRenewal.ProtoReflect.Descriptor instead.
 func (*LeaseRenewal) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{4}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *LeaseRenewal) GetLeaseId() string {
@@ -393,7 +645,7 @@ type LeaseTaskRequest struct {
 
 func (x *LeaseTaskRequest) Reset() {
 	*x = LeaseTaskRequest{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[5]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -405,7 +657,7 @@ func (x *LeaseTaskRequest) String() string {
 func (*LeaseTaskRequest) ProtoMessage() {}
 
 func (x *LeaseTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[5]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -418,7 +670,7 @@ func (x *LeaseTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaseTaskRequest.ProtoReflect.Descriptor instead.
 func (*LeaseTaskRequest) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{5}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *LeaseTaskRequest) GetWorkerId() string {
@@ -462,7 +714,7 @@ type LeaseTaskResponse struct {
 
 func (x *LeaseTaskResponse) Reset() {
 	*x = LeaseTaskResponse{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[6]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -474,7 +726,7 @@ func (x *LeaseTaskResponse) String() string {
 func (*LeaseTaskResponse) ProtoMessage() {}
 
 func (x *LeaseTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[6]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -487,7 +739,7 @@ func (x *LeaseTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaseTaskResponse.ProtoReflect.Descriptor instead.
 func (*LeaseTaskResponse) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{6}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *LeaseTaskResponse) GetHasTask() bool {
@@ -581,7 +833,7 @@ type SubmitResultRequest struct {
 
 func (x *SubmitResultRequest) Reset() {
 	*x = SubmitResultRequest{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[7]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -593,7 +845,7 @@ func (x *SubmitResultRequest) String() string {
 func (*SubmitResultRequest) ProtoMessage() {}
 
 func (x *SubmitResultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[7]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -606,7 +858,7 @@ func (x *SubmitResultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitResultRequest.ProtoReflect.Descriptor instead.
 func (*SubmitResultRequest) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{7}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SubmitResultRequest) GetWorkerId() string {
@@ -654,7 +906,7 @@ type SubmitResultResponse struct {
 
 func (x *SubmitResultResponse) Reset() {
 	*x = SubmitResultResponse{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[8]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -666,7 +918,7 @@ func (x *SubmitResultResponse) String() string {
 func (*SubmitResultResponse) ProtoMessage() {}
 
 func (x *SubmitResultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[8]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -679,7 +931,7 @@ func (x *SubmitResultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitResultResponse.ProtoReflect.Descriptor instead.
 func (*SubmitResultResponse) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{8}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SubmitResultResponse) GetAccepted() bool {
@@ -710,7 +962,7 @@ type ReportTaskFailureRequest struct {
 
 func (x *ReportTaskFailureRequest) Reset() {
 	*x = ReportTaskFailureRequest{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[9]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -722,7 +974,7 @@ func (x *ReportTaskFailureRequest) String() string {
 func (*ReportTaskFailureRequest) ProtoMessage() {}
 
 func (x *ReportTaskFailureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[9]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -735,7 +987,7 @@ func (x *ReportTaskFailureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportTaskFailureRequest.ProtoReflect.Descriptor instead.
 func (*ReportTaskFailureRequest) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{9}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReportTaskFailureRequest) GetWorkerId() string {
@@ -784,7 +1036,7 @@ type ReportTaskFailureResponse struct {
 
 func (x *ReportTaskFailureResponse) Reset() {
 	*x = ReportTaskFailureResponse{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[10]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -796,7 +1048,7 @@ func (x *ReportTaskFailureResponse) String() string {
 func (*ReportTaskFailureResponse) ProtoMessage() {}
 
 func (x *ReportTaskFailureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[10]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -809,7 +1061,7 @@ func (x *ReportTaskFailureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportTaskFailureResponse.ProtoReflect.Descriptor instead.
 func (*ReportTaskFailureResponse) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{10}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReportTaskFailureResponse) GetAccepted() bool {
@@ -845,7 +1097,7 @@ type UnregisterWorkerRequest struct {
 
 func (x *UnregisterWorkerRequest) Reset() {
 	*x = UnregisterWorkerRequest{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[11]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -857,7 +1109,7 @@ func (x *UnregisterWorkerRequest) String() string {
 func (*UnregisterWorkerRequest) ProtoMessage() {}
 
 func (x *UnregisterWorkerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[11]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -870,7 +1122,7 @@ func (x *UnregisterWorkerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnregisterWorkerRequest.ProtoReflect.Descriptor instead.
 func (*UnregisterWorkerRequest) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{11}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UnregisterWorkerRequest) GetWorkerId() string {
@@ -904,7 +1156,7 @@ type UnregisterWorkerResponse struct {
 
 func (x *UnregisterWorkerResponse) Reset() {
 	*x = UnregisterWorkerResponse{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[12]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1168,7 @@ func (x *UnregisterWorkerResponse) String() string {
 func (*UnregisterWorkerResponse) ProtoMessage() {}
 
 func (x *UnregisterWorkerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[12]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1181,7 @@ func (x *UnregisterWorkerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnregisterWorkerResponse.ProtoReflect.Descriptor instead.
 func (*UnregisterWorkerResponse) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{12}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UnregisterWorkerResponse) GetSuccess() bool {
@@ -961,7 +1213,7 @@ type SaveCheckpointRequest struct {
 
 func (x *SaveCheckpointRequest) Reset() {
 	*x = SaveCheckpointRequest{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[13]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -973,7 +1225,7 @@ func (x *SaveCheckpointRequest) String() string {
 func (*SaveCheckpointRequest) ProtoMessage() {}
 
 func (x *SaveCheckpointRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[13]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -986,7 +1238,7 @@ func (x *SaveCheckpointRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveCheckpointRequest.ProtoReflect.Descriptor instead.
 func (*SaveCheckpointRequest) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{13}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SaveCheckpointRequest) GetWorkerId() string {
@@ -1041,7 +1293,7 @@ type SaveCheckpointResponse struct {
 
 func (x *SaveCheckpointResponse) Reset() {
 	*x = SaveCheckpointResponse{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[14]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +1305,7 @@ func (x *SaveCheckpointResponse) String() string {
 func (*SaveCheckpointResponse) ProtoMessage() {}
 
 func (x *SaveCheckpointResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[14]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +1318,7 @@ func (x *SaveCheckpointResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveCheckpointResponse.ProtoReflect.Descriptor instead.
 func (*SaveCheckpointResponse) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{14}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SaveCheckpointResponse) GetAccepted() bool {
@@ -1094,7 +1346,7 @@ type MonteCarloPiPayload struct {
 
 func (x *MonteCarloPiPayload) Reset() {
 	*x = MonteCarloPiPayload{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[15]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1106,7 +1358,7 @@ func (x *MonteCarloPiPayload) String() string {
 func (*MonteCarloPiPayload) ProtoMessage() {}
 
 func (x *MonteCarloPiPayload) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[15]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1119,7 +1371,7 @@ func (x *MonteCarloPiPayload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MonteCarloPiPayload.ProtoReflect.Descriptor instead.
 func (*MonteCarloPiPayload) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{15}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *MonteCarloPiPayload) GetSamples() int64 {
@@ -1146,7 +1398,7 @@ type MonteCarloPiResult struct {
 
 func (x *MonteCarloPiResult) Reset() {
 	*x = MonteCarloPiResult{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[16]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1158,7 +1410,7 @@ func (x *MonteCarloPiResult) String() string {
 func (*MonteCarloPiResult) ProtoMessage() {}
 
 func (x *MonteCarloPiResult) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[16]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1171,7 +1423,7 @@ func (x *MonteCarloPiResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MonteCarloPiResult.ProtoReflect.Descriptor instead.
 func (*MonteCarloPiResult) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{16}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MonteCarloPiResult) GetPointsInside() int64 {
@@ -1207,7 +1459,7 @@ type MandelbrotPayload struct {
 
 func (x *MandelbrotPayload) Reset() {
 	*x = MandelbrotPayload{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[17]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1219,7 +1471,7 @@ func (x *MandelbrotPayload) String() string {
 func (*MandelbrotPayload) ProtoMessage() {}
 
 func (x *MandelbrotPayload) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[17]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1232,7 +1484,7 @@ func (x *MandelbrotPayload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MandelbrotPayload.ProtoReflect.Descriptor instead.
 func (*MandelbrotPayload) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{17}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MandelbrotPayload) GetTileX() int32 {
@@ -1323,7 +1575,7 @@ type MandelbrotResult struct {
 
 func (x *MandelbrotResult) Reset() {
 	*x = MandelbrotResult{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[18]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1335,7 +1587,7 @@ func (x *MandelbrotResult) String() string {
 func (*MandelbrotResult) ProtoMessage() {}
 
 func (x *MandelbrotResult) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[18]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1348,7 +1600,7 @@ func (x *MandelbrotResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MandelbrotResult.ProtoReflect.Descriptor instead.
 func (*MandelbrotResult) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{18}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MandelbrotResult) GetTileX() int32 {
@@ -1389,7 +1641,7 @@ type MatrixMultiplyPayload struct {
 
 func (x *MatrixMultiplyPayload) Reset() {
 	*x = MatrixMultiplyPayload{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[19]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1401,7 +1653,7 @@ func (x *MatrixMultiplyPayload) String() string {
 func (*MatrixMultiplyPayload) ProtoMessage() {}
 
 func (x *MatrixMultiplyPayload) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[19]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1414,7 +1666,7 @@ func (x *MatrixMultiplyPayload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatrixMultiplyPayload.ProtoReflect.Descriptor instead.
 func (*MatrixMultiplyPayload) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{19}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MatrixMultiplyPayload) GetBlockRow() int32 {
@@ -1491,7 +1743,7 @@ type MatrixMultiplyResult struct {
 
 func (x *MatrixMultiplyResult) Reset() {
 	*x = MatrixMultiplyResult{}
-	mi := &file_nexus_v1_cluster_proto_msgTypes[20]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1503,7 +1755,7 @@ func (x *MatrixMultiplyResult) String() string {
 func (*MatrixMultiplyResult) ProtoMessage() {}
 
 func (x *MatrixMultiplyResult) ProtoReflect() protoreflect.Message {
-	mi := &file_nexus_v1_cluster_proto_msgTypes[20]
+	mi := &file_nexus_v1_cluster_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1516,7 +1768,7 @@ func (x *MatrixMultiplyResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatrixMultiplyResult.ProtoReflect.Descriptor instead.
 func (*MatrixMultiplyResult) Descriptor() ([]byte, []int) {
-	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{20}
+	return file_nexus_v1_cluster_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *MatrixMultiplyResult) GetBlockRow() int32 {
@@ -1544,18 +1796,41 @@ var File_nexus_v1_cluster_proto protoreflect.FileDescriptor
 
 const file_nexus_v1_cluster_proto_rawDesc = "" +
 	"\n" +
-	"\x16nexus/v1/cluster.proto\x12\bnexus.v1\"\xbe\x01\n" +
+	"\x16nexus/v1/cluster.proto\x12\bnexus.v1\"\xeb\x03\n" +
 	"\x15RegisterWorkerRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x1b\n" +
 	"\tcpu_cores\x18\x03 \x01(\x05R\bcpuCores\x120\n" +
 	"\x14max_concurrent_tasks\x18\x04 \x01(\x05R\x12maxConcurrentTasks\x12\x1d\n" +
 	"\n" +
-	"auth_token\x18\x05 \x01(\tR\tauthToken\"i\n" +
+	"auth_token\x18\x05 \x01(\tR\tauthToken\x12,\n" +
+	"\x12total_memory_bytes\x18\x06 \x01(\x03R\x10totalMemoryBytes\x12(\n" +
+	"\x10total_disk_bytes\x18\a \x01(\x03R\x0etotalDiskBytes\x12\x0e\n" +
+	"\x02os\x18\b \x01(\tR\x02os\x12\x12\n" +
+	"\x04arch\x18\t \x01(\tR\x04arch\x12%\n" +
+	"\x04gpus\x18\n" +
+	" \x03(\v2\x11.nexus.v1.GPUInfoR\x04gpus\x128\n" +
+	"\x18supported_workload_types\x18\v \x03(\tR\x16supportedWorkloadTypes\x12N\n" +
+	"\x14adapter_capabilities\x18\f \x03(\v2\x1b.nexus.v1.AdapterCapabilityR\x13adapterCapabilities\"\xd2\x01\n" +
+	"\aGPUInfo\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\x05R\bdeviceId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"vram_bytes\x18\x03 \x01(\x03R\tvramBytes\x12-\n" +
+	"\x12compute_capability\x18\x04 \x01(\tR\x11computeCapability\x12%\n" +
+	"\x0edriver_version\x18\x05 \x01(\tR\rdriverVersion\x12!\n" +
+	"\fcuda_version\x18\x06 \x01(\tR\vcudaVersion\"\xc3\x01\n" +
+	"\x11AdapterCapability\x12\x1d\n" +
+	"\n" +
+	"adapter_id\x18\x01 \x01(\tR\tadapterId\x12!\n" +
+	"\fadapter_name\x18\x02 \x01(\tR\vadapterName\x128\n" +
+	"\x18supported_workload_types\x18\x03 \x03(\tR\x16supportedWorkloadTypes\x12\x18\n" +
+	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x18\n" +
+	"\atrusted\x18\x05 \x01(\bR\atrusted\"i\n" +
 	"\x16RegisterWorkerResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1b\n" +
-	"\tworker_id\x18\x03 \x01(\tR\bworkerId\"\xa0\x02\n" +
+	"\tworker_id\x18\x03 \x01(\tR\bworkerId\"\xff\x03\n" +
 	"\x10HeartbeatRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12&\n" +
 	"\x0factive_task_ids\x18\x02 \x03(\tR\ractiveTaskIds\x12(\n" +
@@ -1563,7 +1838,12 @@ const file_nexus_v1_cluster_proto_rawDesc = "" +
 	"\x0favailable_slots\x18\x04 \x01(\x05R\x0eavailableSlots\x12'\n" +
 	"\x0fcpu_utilization\x18\x05 \x01(\x01R\x0ecpuUtilization\x12-\n" +
 	"\x12memory_utilization\x18\x06 \x01(\x01R\x11memoryUtilization\x12\x1c\n" +
-	"\ttimestamp\x18\a \x01(\x03R\ttimestamp\"\xe1\x01\n" +
+	"\ttimestamp\x18\a \x01(\x03R\ttimestamp\x124\n" +
+	"\x16available_memory_bytes\x18\b \x01(\x03R\x14availableMemoryBytes\x120\n" +
+	"\x14available_disk_bytes\x18\t \x01(\x03R\x12availableDiskBytes\x12%\n" +
+	"\x04gpus\x18\n" +
+	" \x03(\v2\x11.nexus.v1.GPUInfoR\x04gpus\x12N\n" +
+	"\x14adapter_capabilities\x18\v \x03(\v2\x1b.nexus.v1.AdapterCapabilityR\x13adapterCapabilities\"\xe1\x01\n" +
 	"\x11HeartbeatResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12,\n" +
 	"\x12rejected_lease_ids\x18\x02 \x03(\tR\x10rejectedLeaseIds\x12\x1f\n" +
@@ -1691,51 +1971,57 @@ func file_nexus_v1_cluster_proto_rawDescGZIP() []byte {
 	return file_nexus_v1_cluster_proto_rawDescData
 }
 
-var file_nexus_v1_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_nexus_v1_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_nexus_v1_cluster_proto_goTypes = []any{
 	(*RegisterWorkerRequest)(nil),     // 0: nexus.v1.RegisterWorkerRequest
-	(*RegisterWorkerResponse)(nil),    // 1: nexus.v1.RegisterWorkerResponse
-	(*HeartbeatRequest)(nil),          // 2: nexus.v1.HeartbeatRequest
-	(*HeartbeatResponse)(nil),         // 3: nexus.v1.HeartbeatResponse
-	(*LeaseRenewal)(nil),              // 4: nexus.v1.LeaseRenewal
-	(*LeaseTaskRequest)(nil),          // 5: nexus.v1.LeaseTaskRequest
-	(*LeaseTaskResponse)(nil),         // 6: nexus.v1.LeaseTaskResponse
-	(*SubmitResultRequest)(nil),       // 7: nexus.v1.SubmitResultRequest
-	(*SubmitResultResponse)(nil),      // 8: nexus.v1.SubmitResultResponse
-	(*ReportTaskFailureRequest)(nil),  // 9: nexus.v1.ReportTaskFailureRequest
-	(*ReportTaskFailureResponse)(nil), // 10: nexus.v1.ReportTaskFailureResponse
-	(*UnregisterWorkerRequest)(nil),   // 11: nexus.v1.UnregisterWorkerRequest
-	(*UnregisterWorkerResponse)(nil),  // 12: nexus.v1.UnregisterWorkerResponse
-	(*SaveCheckpointRequest)(nil),     // 13: nexus.v1.SaveCheckpointRequest
-	(*SaveCheckpointResponse)(nil),    // 14: nexus.v1.SaveCheckpointResponse
-	(*MonteCarloPiPayload)(nil),       // 15: nexus.v1.MonteCarloPiPayload
-	(*MonteCarloPiResult)(nil),        // 16: nexus.v1.MonteCarloPiResult
-	(*MandelbrotPayload)(nil),         // 17: nexus.v1.MandelbrotPayload
-	(*MandelbrotResult)(nil),          // 18: nexus.v1.MandelbrotResult
-	(*MatrixMultiplyPayload)(nil),     // 19: nexus.v1.MatrixMultiplyPayload
-	(*MatrixMultiplyResult)(nil),      // 20: nexus.v1.MatrixMultiplyResult
+	(*GPUInfo)(nil),                   // 1: nexus.v1.GPUInfo
+	(*AdapterCapability)(nil),         // 2: nexus.v1.AdapterCapability
+	(*RegisterWorkerResponse)(nil),    // 3: nexus.v1.RegisterWorkerResponse
+	(*HeartbeatRequest)(nil),          // 4: nexus.v1.HeartbeatRequest
+	(*HeartbeatResponse)(nil),         // 5: nexus.v1.HeartbeatResponse
+	(*LeaseRenewal)(nil),              // 6: nexus.v1.LeaseRenewal
+	(*LeaseTaskRequest)(nil),          // 7: nexus.v1.LeaseTaskRequest
+	(*LeaseTaskResponse)(nil),         // 8: nexus.v1.LeaseTaskResponse
+	(*SubmitResultRequest)(nil),       // 9: nexus.v1.SubmitResultRequest
+	(*SubmitResultResponse)(nil),      // 10: nexus.v1.SubmitResultResponse
+	(*ReportTaskFailureRequest)(nil),  // 11: nexus.v1.ReportTaskFailureRequest
+	(*ReportTaskFailureResponse)(nil), // 12: nexus.v1.ReportTaskFailureResponse
+	(*UnregisterWorkerRequest)(nil),   // 13: nexus.v1.UnregisterWorkerRequest
+	(*UnregisterWorkerResponse)(nil),  // 14: nexus.v1.UnregisterWorkerResponse
+	(*SaveCheckpointRequest)(nil),     // 15: nexus.v1.SaveCheckpointRequest
+	(*SaveCheckpointResponse)(nil),    // 16: nexus.v1.SaveCheckpointResponse
+	(*MonteCarloPiPayload)(nil),       // 17: nexus.v1.MonteCarloPiPayload
+	(*MonteCarloPiResult)(nil),        // 18: nexus.v1.MonteCarloPiResult
+	(*MandelbrotPayload)(nil),         // 19: nexus.v1.MandelbrotPayload
+	(*MandelbrotResult)(nil),          // 20: nexus.v1.MandelbrotResult
+	(*MatrixMultiplyPayload)(nil),     // 21: nexus.v1.MatrixMultiplyPayload
+	(*MatrixMultiplyResult)(nil),      // 22: nexus.v1.MatrixMultiplyResult
 }
 var file_nexus_v1_cluster_proto_depIdxs = []int32{
-	4,  // 0: nexus.v1.HeartbeatResponse.renewed_leases:type_name -> nexus.v1.LeaseRenewal
-	0,  // 1: nexus.v1.NexusCluster.RegisterWorker:input_type -> nexus.v1.RegisterWorkerRequest
-	2,  // 2: nexus.v1.NexusCluster.Heartbeat:input_type -> nexus.v1.HeartbeatRequest
-	5,  // 3: nexus.v1.NexusCluster.LeaseTask:input_type -> nexus.v1.LeaseTaskRequest
-	7,  // 4: nexus.v1.NexusCluster.SubmitResult:input_type -> nexus.v1.SubmitResultRequest
-	9,  // 5: nexus.v1.NexusCluster.ReportTaskFailure:input_type -> nexus.v1.ReportTaskFailureRequest
-	11, // 6: nexus.v1.NexusCluster.UnregisterWorker:input_type -> nexus.v1.UnregisterWorkerRequest
-	13, // 7: nexus.v1.NexusCluster.SaveCheckpoint:input_type -> nexus.v1.SaveCheckpointRequest
-	1,  // 8: nexus.v1.NexusCluster.RegisterWorker:output_type -> nexus.v1.RegisterWorkerResponse
-	3,  // 9: nexus.v1.NexusCluster.Heartbeat:output_type -> nexus.v1.HeartbeatResponse
-	6,  // 10: nexus.v1.NexusCluster.LeaseTask:output_type -> nexus.v1.LeaseTaskResponse
-	8,  // 11: nexus.v1.NexusCluster.SubmitResult:output_type -> nexus.v1.SubmitResultResponse
-	10, // 12: nexus.v1.NexusCluster.ReportTaskFailure:output_type -> nexus.v1.ReportTaskFailureResponse
-	12, // 13: nexus.v1.NexusCluster.UnregisterWorker:output_type -> nexus.v1.UnregisterWorkerResponse
-	14, // 14: nexus.v1.NexusCluster.SaveCheckpoint:output_type -> nexus.v1.SaveCheckpointResponse
-	8,  // [8:15] is the sub-list for method output_type
-	1,  // [1:8] is the sub-list for method input_type
-	1,  // [1:1] is the sub-list for extension type_name
-	1,  // [1:1] is the sub-list for extension extendee
-	0,  // [0:1] is the sub-list for field type_name
+	1,  // 0: nexus.v1.RegisterWorkerRequest.gpus:type_name -> nexus.v1.GPUInfo
+	2,  // 1: nexus.v1.RegisterWorkerRequest.adapter_capabilities:type_name -> nexus.v1.AdapterCapability
+	1,  // 2: nexus.v1.HeartbeatRequest.gpus:type_name -> nexus.v1.GPUInfo
+	2,  // 3: nexus.v1.HeartbeatRequest.adapter_capabilities:type_name -> nexus.v1.AdapterCapability
+	6,  // 4: nexus.v1.HeartbeatResponse.renewed_leases:type_name -> nexus.v1.LeaseRenewal
+	0,  // 5: nexus.v1.NexusCluster.RegisterWorker:input_type -> nexus.v1.RegisterWorkerRequest
+	4,  // 6: nexus.v1.NexusCluster.Heartbeat:input_type -> nexus.v1.HeartbeatRequest
+	7,  // 7: nexus.v1.NexusCluster.LeaseTask:input_type -> nexus.v1.LeaseTaskRequest
+	9,  // 8: nexus.v1.NexusCluster.SubmitResult:input_type -> nexus.v1.SubmitResultRequest
+	11, // 9: nexus.v1.NexusCluster.ReportTaskFailure:input_type -> nexus.v1.ReportTaskFailureRequest
+	13, // 10: nexus.v1.NexusCluster.UnregisterWorker:input_type -> nexus.v1.UnregisterWorkerRequest
+	15, // 11: nexus.v1.NexusCluster.SaveCheckpoint:input_type -> nexus.v1.SaveCheckpointRequest
+	3,  // 12: nexus.v1.NexusCluster.RegisterWorker:output_type -> nexus.v1.RegisterWorkerResponse
+	5,  // 13: nexus.v1.NexusCluster.Heartbeat:output_type -> nexus.v1.HeartbeatResponse
+	8,  // 14: nexus.v1.NexusCluster.LeaseTask:output_type -> nexus.v1.LeaseTaskResponse
+	10, // 15: nexus.v1.NexusCluster.SubmitResult:output_type -> nexus.v1.SubmitResultResponse
+	12, // 16: nexus.v1.NexusCluster.ReportTaskFailure:output_type -> nexus.v1.ReportTaskFailureResponse
+	14, // 17: nexus.v1.NexusCluster.UnregisterWorker:output_type -> nexus.v1.UnregisterWorkerResponse
+	16, // 18: nexus.v1.NexusCluster.SaveCheckpoint:output_type -> nexus.v1.SaveCheckpointResponse
+	12, // [12:19] is the sub-list for method output_type
+	5,  // [5:12] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_nexus_v1_cluster_proto_init() }
@@ -1749,7 +2035,7 @@ func file_nexus_v1_cluster_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nexus_v1_cluster_proto_rawDesc), len(file_nexus_v1_cluster_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

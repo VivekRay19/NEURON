@@ -6,10 +6,12 @@ import { Cluster } from './pages/Cluster'
 import { Computers } from './pages/Computers'
 import { Jobs } from './pages/Jobs'
 import { Adapters } from './pages/Adapters'
+import { Applications } from './pages/Applications'
 import { Security } from './pages/Security'
 import { Activity } from './pages/Activity'
 import { Settings } from './pages/Settings'
 import { Onboarding } from './pages/Onboarding'
+import { WorkloadIntelligence } from './pages/WorkloadIntelligence'
 import { useAppStore } from './store/appStore'
 
 export function App() {
@@ -43,6 +45,8 @@ export function App() {
         <Route path="computers" element={<Computers />} />
         <Route path="jobs" element={<Jobs />} />
         <Route path="adapters" element={<Adapters />} />
+        <Route path="applications" element={<Applications />} />
+        <Route path="workload-intelligence" element={<WorkloadIntelligence />} />
         <Route path="security" element={<Security />} />
         <Route path="activity" element={<Activity />} />
         <Route path="settings" element={<Settings />} />

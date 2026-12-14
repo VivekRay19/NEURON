@@ -100,22 +100,42 @@ func main() {
 	}
 	defer coord.Shutdown()
 
-	// Create discovery service
-	discoverySvc := discovery.NewDiscoveryService("nexus-coordinator", 50051)
+	// Create mDNS discovery service
+	mdnsDiscoverySvc := discovery.NewMDNSDiscoveryService("nexus-coordinator", 50051)
 
 	// Start mDNS announcement
 	announceInfo := map[string]string{
-		"version":   "0.13.0",
+		"version":   "0.16.0",
 		"grpc_port": fmt.Sprintf("%d", 50051),
 	}
-	if err := discoverySvc.StartAnnouncing(announceInfo); err != nil {
+	if err := mdnsDiscoverySvc.StartAnnouncing(announceInfo); err != nil {
 		log.Warn().Err(err).Msg("Failed to start mDNS announcement")
 	}
 
 	// Start mDNS discovery
-	if err := discoverySvc.StartDiscovering(ctx); err != nil {
+	if err := mdnsDiscoverySvc.StartDiscovering(ctx); err != nil {
 		log.Warn().Err(err).Msg("Failed to start mDNS discovery")
 	}
+
+	// Create application discovery service
+	appDiscoveryConfig := &discovery.DiscoveryConfig{
+		RefreshInterval:    30 * time.Second,
+		EnabledCategories:  []discovery.ApplicationCategory{},
+		MinCPUPercent:      0.1,
+		MinMemoryPercent:   0.1,
+		IncludeSystemProcs: false,
+		EnableAdapterMatch: true,
+	}
+	appDiscoverySvc, err := discovery.NewAppDiscoveryService(appDiscoveryConfig, coord, coord.AdapterRegistry(), procManager)
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to create application discovery service")
+	}
+
+	// Start application discovery
+	if err := appDiscoverySvc.Start(ctx); err != nil {
+		log.Fatal().Err(err).Msg("Failed to start application discovery service")
+	}
+	defer appDiscoverySvc.Shutdown()
 
 	// Create session manager for dashboard
 	sessionMgr := security.NewSessionManager(24*time.Hour, coord.GetTLSConfig() != nil)
@@ -125,7 +145,8 @@ func main() {
 		coord,
 		setupManager,
 		procManager,
-		discoverySvc,
+		mdnsDiscoverySvc,
+		appDiscoverySvc,
 		sessionMgr,
 		config,
 	)

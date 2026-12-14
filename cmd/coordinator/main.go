@@ -236,25 +236,25 @@ func main() {
 		}
 	}()
 
-	// Create discovery service
-	discoverySvc := discovery.NewDiscoveryService("nexus-coordinator", 50051)
+	// Create mDNS discovery service
+	mdnsDiscoverySvc := discovery.NewMDNSDiscoveryService("nexus-coordinator", 50051)
 
 	// Start mDNS announcement
 	announceInfo := map[string]string{
-		"version":   "0.10.0",
+		"version":   "0.16.0",
 		"grpc_port": fmt.Sprintf("%d", 50051),
 	}
-	if err := discoverySvc.StartAnnouncing(announceInfo); err != nil {
+	if err := mdnsDiscoverySvc.StartAnnouncing(announceInfo); err != nil {
 		log.Warn().Err(err).Msg("Failed to start mDNS announcement")
 	}
 
 	// Start mDNS discovery
-	if err := discoverySvc.StartDiscovering(context.Background()); err != nil {
+	if err := mdnsDiscoverySvc.StartDiscovering(context.Background()); err != nil {
 		log.Warn().Err(err).Msg("Failed to start mDNS discovery")
 	}
 
 	// Create dashboard handler with session manager
-	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr)
+	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, mdnsDiscoverySvc, sessionMgr)
 
 	// Create template renderer
 	templateRenderer, err := newTemplateRenderer(webAssets)

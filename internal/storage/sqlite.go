@@ -58,7 +58,11 @@ func (db *DB) Migrate() error {
 			max_concurrent_tasks INTEGER NOT NULL,
 			status TEXT NOT NULL DEFAULT 'OFFLINE',
 			last_heartbeat INTEGER,
-			created_at INTEGER NOT NULL
+			created_at INTEGER NOT NULL,
+			total_memory_bytes INTEGER NOT NULL DEFAULT 0,
+			total_disk_bytes INTEGER NOT NULL DEFAULT 0,
+			os TEXT,
+			arch TEXT
 		);`,
 
 		// Jobs table
@@ -139,6 +143,12 @@ func (db *DB) Migrate() error {
 		`ALTER TABLE tasks ADD COLUMN checkpoint_version INTEGER NOT NULL DEFAULT 0;`,
 		`ALTER TABLE tasks ADD COLUMN checkpoint_sequence INTEGER NOT NULL DEFAULT 0;`,
 		`ALTER TABLE tasks ADD COLUMN checkpoint_updated_at INTEGER;`,
+
+		// M17: Worker capability reporting
+		`ALTER TABLE workers ADD COLUMN total_memory_bytes INTEGER NOT NULL DEFAULT 0;`,
+		`ALTER TABLE workers ADD COLUMN total_disk_bytes INTEGER NOT NULL DEFAULT 0;`,
+		`ALTER TABLE workers ADD COLUMN os TEXT;`,
+		`ALTER TABLE workers ADD COLUMN arch TEXT;`,
 
 		// Indexes
 		`CREATE INDEX IF NOT EXISTS idx_tasks_job_id ON tasks(job_id);`,
