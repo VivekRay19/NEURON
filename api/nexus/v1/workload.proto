@@ -1,0 +1,510 @@
+syntax = "proto3";
+
+package nexus.v1;
+
+option go_package = "github.com/nexus/api/nexus/v1";
+
+import "google/protobuf/timestamp.proto";
+
+// =============================================================================
+// Portable Task Specification (M19+)
+// Language-independent workload contract for multi-runtime execution
+// =============================================================================
+
+// PortableTaskSpec is a language-independent specification of what needs to be executed.
+// It separates workload definition from execution implementation.
+// An application adapter produces this; a compatible execution runtime implements it.
+message PortableTaskSpec {
+  // Workload identity
+  string workload_id = 1;              // Stable unique identifier for the workload
+  string workload_type = 2;            // Application-level workload type (e.g., "matrix_multiply", "blender_render")
+  string workload_version = 3;         // Semantic version of this workload specification
+  string spec_schema_version = 4;      // Version of the PortableTaskSpec schema itself (e.g., "1.0")
+  
+  // Application context (optional)
+  string application_id = 5;           // Associated application identifier
+  string application_version = 6;      // Application version
+  string description = 7;              // Human-readable workload description
+  
+  // Input/output contracts
+  InputContract input = 8;
+  OutputContract output = 9;
+  
+  // Execution requirements (hard constraints)
+  ExecutionRequirements execution_requirements = 10;
+  
+  // Runtime preferences (soft preferences)
+  RuntimePreferences runtime_preferences = 11;
+  
+  // Resource requirements
+  ResourceRequirements resource_requirements = 12;
+  
+  // Partitioning and decomposition
+  PartitioningSpec partitioning = 13;
+  
+  // Checkpoint and retry semantics
+  CheckpointRetrySpec checkpoint_retry = 14;
+  
+  // Security and trust requirements
+  SecurityRequirements security = 15;
+  
+  // Metadata and extensions
+  Metadata metadata = 16;
+}
+
+// InputContract defines the input requirements for a workload.
+message InputContract {
+  // Schema/type information for input validation
+  map<string, string> schema = 1;      // Field name -> type/schema reference
+  
+  // Input payload (for small inputs) or artifact references (for large inputs)
+  bytes inline_payload = 2;            // Small input data embedded directly
+  repeated InputArtifact artifacts = 3; // Large input artifacts
+  
+  // Total input size metadata
+  int64 total_size_bytes = 4;
+  
+  // Required input fields
+  repeated string required_fields = 5;
+}
+
+// InputArtifact references an input asset via the asset cache.
+message InputArtifact {
+  string name = 1;                     // Human-readable artifact name
+  string sha256 = 2;                   // Content-addressed reference (SHA-256 hex)
+  int64 size_bytes = 3;                // Expected size in bytes
+  string content_type = 4;             // MIME type hint
+  bool required = 5;                   // Workload fails if artifact cannot be resolved
+}
+
+// OutputContract defines the expected output of a workload.
+message OutputContract {
+  // Schema for output validation
+  map<string, string> schema = 1;      // Field name -> type/schema reference
+  
+  // Expected output format
+  string format = 2;                   // e.g., "json", "protobuf", "binary", "image/png"
+  
+  // Output artifact requirements
+  repeated OutputArtifact artifacts = 3;
+  
+  // Required output fields for validation
+  repeated string required_fields = 4;
+  
+  // Expected total output size
+  int64 estimated_size_bytes = 5;
+}
+
+// OutputArtifact describes an expected output artifact.
+message OutputArtifact {
+  string name = 1;                     // Human-readable artifact name
+  string format = 2;                   // Output format (e.g., "protobuf", "json", "png")
+  string sha256 = 3;                   // Expected content hash (if deterministic)
+  int64 estimated_size_bytes = 4;      // Estimated size
+  bool required = 5;                   // Workload fails if artifact not produced
+}
+
+// ExecutionRequirements are hard constraints that must be satisfied for execution.
+message ExecutionRequirements {
+  // Required execution capabilities (e.g., "avx2", "cuda_11", "vulkan")
+  repeated string required_capabilities = 1;
+  
+  // Supported operating systems
+  repeated string supported_os = 2;
+  
+  // Supported CPU architectures
+  repeated string supported_arch = 3;
+  
+  // Minimum CPU cores required
+  double min_cpu_cores = 4;
+  
+  // Minimum memory in bytes
+  int64 min_memory_bytes = 5;
+  
+  // GPU requirements
+  GPURequirements gpu = 6;
+  
+  // Required runtime dependencies
+  repeated RuntimeDependency runtime_dependencies = 7;
+  
+  // Required hardware features
+  repeated string required_hardware_features = 8;
+  
+  // Required application versions (e.g., "blender>=3.6")
+  repeated string required_application_versions = 9;
+  
+  // Mandatory runtime (if specified, only this runtime can execute)
+  string required_runtime_id = 10;
+  
+  // Required library dependencies
+  repeated LibraryDependency library_dependencies = 11;
+  
+  // Security and trust requirements
+  SecurityRequirements security = 12;
+}
+
+// RuntimeDependency describes a required runtime or external dependency.
+message RuntimeDependency {
+  string name = 1;                     // e.g., "python", "cuda", "ffmpeg"
+  string min_version = 2;              // Minimum version (semver)
+  string max_version = 3;              // Maximum version (semver)
+  bool required = 4;                   // If false, optional dependency
+}
+
+// LibraryDependency describes a required library or package.
+message LibraryDependency {
+  string name = 1;                     // Library/package name
+  string min_version = 2;              // Minimum version
+  string max_version = 3;              // Maximum version
+  string package_manager = 4;          // e.g., "pip", "cargo", "npm", "apt"
+  bool required = 5;
+}
+
+// RuntimePreferences are soft preferences that influence scheduling but don't block execution.
+message RuntimePreferences {
+  // Preferred runtime language (e.g., "go", "rust", "python")
+  repeated string preferred_languages = 1;
+  
+  // Preferred specific runtime implementations (ordered by preference)
+  repeated string preferred_runtime_ids = 2;
+  
+  // Preferred worker IDs
+  repeated string preferred_worker_ids = 3;
+  
+  // Preferred execution location
+  string preferred_location = 4;       // e.g., "local", "remote", "any"
+  
+  // Performance preference (higher = prefer faster execution over lower resource usage)
+  double performance_preference = 5;
+  
+  // Prefer local execution to minimize data transfer
+  bool prefer_local = 6;
+  
+  // Maximum acceptable data transfer size in bytes
+  int64 max_transfer_bytes = 7;
+  
+  // Cost sensitivity (higher = prefer cheaper execution)
+  double cost_sensitivity = 8;
+}
+
+// ResourceRequirements describes the compute resources needed.
+message ResourceRequirements {
+  // Hard minimum requirements
+  double min_cpu_cores = 1;
+  int64 min_memory_bytes = 2;
+  int64 min_disk_bytes = 3;
+  int32 min_gpu_count = 4;
+  
+  // GPU requirements (detailed)
+  GPURequirements gpu = 5;
+  
+  // Preferred resources (for optimal scheduling)
+  double preferred_cpu_cores = 6;
+  int64 preferred_memory_bytes = 7;
+  int64 preferred_disk_bytes = 8;
+  
+  // OS and architecture preferences
+  string os = 9;
+  string arch = 10;
+  
+  // Tags for specialized resource matching
+  repeated string tags = 11;
+  
+  // Expected execution duration (for scheduling)
+  int64 estimated_duration_ms = 12;
+  
+  // Data transfer requirements
+  int64 data_transfer_bytes = 13;
+}
+
+// GPURequirements describes GPU requirements
+message GPURequirements {
+  bool required = 1;
+  int64 min_vram_mb = 2;
+  int64 preferred_vram_mb = 3;
+  string compute_capability = 4;
+  string cuda_version = 5;
+  string vendor = 6;                   // e.g., "nvidia", "amd", "intel"
+}
+
+// PartitioningSpec describes whether and how a workload can be partitioned.
+message PartitioningSpec {
+  // Partitioning strategy
+  PartitioningScheme scheme = 1;
+  
+  // Whether this workload supports partitioning
+  bool supports_partitioning = 2;
+  
+  // Estimated number of partitions
+  int32 estimated_partition_count = 3;
+  
+  // Partition size target
+  int64 partition_size_bytes = 4;
+  
+  // Partitioning overhead estimate (percentage)
+  double overhead_pct = 5;
+  
+  // Whether partitions can execute independently
+  bool independent_partitions = 6;
+  
+  // Whether shuffling is required between partitions
+  bool requires_shuffle = 7;
+  
+  // Custom partitioning metadata
+  map<string, string> metadata = 8;
+}
+
+enum PartitioningScheme {
+  PARTITIONING_SCHEME_UNSPECIFIED = 0;
+  PARTITIONING_NONE = 1;              // Single task, no partitioning
+  PARTITIONING_BY_FILE = 2;           // Independent files
+  PARTITIONING_BY_CHUNK = 3;          // Data chunks
+  PARTITIONING_BY_ROW = 4;            // Row-based partitioning
+  PARTITIONING_BY_TILE = 5;           // Tile-based (rendering)
+  PARTITIONING_BY_FRAME = 6;          // Frame-based (video)
+  PARTITIONING_BY_SAMPLE = 7;         // Sample-based (Monte Carlo)
+  PARTITIONING_CUSTOM = 8;            // Custom partitioning
+}
+
+// CheckpointRetrySpec describes checkpoint and retry semantics.
+message CheckpointRetrySpec {
+  // Whether checkpointing is supported
+  bool checkpointable = 1;
+  
+  // Checkpoint format version
+  string checkpoint_format = 2;
+  
+  // Maximum checkpoint size in bytes
+  int64 max_checkpoint_bytes = 3;
+  
+  // Safe cancellation behavior
+  CancellationBehavior cancellation = 4;
+  
+  // Idempotency characteristics
+  IdempotencyLevel idempotency = 5;
+  
+  // Retry eligibility
+  bool retryable = 6;
+  
+  // Maximum retry attempts
+  int32 max_retries = 7;
+  
+  // Safe reassignment characteristics
+  ReassignmentSafety reassignment = 8;
+  
+  // Checkpoint interval (if periodic)
+  int64 checkpoint_interval_ms = 9;
+}
+
+enum CancellationBehavior {
+  CANCELLATION_BEHAVIOR_UNSPECIFIED = 0;
+  CANCELLATION_SAFE = 1;              // Can be cancelled at any time safely
+  CANCELLATION_AT_CHECKPOINT = 2;     // Only safe to cancel at checkpoint boundaries
+  CANCELLATION_UNSAFE = 3;            // Cancellation may corrupt state
+}
+
+enum IdempotencyLevel {
+  IDEMPOTENCY_UNSPECIFIED = 0;
+  IDEMPOTENT = 1;                     // Fully idempotent, safe to re-execute
+  IDEMPOTENT_WITH_DEDUP = 2;          // Idempotent with deduplication key
+  NON_IDEMPOTENT = 3;                 // Not idempotent, must not re-execute
+}
+
+enum ReassignmentSafety {
+  REASSIGNMENT_SAFETY_UNSPECIFIED = 0;
+  SAFE_TO_REASSIGN = 1;               // Safe to move to another worker
+  SAFE_WITH_CHECKPOINT = 2;           // Safe if checkpoint exists
+  UNSAFE_TO_REASSIGN = 3;             // Must not be reassigned
+}
+
+// SecurityRequirements describes execution security constraints.
+message SecurityRequirements {
+  // Required trust level
+  TrustLevel required_trust = 1;
+  
+  // Required adapter trust
+  TrustLevel required_adapter_trust = 2;
+  
+  // Required isolation level
+  IsolationLevel isolation = 3;
+  
+  // Required permissions
+  repeated string required_permissions = 4;
+  
+  // Resource limits
+  int64 max_cpu_time_ms = 5;
+  int64 max_memory_bytes = 6;
+  int64 max_disk_bytes = 7;
+  
+  // Input validation requirements
+  bool validate_inputs = 8;
+  
+  // Network access restrictions
+  repeated string allowed_network_destinations = 9;
+}
+
+enum TrustLevel {
+  TRUST_LEVEL_UNSPECIFIED = 0;
+  TRUST_LEVEL_UNTRUSTED = 1;
+  TRUST_LEVEL_TRUSTED = 2;
+  TRUST_LEVEL_SYSTEM = 3;
+}
+
+enum IsolationLevel {
+  ISOLATION_LEVEL_UNSPECIFIED = 0;
+  ISOLATION_NONE = 1;
+  ISOLATION_PROCESS = 2;
+  ISOLATION_CONTAINER = 3;
+  ISOLATION_VM = 4;
+  ISOLATION_HARDWARE = 5;
+}
+
+// Metadata holds arbitrary extensible metadata.
+message Metadata {
+  map<string, string> annotations = 1;
+}
+
+// =============================================================================
+// Portable Workload Plan (M19+)
+// Extends WorkloadPlan with portable task specifications
+// =============================================================================
+
+// PortableWorkloadPlan extends the adapter WorkloadPlan with portable specifications.
+message PortableWorkloadPlan {
+  // Base workload plan fields
+  string workload_id = 1;
+  string adapter_id = 2;
+  string adapter_version = 3;
+  string workload_type = 4;
+  
+  JobConfig job_config = 5;
+  repeated PortableTaskSpec tasks = 6;           // Portable task specifications
+  repeated InputDependency input_dependencies = 7;
+  ResultExpectations result_expectations = 8;
+  string aggregation_strategy = 9;
+  CompatibilityRequirements compatibility_requirements = 10;
+  CheckpointPolicy checkpoint_policy = 11;
+  ExecutionConstraints execution_constraints = 12;
+  Metadata metadata = 13;
+  google.protobuf.Timestamp created_at = 14;
+  
+  // Runtime-agnostic execution hints
+  ExecutionHints execution_hints = 15;
+}
+
+// ExecutionHints provides scheduler hints without dictating execution.
+message ExecutionHints {
+  // Preferred runtime for each task type (task_type -> runtime_id)
+  map<string, string> preferred_runtime_per_task = 1;
+  
+  // Whether tasks can be executed by any compatible runtime
+  bool allow_any_compatible_runtime = 2;
+  
+  // Minimum compatibility confidence required
+  double min_compatibility_confidence = 3;
+}
+
+// =============================================================================
+// Reused Types from cluster.proto (forward references)
+// These are defined in cluster.proto; we reference them here for completeness
+// =============================================================================
+
+// JobConfig controls job registration in the coordinator scheduler.
+message JobConfig {
+  string job_type = 1;
+  int32 priority = 2;
+  int32 share_weight = 3;
+  int32 task_batch_size = 4;
+  map<string, string> config = 5;
+}
+
+// InputDependency identifies a local or remote asset needed by a workload.
+message InputDependency {
+  string name = 1;
+  string url = 2;
+  string path = 3;
+  string sha256 = 4;
+  int64 size_bytes = 5;
+  bool required = 6;
+  string content_type = 7;
+}
+
+// ResultExpectations describes expected task results.
+message ResultExpectations {
+  int32 expected_task_count = 1;
+  repeated string required_result_fields = 2;
+  AggregationOutput aggregation_output = 3;
+}
+
+// AggregationOutput describes the format of aggregated output.
+message AggregationOutput {
+  string type = 1;
+  string format = 2;
+  map<string, string> config = 3;
+}
+
+// CompatibilityRequirements restricts worker eligibility.
+message CompatibilityRequirements {
+  repeated string required_task_types = 1;
+  int32 min_api_version = 2;
+  repeated string required_capabilities = 3;
+  repeated string required_os = 4;
+  repeated string required_arch = 5;
+}
+
+// CheckpointPolicy controls checkpointing for a workload.
+message CheckpointPolicy {
+  bool enabled = 1;
+  int64 interval = 2;
+  int64 max_checkpoint_bytes = 3;
+  string strategy = 4;
+}
+
+// ExecutionConstraints limits where and how tasks run.
+message ExecutionConstraints {
+  int32 max_concurrent_tasks = 1;
+  repeated string allowed_workers = 2;
+  repeated string required_tags = 3;
+  google.protobuf.Timestamp deadline = 4;
+}
+
+// =============================================================================
+// Validation Result (M19+)
+// =============================================================================
+
+// ValidationResult is the result of validating a PortableTaskSpec.
+message ValidationResult {
+  bool valid = 1;
+  repeated ValidationError errors = 2;
+  repeated ValidationWarning warnings = 3;
+  ValidationSummary summary = 4;
+}
+
+message ValidationError {
+  string field = 1;
+  string code = 2;
+  string message = 3;
+  ValidationSeverity severity = 4;
+}
+
+message ValidationWarning {
+  string field = 1;
+  string code = 2;
+  string message = 3;
+}
+
+message ValidationSummary {
+  int32 required_fields_checked = 1;
+  int32 optional_fields_present = 2;
+  bool has_hard_requirements = 3;
+  bool has_soft_preferences = 4;
+  bool compatible_runtimes_exist = 5;
+  int32 estimated_compatible_workers = 6;
+}
+
+enum ValidationSeverity {
+  VALIDATION_SEVERITY_UNSPECIFIED = 0;
+  VALIDATION_SEVERITY_ERROR = 1;
+  VALIDATION_SEVERITY_WARNING = 2;
+  VALIDATION_SEVERITY_INFO = 3;
+}
