@@ -13,7 +13,8 @@ import (
 	"time"
 
 	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/compute"
+	"github.com/nexus/internal/execution"
+	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
@@ -21,18 +22,18 @@ import (
 
 // Agent represents a worker agent that connects to the coordinator.
 type Agent struct {
-	config         Config
-	conn           *grpc.ClientConn
-	client         v1.NexusClusterClient
-	taskRunner     *TaskRunner
-	heartbeat      *Heartbeat
-	mu             sync.Mutex
-	reconnectMu    sync.Mutex
-	running        bool
-	activeTasks    map[string]*ActiveTask
-	activeLeases   map[string]*ActiveLease
-	slotsAvailable int32
-	hostname       string
+	config           Config
+	conn             *grpc.ClientConn
+	client           v1.NexusClusterClient
+	executionRegistry *execution.ExecutorRegistry
+	heartbeat        *Heartbeat
+	mu               sync.Mutex
+	reconnectMu      sync.Mutex
+	running          bool
+	activeTasks      map[string]*ActiveTask
+	activeLeases     map[string]*ActiveLease
+	slotsAvailable   int32
+	hostname         string
 }
 
 // ActiveTask represents a currently executing task.
@@ -63,13 +64,21 @@ func NewAgent(config Config) *Agent {
 		hostname = fmt.Sprintf("worker-%d", rand.Int64())
 	}
 
+	// Create execution registry with Go executor
+	executionRegistry := execution.NewExecutorRegistry()
+	goExecutor := execution.NewGoExecutor(config.Registry)
+	if err := executionRegistry.Register(goExecutor); err != nil {
+		// Log error but continue - we can still run legacy tasks
+		fmt.Printf("Warning: failed to register Go executor: %v\n", err)
+	}
+
 	return &Agent{
-		config:         config,
-		taskRunner:     NewTaskRunner(config.Registry),
-		activeTasks:    make(map[string]*ActiveTask),
-		activeLeases:   make(map[string]*ActiveLease),
-		slotsAvailable: int32(config.MaxConcurrentTasks),
-		hostname:       hostname,
+		config:            config,
+		executionRegistry: executionRegistry,
+		activeTasks:       make(map[string]*ActiveTask),
+		activeLeases:      make(map[string]*ActiveLease),
+		slotsAvailable:    int32(config.MaxConcurrentTasks),
+		hostname:          hostname,
 	}
 }
 
@@ -317,8 +326,13 @@ func (a *Agent) shutdown(ctx context.Context) {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if err := a.taskRunner.Wait(shutdownCtx); err != nil {
-		log.Warn().Err(err).Msg("Timed out waiting for active tasks to stop")
+	// Wait for active tasks to complete (they should respond to cancellation)
+	// Since we don't have a taskRunner anymore, we just wait with a timeout
+	select {
+	case <-shutdownCtx.Done():
+		log.Warn().Msg("Timed out waiting for active tasks to stop")
+	case <-time.After(10 * time.Second):
+		log.Warn().Msg("Timed out waiting for active tasks to stop")
 	}
 
 	if err := a.unregister(shutdownCtx); err != nil {
@@ -395,9 +409,10 @@ func (a *Agent) requestTask(ctx context.Context) error {
 		return nil
 	}
 
-	handler, ok := a.config.Registry.Get(compute.TaskType(resp.TaskType))
+	// Check if we have an executor for this task type
+	executor, ok := a.executionRegistry.Get(resp.TaskType)
 	if !ok {
-		log.Warn().Str("task_type", resp.TaskType).Msg("No handler for task type, releasing lease")
+		log.Warn().Str("task_type", resp.TaskType).Msg("No executor for task type, releasing lease")
 		_, reportErr := client.ReportTaskFailure(a.authContext(ctx), &v1.ReportTaskFailureRequest{
 			WorkerId:     a.config.WorkerID,
 			TaskId:       resp.TaskId,
@@ -411,12 +426,12 @@ func (a *Agent) requestTask(ctx context.Context) error {
 		return nil
 	}
 
-	a.executeTask(ctx, resp, handler)
+	a.executeTask(ctx, resp, executor)
 	return nil
 }
 
-// executeTask executes a task asynchronously.
-func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, handler compute.TaskHandler) {
+// executeTask executes a task asynchronously using the execution interface.
+func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, executor execution.TaskExecutor) {
 	atomic.AddInt32(&a.slotsAvailable, -1)
 
 	taskCtx, cancel := context.WithCancel(ctx)
@@ -457,21 +472,33 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, han
 
 		startTime := time.Now()
 
-		// Create checkpoint reporter callback
-		checkpointReporter := func(checkpointData []byte) error {
-			return a.saveCheckpoint(ctx, resp.TaskId, resp.LeaseId, activeTask.CheckpointSeq+1, 1, checkpointData)
+		// Build execution request
+		execReq := &execution.ExecutionRequest{
+			TaskID:            resp.TaskId,
+			JobID:             resp.JobId,
+			TaskType:          resp.TaskType,
+			WorkloadID:        resp.TaskId, // Use task ID as workload ID for now
+			Payload:           resp.Payload,
+			LeaseID:           resp.LeaseId,
+			LeaseExpiresAt:    resp.LeaseExpiresAt,
+			CheckpointData:    resp.CheckpointData,
+			CheckpointSeq:     resp.CheckpointSequence,
+			Timeout:           int64(resp.LeaseExpiresAt - time.Now().UnixMilli()), // Remaining lease time
+			MaxRetries:        3, // Default, could be from portable spec
+			AttemptNumber:     int32(1), // TODO: get from lease
 		}
 
-		var result []byte
-		var err error
-
-		// Check if handler supports checkpointing
-		if checkpointableHandler, ok := handler.(compute.CheckpointableTaskHandler); ok {
-			result, err = checkpointableHandler.ExecuteWithCheckpoint(taskCtx, resp.Payload, activeTask.CheckpointData, checkpointReporter)
-		} else {
-			// Fall back to regular Execute for non-checkpointable handlers
-			result, err = a.taskRunner.Run(taskCtx, handler, resp.Payload)
+		// Extract portable task spec if available
+		if resp.PortableTaskSpec != nil {
+			execReq.PortableTaskSpec = adapter.FromProtoPortableTaskSpec(resp.PortableTaskSpec)
+			execReq.WorkloadID = execReq.PortableTaskSpec.WorkloadID
+			if execReq.PortableTaskSpec.CheckpointRetry != nil {
+				execReq.MaxRetries = execReq.PortableTaskSpec.CheckpointRetry.MaxRetries
+			}
 		}
+
+		// Execute the task
+		result, err := executor.Execute(taskCtx, execReq)
 
 		executionTime := time.Since(startTime).Milliseconds()
 
@@ -512,7 +539,7 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, han
 			WorkerId:        a.config.WorkerID,
 			TaskId:          resp.TaskId,
 			LeaseId:         resp.LeaseId,
-			Result:          result,
+			Result:          result.Result,
 			ExecutionTimeMs: executionTime,
 		})
 		if err != nil {

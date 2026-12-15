@@ -4,6 +4,8 @@ package nexus.v1;
 
 option go_package = "github.com/nexus/api/nexus/v1";
 
+import "workload.proto";
+
 // NexusCluster is the main gRPC service for the NEXUS distributed computing platform.
 service NexusCluster {
   // RegisterWorker registers a new worker with the coordinator.
@@ -188,6 +190,8 @@ message LeaseTaskResponse {
   TaskExecutionMode execution_mode = 12;
   // Preferred runtime for this task (M19+)
   string preferred_runtime = 13;
+  // Portable task specification for language-independent execution (M19+)
+  PortableTaskSpec portable_task_spec = 14;
 }
 
 enum TaskExecutionMode {

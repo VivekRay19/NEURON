@@ -1199,6 +1199,8 @@ type LeaseTaskResponse struct {
 	ExecutionMode TaskExecutionMode `protobuf:"varint,12,opt,name=execution_mode,json=executionMode,proto3,enum=nexus.v1.TaskExecutionMode" json:"execution_mode,omitempty"`
 	// Preferred runtime for this task (M19+)
 	PreferredRuntime string `protobuf:"bytes,13,opt,name=preferred_runtime,json=preferredRuntime,proto3" json:"preferred_runtime,omitempty"`
+	// Portable task specification for language-independent execution (M19+)
+	PortableTaskSpec *PortableTaskSpec `protobuf:"bytes,14,opt,name=portable_task_spec,json=portableTaskSpec,proto3" json:"portable_task_spec,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1322,6 +1324,13 @@ func (x *LeaseTaskResponse) GetPreferredRuntime() string {
 		return x.PreferredRuntime
 	}
 	return ""
+}
+
+func (x *LeaseTaskResponse) GetPortableTaskSpec() *PortableTaskSpec {
+	if x != nil {
+		return x.PortableTaskSpec
+	}
+	return nil
 }
 
 // Result submission
@@ -2301,7 +2310,7 @@ var File_cluster_proto protoreflect.FileDescriptor
 
 const file_cluster_proto_rawDesc = "" +
 	"\n" +
-	"\rcluster.proto\x12\bnexus.v1\"\xbb\x04\n" +
+	"\rcluster.proto\x12\bnexus.v1\x1a\x0eworkload.proto\"\xbb\x04\n" +
 	"\x15RegisterWorkerRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x1b\n" +
@@ -2400,7 +2409,7 @@ const file_cluster_proto_rawDesc = "" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12'\n" +
 	"\x0favailable_slots\x18\x02 \x01(\x05R\x0eavailableSlots\x120\n" +
 	"\x14supported_task_types\x18\x03 \x03(\tR\x12supportedTaskTypes\x12N\n" +
-	"\x14runtime_capabilities\x18\x04 \x03(\v2\x1b.nexus.v1.RuntimeCapabilityR\x13runtimeCapabilities\"\xe5\x03\n" +
+	"\x14runtime_capabilities\x18\x04 \x03(\v2\x1b.nexus.v1.RuntimeCapabilityR\x13runtimeCapabilities\"\xaf\x04\n" +
 	"\x11LeaseTaskResponse\x12\x19\n" +
 	"\bhas_task\x18\x01 \x01(\bR\ahasTask\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12\x15\n" +
@@ -2415,7 +2424,8 @@ const file_cluster_proto_rawDesc = "" +
 	" \x01(\fR\x0echeckpointData\x12/\n" +
 	"\x13checkpoint_sequence\x18\v \x01(\x03R\x12checkpointSequence\x12B\n" +
 	"\x0eexecution_mode\x18\f \x01(\x0e2\x1b.nexus.v1.TaskExecutionModeR\rexecutionMode\x12+\n" +
-	"\x11preferred_runtime\x18\r \x01(\tR\x10preferredRuntime\"\xaa\x01\n" +
+	"\x11preferred_runtime\x18\r \x01(\tR\x10preferredRuntime\x12H\n" +
+	"\x12portable_task_spec\x18\x0e \x01(\v2\x1a.nexus.v1.PortableTaskSpecR\x10portableTaskSpec\"\xaa\x01\n" +
 	"\x13SubmitResultRequest\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12\x19\n" +
@@ -2552,6 +2562,7 @@ var file_cluster_proto_goTypes = []any{
 	(*MandelbrotResult)(nil),          // 26: nexus.v1.MandelbrotResult
 	(*MatrixMultiplyPayload)(nil),     // 27: nexus.v1.MatrixMultiplyPayload
 	(*MatrixMultiplyResult)(nil),      // 28: nexus.v1.MatrixMultiplyResult
+	(*PortableTaskSpec)(nil),          // 29: nexus.v1.PortableTaskSpec
 }
 var file_cluster_proto_depIdxs = []int32{
 	2,  // 0: nexus.v1.RegisterWorkerRequest.gpus:type_name -> nexus.v1.GPUInfo
@@ -2568,25 +2579,26 @@ var file_cluster_proto_depIdxs = []int32{
 	12, // 11: nexus.v1.HeartbeatResponse.renewed_leases:type_name -> nexus.v1.LeaseRenewal
 	4,  // 12: nexus.v1.LeaseTaskRequest.runtime_capabilities:type_name -> nexus.v1.RuntimeCapability
 	0,  // 13: nexus.v1.LeaseTaskResponse.execution_mode:type_name -> nexus.v1.TaskExecutionMode
-	1,  // 14: nexus.v1.NexusCluster.RegisterWorker:input_type -> nexus.v1.RegisterWorkerRequest
-	10, // 15: nexus.v1.NexusCluster.Heartbeat:input_type -> nexus.v1.HeartbeatRequest
-	13, // 16: nexus.v1.NexusCluster.LeaseTask:input_type -> nexus.v1.LeaseTaskRequest
-	15, // 17: nexus.v1.NexusCluster.SubmitResult:input_type -> nexus.v1.SubmitResultRequest
-	17, // 18: nexus.v1.NexusCluster.ReportTaskFailure:input_type -> nexus.v1.ReportTaskFailureRequest
-	19, // 19: nexus.v1.NexusCluster.UnregisterWorker:input_type -> nexus.v1.UnregisterWorkerRequest
-	21, // 20: nexus.v1.NexusCluster.SaveCheckpoint:input_type -> nexus.v1.SaveCheckpointRequest
-	9,  // 21: nexus.v1.NexusCluster.RegisterWorker:output_type -> nexus.v1.RegisterWorkerResponse
-	11, // 22: nexus.v1.NexusCluster.Heartbeat:output_type -> nexus.v1.HeartbeatResponse
-	14, // 23: nexus.v1.NexusCluster.LeaseTask:output_type -> nexus.v1.LeaseTaskResponse
-	16, // 24: nexus.v1.NexusCluster.SubmitResult:output_type -> nexus.v1.SubmitResultResponse
-	18, // 25: nexus.v1.NexusCluster.ReportTaskFailure:output_type -> nexus.v1.ReportTaskFailureResponse
-	20, // 26: nexus.v1.NexusCluster.UnregisterWorker:output_type -> nexus.v1.UnregisterWorkerResponse
-	22, // 27: nexus.v1.NexusCluster.SaveCheckpoint:output_type -> nexus.v1.SaveCheckpointResponse
-	21, // [21:28] is the sub-list for method output_type
-	14, // [14:21] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	29, // 14: nexus.v1.LeaseTaskResponse.portable_task_spec:type_name -> nexus.v1.PortableTaskSpec
+	1,  // 15: nexus.v1.NexusCluster.RegisterWorker:input_type -> nexus.v1.RegisterWorkerRequest
+	10, // 16: nexus.v1.NexusCluster.Heartbeat:input_type -> nexus.v1.HeartbeatRequest
+	13, // 17: nexus.v1.NexusCluster.LeaseTask:input_type -> nexus.v1.LeaseTaskRequest
+	15, // 18: nexus.v1.NexusCluster.SubmitResult:input_type -> nexus.v1.SubmitResultRequest
+	17, // 19: nexus.v1.NexusCluster.ReportTaskFailure:input_type -> nexus.v1.ReportTaskFailureRequest
+	19, // 20: nexus.v1.NexusCluster.UnregisterWorker:input_type -> nexus.v1.UnregisterWorkerRequest
+	21, // 21: nexus.v1.NexusCluster.SaveCheckpoint:input_type -> nexus.v1.SaveCheckpointRequest
+	9,  // 22: nexus.v1.NexusCluster.RegisterWorker:output_type -> nexus.v1.RegisterWorkerResponse
+	11, // 23: nexus.v1.NexusCluster.Heartbeat:output_type -> nexus.v1.HeartbeatResponse
+	14, // 24: nexus.v1.NexusCluster.LeaseTask:output_type -> nexus.v1.LeaseTaskResponse
+	16, // 25: nexus.v1.NexusCluster.SubmitResult:output_type -> nexus.v1.SubmitResultResponse
+	18, // 26: nexus.v1.NexusCluster.ReportTaskFailure:output_type -> nexus.v1.ReportTaskFailureResponse
+	20, // 27: nexus.v1.NexusCluster.UnregisterWorker:output_type -> nexus.v1.UnregisterWorkerResponse
+	22, // 28: nexus.v1.NexusCluster.SaveCheckpoint:output_type -> nexus.v1.SaveCheckpointResponse
+	22, // [22:29] is the sub-list for method output_type
+	15, // [15:22] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_cluster_proto_init() }
@@ -2594,6 +2606,7 @@ func file_cluster_proto_init() {
 	if File_cluster_proto != nil {
 		return
 	}
+	file_workload_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
