@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -131,7 +132,8 @@ func (q *TaskQueue) EnqueueTask(task *Task) error {
 // on the configured SchedulingPolicy.
 // When resource scoring is enabled and the worker supports multiple task types,
 // the worker's suitability for each task type is considered.
-func (q *TaskQueue) DequeueTask(workerID string, supportedTypes []string, leaseDuration time.Duration, maxRetries int) (*Task, *Lease, error) {
+// If runtimeCapabilities is provided, task-level runtime compatibility is evaluated.
+func (q *TaskQueue) DequeueTask(workerID string, supportedTypes []string, leaseDuration time.Duration, maxRetries int, runtimeCapabilities []*v1.RuntimeCapability) (*Task, *Lease, error) {
 	supported := make(map[string]bool, len(supportedTypes))
 	for _, t := range supportedTypes {
 		supported[t] = true
@@ -148,9 +150,9 @@ func (q *TaskQueue) DequeueTask(workerID string, supportedTypes []string, leaseD
 			continue
 		}
 
-		// Check runtime compatibility if task has portable spec metadata
-		if q.server.config.EnableResourceScoring {
-			if compat := q.checkRuntimeCompatibility(task); !compat {
+		// Check runtime compatibility - MANDATORY, always runs if runtime capabilities provided
+		if len(runtimeCapabilities) > 0 {
+			if compat := q.checkRuntimeCompatibility(task, runtimeCapabilities); !compat {
 				continue // Skip incompatible tasks
 			}
 		}
@@ -270,19 +272,27 @@ func (q *TaskQueue) DequeueTask(workerID string, supportedTypes []string, leaseD
 
 // checkRuntimeCompatibility checks if a task is compatible with the worker's runtime capabilities.
 // Returns true if compatible, false if not compatible or if compatibility cannot be determined.
-func (q *TaskQueue) checkRuntimeCompatibility(task *Task) bool {
+// Returns false for malformed JSON, unsupported schema versions, or unverifiable mandatory requirements.
+func (q *TaskQueue) checkRuntimeCompatibility(task *Task, workerRuntimeCapabilities []*v1.RuntimeCapability) bool {
 	// Check if task has portable task spec metadata
 	specJSON, ok := task.Metadata["portable_task_spec"]
 	if !ok || specJSON == "" {
-		// No portable spec - assume compatible for backward compatibility
+		// No portable spec - assume compatible for backward compatibility (legacy tasks)
 		return true
 	}
 
 	// Parse the portable task spec
 	var spec adapter.PortableTaskSpec
 	if err := json.Unmarshal([]byte(specJSON), &spec); err != nil {
-		log.Warn().Err(err).Str("task_id", task.TaskID).Msg("Failed to parse portable task spec, assuming compatible")
-		return true
+		// Malformed JSON - FAIL CLOSED: do not lease task with malformed spec
+		log.Warn().Err(err).Str("task_id", task.TaskID).Msg("Failed to parse portable task spec, rejecting task")
+		return false
+	}
+
+	// Check spec schema version
+	if spec.SpecSchemaVersion != "" && spec.SpecSchemaVersion != "1.0" {
+		log.Warn().Str("task_id", task.TaskID).Str("schema_version", spec.SpecSchemaVersion).Msg("Unsupported portable task spec schema version, rejecting task")
+		return false
 	}
 
 	// Check execution requirements if present
@@ -291,26 +301,88 @@ func (q *TaskQueue) checkRuntimeCompatibility(task *Task) bool {
 
 		// Check explicitly required runtime
 		if execReq.RequiredRuntimeID != "" {
-			// In a real implementation, we would check the worker's runtime capabilities
-			// For now, we just note the requirement and let the scheduler handle it
-			// during worker selection
-			return true
+			runtimeFound := false
+			for _, rc := range workerRuntimeCapabilities {
+				if rc.RuntimeId == execReq.RequiredRuntimeID {
+					runtimeFound = true
+					break
+				}
+			}
+			if !runtimeFound {
+				log.Debug().Str("task_id", task.TaskID).Str("required_runtime", execReq.RequiredRuntimeID).Msg("Required runtime not available on worker")
+				return false
+			}
 		}
 
 		// Check required capabilities
-		for _, _ = range execReq.RequiredCapabilities {
-			// Runtime capability check would happen during worker selection
-			// We just note it here
+		for _, reqCap := range execReq.RequiredCapabilities {
+			capFound := false
+			for _, rc := range workerRuntimeCapabilities {
+				for _, ec := range rc.ExecutionCapabilities {
+					if ec.CapabilityId == reqCap {
+						capFound = true
+						break
+					}
+				}
+				if capFound {
+					break
+				}
+			}
+			if !capFound {
+				log.Debug().Str("task_id", task.TaskID).Str("required_capability", reqCap).Msg("Required capability not available on worker")
+				return false
+			}
 		}
 
 		// Check supported OS
 		if len(execReq.SupportedOS) > 0 {
-			// Would check against worker OS
+			osMatch := false
+			// We'd need worker OS here - for now, check if any runtime supports the OS
+			for _, rc := range workerRuntimeCapabilities {
+				for _, os := range rc.SupportedOs {
+					for _, reqOS := range execReq.SupportedOS {
+						if strings.EqualFold(os, reqOS) {
+							osMatch = true
+							break
+						}
+					}
+					if osMatch {
+						break
+					}
+				}
+				if osMatch {
+					break
+				}
+			}
+			if !osMatch && len(workerRuntimeCapabilities) > 0 {
+				log.Debug().Str("task_id", task.TaskID).Strs("required_os", execReq.SupportedOS).Msg("Worker OS not supported")
+				return false
+			}
 		}
 
 		// Check supported architecture
 		if len(execReq.SupportedArch) > 0 {
-			// Would check against worker architecture
+			archMatch := false
+			for _, rc := range workerRuntimeCapabilities {
+				for _, arch := range rc.SupportedArch {
+					for _, reqArch := range execReq.SupportedArch {
+						if strings.EqualFold(arch, reqArch) {
+							archMatch = true
+							break
+						}
+					}
+					if archMatch {
+						break
+					}
+				}
+				if archMatch {
+					break
+				}
+			}
+			if !archMatch && len(workerRuntimeCapabilities) > 0 {
+				log.Debug().Str("task_id", task.TaskID).Strs("required_arch", execReq.SupportedArch).Msg("Worker architecture not supported")
+				return false
+			}
 		}
 	}
 
@@ -319,18 +391,60 @@ func (q *TaskQueue) checkRuntimeCompatibility(task *Task) bool {
 		rr := spec.ResourceRequirements
 
 		// Minimum GPU count check
-		if rr.MinGPUCount > 0 && rr.GPU != nil && rr.GPU.MinVRAMMB > 0 {
-			// Would check worker GPU capabilities
+		if rr.MinGPUCount > 0 {
+			hasGPU := false
+			for _, rc := range workerRuntimeCapabilities {
+				if rc.Resources != nil && len(rc.Resources.Gpus) > 0 {
+					hasGPU = true
+					break
+				}
+			}
+			if !hasGPU {
+				log.Debug().Str("task_id", task.TaskID).Int("required_gpu", int(rr.MinGPUCount)).Msg("Worker has no GPU but task requires GPU")
+				return false
+			}
+
+			// Check VRAM if specified
+			if rr.GPU != nil && rr.GPU.MinVRAMMB > 0 {
+				hasEnoughVRAM := false
+				for _, rc := range workerRuntimeCapabilities {
+					if rc.Resources != nil {
+						for _, gpu := range rc.Resources.Gpus {
+							vramMB := gpu.VramBytes / (1024 * 1024)
+							if vramMB >= rr.GPU.MinVRAMMB {
+								hasEnoughVRAM = true
+								break
+							}
+						}
+					}
+					if hasEnoughVRAM {
+						break
+					}
+				}
+				if !hasEnoughVRAM {
+					log.Debug().Str("task_id", task.TaskID).Int64("required_vram_mb", rr.GPU.MinVRAMMB).Msg("Worker GPU VRAM insufficient")
+					return false
+				}
+			}
 		}
 	}
 
 	// Check checkpoint/retry requirements
 	if spec.CheckpointRetry != nil && spec.CheckpointRetry.Checkpointable {
-		// Would check if worker runtime supports checkpointing
+		hasCheckpointCap := false
+		for _, rc := range workerRuntimeCapabilities {
+			if rc.CheckpointFeatures != nil && rc.CheckpointFeatures.SupportsCheckpoint {
+				hasCheckpointCap = true
+				break
+			}
+		}
+		if !hasCheckpointCap && len(workerRuntimeCapabilities) > 0 {
+			log.Debug().Str("task_id", task.TaskID).Msg("Task requires checkpointing but worker runtime does not support it")
+			return false
+		}
 	}
 
-	// For now, return true to maintain compatibility
-	// The detailed compatibility check happens during worker selection via the scheduler
+	// All checks passed
 	return true
 }
 
@@ -804,7 +918,8 @@ func (q *TaskQueue) LoadTasks() error {
 		       attempt, max_attempts, task_type, payload_json, result_json,
 		       execution_time_ms, COALESCE(last_error, ''), COALESCE(priority, 0),
 		       created_at, updated_at,
-		       COALESCE(checkpoint_data, ''), COALESCE(checkpoint_version, 0), COALESCE(checkpoint_sequence, 0), COALESCE(checkpoint_updated_at, 0)
+		       COALESCE(checkpoint_data, ''), COALESCE(checkpoint_version, 0), COALESCE(checkpoint_sequence, 0), COALESCE(checkpoint_updated_at, 0),
+		       COALESCE(metadata_json, '')
 		FROM tasks
 		ORDER BY created_at, task_id
 	`)
@@ -825,7 +940,7 @@ func (q *TaskQueue) LoadTasks() error {
 	for rows.Next() {
 		rowCount++
 		task := &Task{}
-		var assignedWorker, leaseID, taskType, payloadJSON, resultJSON, lastError, checkpointData sql.NullString
+		var assignedWorker, leaseID, taskType, payloadJSON, resultJSON, lastError, checkpointData, metadataJSON sql.NullString
 		var leaseExpiresAt, executionTimeMs, checkpointUpdatedAt sql.NullInt64
 		var createdAt, updatedAt, checkpointVersion, checkpointSequence int64
 
@@ -834,6 +949,7 @@ func (q *TaskQueue) LoadTasks() error {
 			&task.Attempt, &task.MaxAttempts, &taskType, &payloadJSON, &resultJSON, &executionTimeMs,
 			&lastError, &task.Priority, &createdAt, &updatedAt,
 			&checkpointData, &checkpointVersion, &checkpointSequence, &checkpointUpdatedAt,
+			&metadataJSON,
 		); err != nil {
 			return err
 		}
@@ -880,6 +996,16 @@ func (q *TaskQueue) LoadTasks() error {
 			task.CheckpointUpdatedAt = time.UnixMilli(checkpointUpdatedAt.Int64)
 		}
 
+		// Load metadata
+		if metadataJSON.Valid && metadataJSON.String != "" {
+			if err := json.Unmarshal([]byte(metadataJSON.String), &task.Metadata); err != nil {
+				log.Warn().Err(err).Str("task_id", task.TaskID).Msg("Failed to parse task metadata, using empty metadata")
+				task.Metadata = make(adapter.Metadata)
+			}
+		} else {
+			task.Metadata = make(adapter.Metadata)
+		}
+
 		// A task persisted as LEASED without a usable lease is orphaned. Put it
 		// back in the queue rather than waiting for a worker that may never
 		// return. Tasks that have exhausted their attempts are failed so their
@@ -922,17 +1048,25 @@ func (q *TaskQueue) LoadTasks() error {
 
 // persistTask saves a task to the database.
 func (q *TaskQueue) persistTask(task *Task) error {
+	metadataJSON := ""
+	if task.Metadata != nil && len(task.Metadata) > 0 {
+		if data, err := json.Marshal(task.Metadata); err == nil {
+			metadataJSON = string(data)
+		}
+	}
 	result, err := q.server.db.Exec(`
 		INSERT INTO tasks (task_id, job_id, assigned_worker, status, lease_id, lease_expires_at,
 		                  attempt, max_attempts, task_type, priority, payload_json, result_json,
 		                  execution_time_ms, last_error, created_at, updated_at,
-		                  checkpoint_data, checkpoint_version, checkpoint_sequence, checkpoint_updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		                  checkpoint_data, checkpoint_version, checkpoint_sequence, checkpoint_updated_at,
+		                  metadata_json)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, task.TaskID, task.JobID, task.AssignedWorker, task.Status, task.LeaseID,
 		nullTime(task.LeaseExpiresAt), task.Attempt, task.MaxAttempts, task.TaskType, task.Priority,
 		string(task.Payload), string(task.Result), task.ExecutionTimeMs, task.LastError,
 		task.CreatedAt.UnixMilli(), task.UpdatedAt.UnixMilli(),
-		task.CheckpointData, task.CheckpointVersion, task.CheckpointSequence, nullTime(task.CheckpointUpdatedAt))
+		task.CheckpointData, task.CheckpointVersion, task.CheckpointSequence, nullTime(task.CheckpointUpdatedAt),
+		metadataJSON)
 	if err != nil {
 		return err
 	}
@@ -943,16 +1077,24 @@ func (q *TaskQueue) persistTask(task *Task) error {
 
 // updateTask updates a task in the database.
 func (q *TaskQueue) updateTask(task *Task) error {
+	metadataJSON := ""
+	if task.Metadata != nil && len(task.Metadata) > 0 {
+		if data, err := json.Marshal(task.Metadata); err == nil {
+			metadataJSON = string(data)
+		}
+	}
 	_, err := q.server.db.Exec(`
 		UPDATE tasks SET assigned_worker=?, status=?, lease_id=?, lease_expires_at=?,
 		                 attempt=?, max_attempts=?, task_type=?, priority=?, payload_json=?,
 		                 result_json=?, execution_time_ms=?, last_error=?, updated_at=?,
-		                 checkpoint_data=?, checkpoint_version=?, checkpoint_sequence=?, checkpoint_updated_at=?
+		                 checkpoint_data=?, checkpoint_version=?, checkpoint_sequence=?, checkpoint_updated_at=?,
+		                 metadata_json=?
 		WHERE task_id=?
 	`, task.AssignedWorker, task.Status, task.LeaseID, nullTime(task.LeaseExpiresAt),
 		task.Attempt, task.MaxAttempts, task.TaskType, task.Priority, string(task.Payload),
 		string(task.Result), task.ExecutionTimeMs, task.LastError, task.UpdatedAt.UnixMilli(),
-		task.CheckpointData, task.CheckpointVersion, task.CheckpointSequence, nullTime(task.CheckpointUpdatedAt), task.TaskID)
+		task.CheckpointData, task.CheckpointVersion, task.CheckpointSequence, nullTime(task.CheckpointUpdatedAt),
+		metadataJSON, task.TaskID)
 	return err
 }
 

@@ -143,6 +143,8 @@ func (db *DB) Migrate() error {
 		`ALTER TABLE tasks ADD COLUMN checkpoint_version INTEGER NOT NULL DEFAULT 0;`,
 		`ALTER TABLE tasks ADD COLUMN checkpoint_sequence INTEGER NOT NULL DEFAULT 0;`,
 		`ALTER TABLE tasks ADD COLUMN checkpoint_updated_at INTEGER;`,
+		// M19: Task metadata (portable task specs, etc.)
+		`ALTER TABLE tasks ADD COLUMN metadata_json TEXT;`,
 
 		// M17: Worker capability reporting
 		`ALTER TABLE workers ADD COLUMN total_memory_bytes INTEGER NOT NULL DEFAULT 0;`,

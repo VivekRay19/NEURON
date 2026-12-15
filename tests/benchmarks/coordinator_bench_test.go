@@ -239,6 +239,7 @@ func BenchmarkTaskQueueDequeue(b *testing.B) {
 			[]string{"monte_carlo_pi"},
 			leaseDuration,
 			maxRetries,
+			nil, // runtimeCapabilities
 		)
 		if err != nil {
 			b.Fatalf("DequeueTask failed: %v", err)

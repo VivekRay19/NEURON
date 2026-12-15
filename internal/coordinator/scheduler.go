@@ -181,21 +181,19 @@ func (s *Scheduler) LeaseTask(ctx context.Context, req *v1.LeaseTaskRequest) (*v
 		}, nil
 	}
 
-	// Check runtime compatibility if worker has runtime capabilities
-	if s.server.config.EnableResourceScoring {
-		// Get compatible tasks for this worker
-		compatibleTaskTypes := s.getCompatibleTaskTypesForWorker(req.WorkerId, req.SupportedTaskTypes)
-		if len(compatibleTaskTypes) == 0 {
-			log.Debug().Str("worker_id", req.WorkerId).Msg("No compatible tasks for worker")
-			return &v1.LeaseTaskResponse{
-				HasTask:      false,
-				RetryDelayMs: 5000,
-			}, nil
-		}
-
-		// Update supported types to only include compatible ones
-		req.SupportedTaskTypes = compatibleTaskTypes
+	// Check runtime compatibility - MANDATORY, always runs regardless of EnableResourceScoring
+	// Get compatible tasks for this worker based on runtime capabilities
+	compatibleTaskTypes := s.getCompatibleTaskTypesForWorker(req.WorkerId, req.SupportedTaskTypes)
+	if len(compatibleTaskTypes) == 0 {
+		log.Debug().Str("worker_id", req.WorkerId).Msg("No compatible tasks for worker")
+		return &v1.LeaseTaskResponse{
+			HasTask:      false,
+			RetryDelayMs: 5000,
+		}, nil
 	}
+
+	// Update supported types to only include compatible ones
+	req.SupportedTaskTypes = compatibleTaskTypes
 
 	// Reserve a slot anonymously to prevent over-assignment
 	// before we actually dequeue a task and create the lease.
@@ -207,11 +205,21 @@ func (s *Scheduler) LeaseTask(ctx context.Context, req *v1.LeaseTaskRequest) (*v
 		}, nil
 	}
 
+	// Get worker's runtime capabilities for task-level compatibility check
+	worker, _ := s.server.workerRegistry.GetWorker(req.WorkerId)
+	var runtimeCapabilities []*v1.RuntimeCapability
+	if worker != nil {
+		worker.mu.RLock()
+		runtimeCapabilities = worker.RuntimeCapabilities
+		worker.mu.RUnlock()
+	}
+
 	task, lease, err := s.server.taskQueue.DequeueTask(
 		req.WorkerId,
 		req.SupportedTaskTypes,
 		s.server.config.LeaseDuration,
 		s.server.config.MaxRetries,
+		runtimeCapabilities,
 	)
 	if err != nil {
 		// Release anonymous reservation on error
