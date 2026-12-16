@@ -27,6 +27,7 @@
 | M21 | Rust Compute Adapters and Go/Rust Benchmarking | 🟡 Planned |
 | M22 | Intelligent Hybrid Runtime Scheduling | 🟡 Planned |
 | M23 | Additional Runtime Support (Python, C++) | 🟡 Planned |
+| M24 | Zero-CLI Desktop Experience | 🟡 Planned |
 
 ---
 

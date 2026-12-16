@@ -1,6 +1,6 @@
 ﻿# NEXUS Milestone Progress Tracking
 
-**Last Updated**: December 15, 2026  \n**Current Milestone**: M19 - Native Application Integrations and Hybrid Runtime Foundation [IN DEVELOPMENT]  \n**Next Milestone**: M20 - Rust Execution Worker and Runtime Integration
+**Last Updated**: December 16, 2026  \n**Current Milestone**: M19 - Native Application Integrations and Hybrid Runtime Foundation [IN DEVELOPMENT]  \n**Next Milestone**: M20 - Rust Execution Worker and Runtime Integration
 
 ---
 
@@ -30,6 +30,8 @@
 | M20 | Distributed Image/3D Rendering | [PLANNED] | - | Blender tile/frame/sample rendering |
 | M21 | Distributed Video Rendering | [PLANNED] | - | FFmpeg frame distribution, assembly, encoding |
 | M22 | Distributed AI Workloads | [PLANNED] | - | Independent inference, model management, feasibility |
+| M23 | Additional Runtime Support (Python, C++) | [PLANNED] | - | - |
+| M24 | Zero-CLI Desktop Experience | [PLANNED] | - | Guided setup, process management, installer |
 
 ---
 
