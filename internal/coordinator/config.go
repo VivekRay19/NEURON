@@ -28,6 +28,10 @@ type Config struct {
 	// Data directory for assets, databases, etc.
 	DataDir string
 
+	// HTTP/API listener configuration (M19+)
+	HTTPListenAddr    string // Address for HTTP/API server (e.g., "0.0.0.0:8080")
+	AdvertisedAssetURL string // Publicly reachable asset service URL (e.g., "http://192.168.1.100:8080")
+
 	// Scheduling configuration
 	SchedulingPolicy      SchedulingPolicy
 	PriorityAgingInterval time.Duration // How often to age waiting jobs
@@ -57,6 +61,8 @@ func DefaultConfig() Config {
 		WorkerSuspectThreshold: 10 * time.Second,
 		WorkerOfflineThreshold: 15 * time.Second,
 		DataDir:                "./data",
+		HTTPListenAddr:         "0.0.0.0:8080",
+		AdvertisedAssetURL:     "",
 		SchedulingPolicy:       SchedulingPolicyPriorityFIFO,
 		PriorityAgingInterval:  30 * time.Second,
 		DefaultShareWeight:     1,

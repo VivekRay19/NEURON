@@ -50,7 +50,7 @@ func newDashboardTestServer(t *testing.T) (*httptest.Server, *coordinator.Server
 		cleanup()
 	})
 
-	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr)
+	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr, "127.0.0.1:8080", "http://127.0.0.1:8080")
 	mux := http.NewServeMux()
 	mux.Handle("/api/", handler)
 	mux.Handle("/ws", handler)

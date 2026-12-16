@@ -859,3 +859,8 @@ func (s *Server) VerifyWorkerIdentity(workerID string, cert *x509.Certificate) e
 	}
 	return nil
 }
+
+// Config returns the server configuration.
+func (s *Server) Config() Config {
+	return s.config
+}

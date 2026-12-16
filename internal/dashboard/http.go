@@ -36,25 +36,29 @@ func (c *wsClient) close() {
 
 // Handler handles HTTP requests for the dashboard API.
 type Handler struct {
-	coord         *coordinator.Server
-	setupManager  *setup.SetupManager
-	procManager   *process.ProcessManager
-	discoverySvc  *discovery.MDNSDiscoveryService
-	sessionMgr    *security.SessionManager
-	upgrader      websocket.Upgrader
-	clients       map[*wsClient]bool
-	clientsMu     sync.Mutex
-	localWorkerID string
+	coord            *coordinator.Server
+	setupManager     *setup.SetupManager
+	procManager      *process.ProcessManager
+	discoverySvc     *discovery.MDNSDiscoveryService
+	sessionMgr       *security.SessionManager
+	upgrader         websocket.Upgrader
+	clients          map[*wsClient]bool
+	clientsMu        sync.Mutex
+	localWorkerID    string
+	httpListenAddr   string
+	assetServiceURL  string
 }
 
 // NewHandler creates a new dashboard handler.
-func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.MDNSDiscoveryService, sessionMgr *security.SessionManager) *Handler {
+func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.MDNSDiscoveryService, sessionMgr *security.SessionManager, httpListenAddr, assetServiceURL string) *Handler {
 	h := &Handler{
-		coord:        coord,
-		setupManager: setupManager,
-		procManager:  procManager,
-		discoverySvc: discoverySvc,
-		sessionMgr:   sessionMgr,
+		coord:            coord,
+		setupManager:     setupManager,
+		procManager:      procManager,
+		discoverySvc:     discoverySvc,
+		sessionMgr:       sessionMgr,
+		httpListenAddr:   httpListenAddr,
+		assetServiceURL:  assetServiceURL,
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  1024,
 			WriteBufferSize: 8192,
@@ -450,7 +454,14 @@ func (h *Handler) handleProcessCoordinatorStart(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	proc, err := h.procManager.StartCoordinator(r.Context(), map[string]string{})
+	config := map[string]string{}
+	if h.httpListenAddr != "" {
+		config["http_listen"] = h.httpListenAddr
+	}
+	if h.assetServiceURL != "" {
+		config["asset_service_url"] = h.assetServiceURL
+	}
+	proc, err := h.procManager.StartCoordinator(r.Context(), config)
 	if err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return

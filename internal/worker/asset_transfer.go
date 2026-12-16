@@ -1,12 +1,16 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,26 +22,61 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// WorkerAssetManager handles asset download/upload for the worker.
-type WorkerAssetManager struct {
-	coordinatorAddr string
-	authToken       string
-	tlsConfig       *TLSConfig
-	cache           *adapter.AssetCache
-	httpClient      *http.Client
-}
-
 // TLSConfig holds TLS configuration for asset transfers.
 type TLSConfig struct {
 	CertFile string
 	KeyFile  string
 	CAFile   string
+	// InsecureSkipVerify skips certificate verification (DEV ONLY)
+	InsecureSkipVerify bool
+}
+
+// WorkerAssetManager handles asset download/upload for the worker.
+type WorkerAssetManager struct {
+	assetServiceURL string
+	authToken       string
+	tlsConfig       *tls.Config
+	cache           *adapter.AssetCache
+	httpClient      *http.Client
 }
 
 // NewWorkerAssetManager creates a new asset manager for the worker.
-func NewWorkerAssetManager(coordinatorAddr, authToken string, tlsConfig *TLSConfig, cache *adapter.AssetCache) *WorkerAssetManager {
+func NewWorkerAssetManager(assetServiceURL, authToken string, tlsConfig *TLSConfig, cache *adapter.AssetCache) *WorkerAssetManager {
+	// Configure TLS
+	var tlsCfg *tls.Config
+	if tlsConfig != nil && (tlsConfig.CertFile != "" || tlsConfig.KeyFile != "" || tlsConfig.CAFile != "") {
+		cert, err := tls.LoadX509KeyPair(tlsConfig.CertFile, tlsConfig.KeyFile)
+		if err != nil {
+			log.Warn().Err(err).Msg("Failed to load worker cert/key for asset transfers, using insecure transport")
+		} else {
+			var rootCAs *x509.CertPool
+			if tlsConfig.CAFile != "" {
+				caCert, err := os.ReadFile(tlsConfig.CAFile)
+				if err != nil {
+					log.Warn().Err(err).Str("ca_file", tlsConfig.CAFile).Msg("Failed to read CA file")
+				} else {
+					rootCAs = x509.NewCertPool()
+					if !rootCAs.AppendCertsFromPEM(caCert) {
+						log.Warn().Msg("Failed to parse CA cert")
+					}
+				}
+			}
+			tlsCfg = &tls.Config{
+				Certificates:       []tls.Certificate{cert},
+				RootCAs:            rootCAs,
+				InsecureSkipVerify: tlsConfig.InsecureSkipVerify,
+				MinVersion:         tls.VersionTLS12,
+			}
+		}
+	}
+
 	client := &http.Client{
 		Timeout: 30 * time.Minute,
+		Transport: &http.Transport{
+			TLSClientConfig: tlsCfg,
+			MaxIdleConns:    10,
+			IdleConnTimeout: 30 * time.Second,
+		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
 				return errors.New("too many redirects")
@@ -46,11 +85,8 @@ func NewWorkerAssetManager(coordinatorAddr, authToken string, tlsConfig *TLSConf
 		},
 	}
 
-	// TODO: Configure TLS if needed
-	_ = tlsConfig
-
 	return &WorkerAssetManager{
-		coordinatorAddr: coordinatorAddr,
+		assetServiceURL: strings.TrimSuffix(assetServiceURL, "/"),
 		authToken:       authToken,
 		cache:           cache,
 		httpClient:      client,
@@ -121,10 +157,10 @@ func (m *WorkerAssetManager) downloadInputAssetsProto(ctx context.Context, taskI
 
 // downloadAsset downloads a single asset from the coordinator.
 func (m *WorkerAssetManager) downloadAsset(ctx context.Context, taskID, jobID string, artifact *v1.InputArtifact) (string, error) {
-	// Build download URL
-	url := fmt.Sprintf("%s/api/assets/download/%s", strings.TrimSuffix(m.coordinatorAddr, "/"), artifact.Sha256)
+	// Build download URL using asset service URL
+	downloadURL := fmt.Sprintf("%s/api/assets/download/%s", m.assetServiceURL, artifact.Sha256)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return "", fmt.Errorf("create download request: %w", err)
 	}
@@ -252,7 +288,7 @@ func (m *WorkerAssetManager) UploadOutputArtifacts(ctx context.Context, taskID, 
 	return references, nil
 }
 
-// uploadAsset uploads a single output artifact to the coordinator.
+// uploadAsset uploads a single output artifact to the coordinator using multipart/form-data.
 func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, name, localPath string) (*v1.OutputArtifactReference, error) {
 	file, err := os.Open(localPath)
 	if err != nil {
@@ -300,24 +336,50 @@ func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, n
 		contentType = "text/plain"
 	}
 
-	// Upload via multipart form
-	url := fmt.Sprintf("%s/api/assets", strings.TrimSuffix(m.coordinatorAddr, "/"))
+	// Build upload URL
+	uploadURL := fmt.Sprintf("%s/api/assets", m.assetServiceURL)
 
 	// Create multipart request
-	// For simplicity, we'll use a simple POST with the file as body
-	// In production, use multipart/form-data
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, file)
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+
+	// Add form fields
+	fields := map[string]string{
+		"task_id":      taskID,
+		"lease_id":     leaseID,
+		"name":         name,
+		"sha256":       sha256Sum,
+		"content_type": contentType,
+		"size":         fmt.Sprintf("%d", size),
+	}
+	for key, value := range fields {
+		if err := writer.WriteField(key, value); err != nil {
+			return nil, fmt.Errorf("write field %s: %w", key, err)
+		}
+	}
+
+	// Add file
+	part, err := writer.CreateFormFile("file", filepath.Base(localPath))
+	if err != nil {
+		return nil, fmt.Errorf("create form file: %w", err)
+	}
+	if _, err := io.Copy(part, file); err != nil {
+		return nil, fmt.Errorf("copy file to form: %w", err)
+	}
+
+	// Close writer to finalize multipart body
+	if err := writer.Close(); err != nil {
+		return nil, fmt.Errorf("close multipart writer: %w", err)
+	}
+
+	// Create request
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, body)
 	if err != nil {
 		return nil, fmt.Errorf("create upload request: %w", err)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+m.authToken)
-	req.Header.Set("Content-Type", contentType)
-	req.Header.Set("X-Task-ID", taskID)
-	req.Header.Set("X-Lease-ID", leaseID)
-	req.Header.Set("X-Artifact-Name", name)
-	req.Header.Set("X-Artifact-SHA256", sha256Sum)
-	req.Header.Set("X-Artifact-Size", fmt.Sprintf("%d", size))
+	req.Header.Set("Content-Type", writer.FormDataContentType())
 
 	resp, err := m.httpClient.Do(req)
 	if err != nil {
@@ -326,7 +388,8 @@ func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, n
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("upload failed with status: %s", resp.Status)
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("upload failed with status %d: %s", resp.StatusCode, string(bodyBytes))
 	}
 
 	// Parse response for asset_id

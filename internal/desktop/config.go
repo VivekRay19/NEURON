@@ -46,6 +46,10 @@ type Config struct {
 	WorkerSuspectThreshold time.Duration `json:"worker_suspect_threshold"`
 	WorkerOfflineThreshold time.Duration `json:"worker_offline_threshold"`
 
+	// Coordinator HTTP/API settings (M19+)
+	CoordinatorHTTPAddr string `json:"coordinator_http_addr"` // HTTP listen address (e.g., "0.0.0.0:8080")
+	AssetServiceURL     string `json:"asset_service_url"`     // Public asset service URL (e.g., "http://192.168.1.100:8080")
+
 	// TLS configuration
 	TLS             *security.TLSConfig `json:"tls"`
 	AuditLogPath    string              `json:"audit_log_path"`
@@ -95,6 +99,8 @@ func LoadConfig() (*Config, error) {
 		HostWorkerSlots:        2,
 		HostWorkerTaskTypes:    "monte_carlo_pi,mandelbrot,batch-text-analysis-task",
 		HostWorkerCPUPercent:   50,
+		CoordinatorHTTPAddr:    "0.0.0.0:8080",
+		AssetServiceURL:        "",
 		Distribution: DistributionConfig{
 			GlobalMode:                    "manual",
 			ReservedCPUPercent:            30,

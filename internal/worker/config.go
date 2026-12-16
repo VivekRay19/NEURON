@@ -55,6 +55,9 @@ type Config struct {
 	// Runtime capabilities (M19+)
 	RuntimeCapabilities []RuntimeCapabilityConfig
 
+	// Asset service configuration (M19+)
+	AssetServiceURL string // HTTP(S) URL for asset service (e.g., "http://192.168.1.100:8080")
+
 	// TLS configuration (M13)
 	TLSConfig          *tls.Config
 	TLSCertFile        string

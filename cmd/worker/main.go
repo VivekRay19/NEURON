@@ -21,6 +21,7 @@ func main() {
 	// Command line flags
 	workerID := flag.String("id", "worker-1", "Unique worker ID")
 	coordinatorAddr := flag.String("coordinator", "localhost:50051", "Coordinator gRPC address")
+	assetServiceURL := flag.String("asset-service-url", "", "Asset service HTTP(S) URL (e.g., http://192.168.1.100:8080)")
 	authToken := flag.String("auth-token", "", "Shared authentication token")
 	maxConcurrentTasks := flag.Int("slots", 2, "Maximum concurrent tasks")
 	heartbeatInterval := flag.Int("heartbeat-interval", 5, "Heartbeat interval in seconds")
@@ -71,6 +72,7 @@ func main() {
 	agent := worker.NewAgent(worker.Config{
 		WorkerID:              *workerID,
 		CoordinatorAddr:       *coordinatorAddr,
+		AssetServiceURL:       *assetServiceURL,
 		AuthToken:             *authToken,
 		MaxConcurrentTasks:    *maxConcurrentTasks,
 		HeartbeatInterval:     time.Duration(*heartbeatInterval) * time.Second,

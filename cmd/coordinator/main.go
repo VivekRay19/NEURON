@@ -110,7 +110,8 @@ func (tr *templateRenderer) render(w http.ResponseWriter, templateName string, d
 func main() {
 	// Command line flags
 	grpcListen := flag.String("grpc-listen", "0.0.0.0:50051", "gRPC server listen address")
-	httpListen := flag.String("http-listen", "127.0.0.1:8080", "HTTP server listen address")
+	httpListen := flag.String("http-listen", "0.0.0.0:8080", "HTTP server listen address")
+	assetServiceURL := flag.String("asset-service-url", "", "Public asset service URL (e.g., http://192.168.1.100:8080)")
 	databasePath := flag.String("database-path", "data/nexus.db", "SQLite database path")
 	authToken := flag.String("auth-token", "", "Shared authentication token for workers")
 	heartbeatInterval := flag.Int("heartbeat-interval", 5, "Worker heartbeat interval in seconds")
@@ -193,6 +194,8 @@ func main() {
 		AuditLogPath:           *auditLogPath,
 		RequireMTLS:            *requireMTLS,
 		InsecureDevMode:        *insecureDevMode,
+		HTTPListenAddr:         *httpListen,
+		AdvertisedAssetURL:     *assetServiceURL,
 	}, db)
 
 	// Register the bundled example adapter so the Workload Integrations
@@ -268,7 +271,15 @@ func main() {
 	}
 
 	// Create dashboard handler with session manager
-	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, mdnsDiscoverySvc, sessionMgr)
+	httpListenAddr := *httpListen
+	assetSvcURL := *assetServiceURL
+	if assetSvcURL == "" && coord.Config().AdvertisedAssetURL != "" {
+		assetSvcURL = coord.Config().AdvertisedAssetURL
+	} else if assetSvcURL == "" && httpListenAddr != "127.0.0.1:8080" && httpListenAddr != "localhost:8080" {
+		// Auto-construct asset URL from HTTP listen address if not explicitly set
+		assetSvcURL = "http://" + httpListenAddr
+	}
+	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, mdnsDiscoverySvc, sessionMgr, httpListenAddr, assetSvcURL)
 
 	// Create template renderer
 	templateRenderer, err := newTemplateRenderer(webAssets)

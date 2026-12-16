@@ -182,7 +182,7 @@ func (m *ProcessManager) StartCoordinator(ctx context.Context, config map[string
 // getCoordinatorSpec returns the process spec for coordinator
 func (m *ProcessManager) getCoordinatorSpec(config map[string]string) ProcessSpec {
 	grpcAddr := "0.0.0.0:50051"
-	httpAddr := "127.0.0.1:8080"
+	httpAddr := "0.0.0.0:8080"
 	dbPath := "data/nexus.db"
 	authToken := ""
 	heartbeatInterval := 5
@@ -190,6 +190,7 @@ func (m *ProcessManager) getCoordinatorSpec(config map[string]string) ProcessSpe
 	maxRetries := 3
 	workerSuspectSec := 10
 	workerOfflineSec := 15
+	assetServiceURL := ""
 
 	if config != nil {
 		if v, ok := config["grpc_listen"]; ok {
@@ -197,6 +198,9 @@ func (m *ProcessManager) getCoordinatorSpec(config map[string]string) ProcessSpe
 		}
 		if v, ok := config["http_listen"]; ok {
 			httpAddr = v
+		}
+		if v, ok := config["asset_service_url"]; ok {
+			assetServiceURL = v
 		}
 		if v, ok := config["database_path"]; ok {
 			dbPath = v
@@ -241,6 +245,10 @@ func (m *ProcessManager) getCoordinatorSpec(config map[string]string) ProcessSpe
 		"--max-retries", fmt.Sprintf("%d", maxRetries),
 		"--worker-suspect-sec", fmt.Sprintf("%d", workerSuspectSec),
 		"--worker-offline-sec", fmt.Sprintf("%d", workerOfflineSec),
+	}
+
+	if assetServiceURL != "" {
+		args = append(args, "--asset-service-url", assetServiceURL)
 	}
 
 	return ProcessSpec{

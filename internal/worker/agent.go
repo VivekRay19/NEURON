@@ -152,13 +152,28 @@ func NewAgent(config Config) *Agent {
 		fmt.Printf("Warning: failed to create asset cache: %v\n", err)
 	}
 
+	// Determine asset service URL
+	assetServiceURL := config.AssetServiceURL
+	if assetServiceURL == "" {
+		// Fallback: construct from coordinator address (replace gRPC port with HTTP port)
+		// This is a best-effort fallback; explicit config is preferred
+		assetServiceURL = config.CoordinatorAddr
+		if strings.Contains(assetServiceURL, ":50051") {
+			assetServiceURL = strings.Replace(assetServiceURL, ":50051", ":8080", 1)
+		}
+		// Add http scheme if missing
+		if !strings.HasPrefix(assetServiceURL, "http://") && !strings.HasPrefix(assetServiceURL, "https://") {
+			assetServiceURL = "http://" + assetServiceURL
+		}
+	}
+
 	// Create asset manager for coordinator transfers
 	tlsConfig := &TLSConfig{
 		CertFile: config.TLSCertFile,
 		KeyFile:  config.TLSKeyFile,
 		CAFile:   config.TLSCAFile,
 	}
-	assetManager := NewWorkerAssetManager(config.CoordinatorAddr, config.AuthToken, tlsConfig, assetCache)
+	assetManager := NewWorkerAssetManager(assetServiceURL, config.AuthToken, tlsConfig, assetCache)
 
 	return &Agent{
 		config:            config,

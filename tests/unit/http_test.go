@@ -64,7 +64,7 @@ func TestHTTPTemplateRendering(t *testing.T) {
 	discoverySvc := discovery.NewMDNSDiscoveryService("test-coordinator", 50051)
 	sessionMgr := security.NewSessionManager(24*time.Hour, false)
 
-	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr)
+	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr, "127.0.0.1:8080", "http://127.0.0.1:8080")
 
 	// Create a test server with the same routing as main.go
 	mux := http.NewServeMux()
