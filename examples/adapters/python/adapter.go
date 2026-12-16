@@ -385,7 +385,24 @@ func (a *PythonAdapter) planBatch(ctx context.Context, request adapter.WorkloadR
 	}
 
 	// Batch configuration
-	inputFiles, _ := request.Config["input_files"].([]any)
+	inputFilesRaw, ok := request.Config["input_files"]
+	if !ok {
+		return adapter.WorkloadPlan{}, fmt.Errorf("input_files is required for batch processing")
+	}
+	
+	var inputFiles []any
+	switch v := inputFilesRaw.(type) {
+	case []any:
+		inputFiles = v
+	case []string:
+		inputFiles = make([]any, len(v))
+		for i, s := range v {
+			inputFiles[i] = s
+		}
+	default:
+		return adapter.WorkloadPlan{}, fmt.Errorf("input_files must be a list")
+	}
+	
 	if len(inputFiles) == 0 {
 		return adapter.WorkloadPlan{}, fmt.Errorf("input_files is required for batch processing")
 	}
@@ -858,7 +875,6 @@ func (a *PythonAdapter) planDataProcessing(ctx context.Context, request adapter.
 		return adapter.WorkloadPlan{}, fmt.Errorf("script file not found: %s", scriptFile)
 	}
 
-	inputFiles, _ := request.Config["input_files"].([]any)
 	outputFile, _ := request.Config["output_file"].(string)
 	argTemplate, _ := request.Config["arg_template"].(string)
 	envVars, _ := request.Config["env"].(map[string]any)
@@ -871,6 +887,20 @@ func (a *PythonAdapter) planDataProcessing(ctx context.Context, request adapter.
 	minPythonVersion, _ := request.Config["min_python_version"].(string)
 	maxPythonVersion, _ := request.Config["max_python_version"].(string)
 	virtualEnv, _ := request.Config["virtual_env"].(bool)
+
+	// Handle input_files as []any or []string
+	var inputFiles []any
+	if inputFilesRaw, ok := request.Config["input_files"]; ok {
+		switch v := inputFilesRaw.(type) {
+		case []any:
+			inputFiles = v
+		case []string:
+			inputFiles = make([]any, len(v))
+			for i, s := range v {
+				inputFiles[i] = s
+			}
+		}
+	}
 
 	var tasks []adapter.TaskDefinition
 	if len(inputFiles) > 0 {

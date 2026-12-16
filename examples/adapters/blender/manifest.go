@@ -43,6 +43,7 @@ func Manifest() adapter.AdapterManifest {
 		SupportsDiscovery:    true,
 		SupportsAggregation:  true,
 		SupportsCheckpointing: false,
+		APIVersion:           1,
 		CreatedAt:            time.Now(),
 		UpdatedAt:            time.Now(),
 	}
