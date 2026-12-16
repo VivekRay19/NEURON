@@ -187,41 +187,41 @@ func (e *BlenderExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*
 	outputFile := findOutputFile(filepath.Dir(payload.OutputPath), payload.Frame, payload.OutputFormat)
 
 	result := BlenderRenderResult{
-		Frame:          payload.Frame,
-		OutputFile:     outputFile,
-		RenderTimeMs:   executionTimeMs,
+		Frame:        payload.Frame,
+		OutputFile:   outputFile,
+		RenderTimeMs: executionTimeMs,
 	}
 	resultBytes, _ := json.Marshal(result)
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            resultBytes,
-		ExecutionTimeMs:   executionTimeMs,
-		OutputArtifacts:   map[string]string{"output_file": outputFile},
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{"output_file": outputFile},
 	}, nil
 }
 
 // BlenderRenderPayload represents the payload for a Blender render frame task.
 type BlenderRenderPayload struct {
-	SceneFile       string `json:"scene_file"`
-	Frame           int    `json:"frame"`
-	RenderEngine    string `json:"render_engine"`
-	DeviceType      string `json:"device_type"`
-	ResolutionX     int    `json:"resolution_x"`
-	ResolutionY     int    `json:"resolution_y"`
-	ResolutionPct   int    `json:"resolution_percentage"`
-	OutputFormat    string `json:"output_format"`
-	ColorMode       string `json:"color_mode"`
-	OutputPath      string `json:"output_path"`
+	SceneFile     string `json:"scene_file"`
+	Frame         int    `json:"frame"`
+	RenderEngine  string `json:"render_engine"`
+	DeviceType    string `json:"device_type"`
+	ResolutionX   int    `json:"resolution_x"`
+	ResolutionY   int    `json:"resolution_y"`
+	ResolutionPct int    `json:"resolution_percentage"`
+	OutputFormat  string `json:"output_format"`
+	ColorMode     string `json:"color_mode"`
+	OutputPath    string `json:"output_path"`
 }
 
 // BlenderRenderResult represents the result of a single frame render task.
 type BlenderRenderResult struct {
-	Frame          int    `json:"frame"`
-	OutputFile     string `json:"output_file"`
-	RenderTimeMs   int64  `json:"render_time_ms"`
-	Error          string `json:"error,omitempty"`
+	Frame        int    `json:"frame"`
+	OutputFile   string `json:"output_file"`
+	RenderTimeMs int64  `json:"render_time_ms"`
+	Error        string `json:"error,omitempty"`
 }
 
 // findOutputFile finds the rendered output file for a given frame.

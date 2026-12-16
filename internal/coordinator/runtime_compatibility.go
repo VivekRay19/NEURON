@@ -57,18 +57,18 @@ type WorkerResourceSnapshot struct {
 
 // CompatibilityResult represents the result of a compatibility evaluation.
 type CompatibilityResult struct {
-	WorkerID           string
-	Compatible         bool
-	HardRequirementsMet bool
-	FailedRequirements []string
+	WorkerID              string
+	Compatible            bool
+	HardRequirementsMet   bool
+	FailedRequirements    []string
 	SatisfiedRequirements []string
-	MissingCapabilities []string
-	RuntimeMatch        *RuntimeMatchInfo
-	ResourceMatch      *ResourceMatchInfo
-	NetworkMatch       *NetworkMatchInfo
-	HostProtectionMatch *HostProtectionMatchInfo
-	Explanation        string
-	EvaluatedAt        time.Time
+	MissingCapabilities   []string
+	RuntimeMatch          *RuntimeMatchInfo
+	ResourceMatch         *ResourceMatchInfo
+	NetworkMatch          *NetworkMatchInfo
+	HostProtectionMatch   *HostProtectionMatchInfo
+	Explanation           string
+	EvaluatedAt           time.Time
 }
 
 // RuntimeMatchInfo describes the runtime compatibility match.
@@ -86,19 +86,19 @@ type RuntimeMatchInfo struct {
 
 // ResourceMatchInfo describes the resource compatibility match.
 type ResourceMatchInfo struct {
-	CPURequired     float64
-	CPUSatisfied    bool
-	MemoryRequired  int64
-	MemorySatisfied bool
-	DiskRequired    int64
-	DiskSatisfied   bool
-	GPURequired     int
-	GPUSatisfied    bool
-	GPUVRAMRequired int64
+	CPURequired      float64
+	CPUSatisfied     bool
+	MemoryRequired   int64
+	MemorySatisfied  bool
+	DiskRequired     int64
+	DiskSatisfied    bool
+	GPURequired      int
+	GPUSatisfied     bool
+	GPUVRAMRequired  int64
 	GPUVRAMSatisfied bool
-	OSSatisfied     bool
-	ArchSatisfied   bool
-	Details         []string
+	OSSatisfied      bool
+	ArchSatisfied    bool
+	Details          []string
 }
 
 // NetworkMatchInfo describes the network compatibility match.
@@ -114,11 +114,11 @@ type NetworkMatchInfo struct {
 
 // HostProtectionMatchInfo describes host protection compatibility.
 type HostProtectionMatchInfo struct {
-	IsLocalWorker      bool
-	ThrottleLevel      float64
-	ThrottleApplied    bool
+	IsLocalWorker         bool
+	ThrottleLevel         float64
+	ThrottleApplied       bool
 	CanAllocateBackground bool
-	Explanation        string
+	Explanation           string
 }
 
 // RuntimeCompatibilityEngineConfig holds configuration for the engine.
@@ -129,9 +129,9 @@ type RuntimeCompatibilityEngineConfig struct {
 // NewRuntimeCompatibilityEngine creates a new runtime compatibility engine.
 func NewRuntimeCompatibilityEngine(server *Server) *RuntimeCompatibilityEngine {
 	return &RuntimeCompatibilityEngine{
-		server:    server,
-		cache:     make(map[string]*WorkerRuntimeCapability),
-		cacheTTL:  30 * time.Second,
+		server:   server,
+		cache:    make(map[string]*WorkerRuntimeCapability),
+		cacheTTL: 30 * time.Second,
 	}
 }
 
@@ -147,10 +147,10 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 	worker, exists := rce.server.workerRegistry.GetWorker(workerID)
 	if !exists {
 		return &CompatibilityResult{
-			WorkerID:      workerID,
-			Compatible:    false,
-			Explanation:   "worker not found",
-			EvaluatedAt:   time.Now(),
+			WorkerID:           workerID,
+			Compatible:         false,
+			Explanation:        "worker not found",
+			EvaluatedAt:        time.Now(),
 			FailedRequirements: []string{"worker not found"},
 		}, nil
 	}
@@ -180,8 +180,8 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 	worker.mu.RUnlock()
 
 	result := &CompatibilityResult{
-		WorkerID:       workerID,
-		EvaluatedAt:    time.Now(),
+		WorkerID:            workerID,
+		EvaluatedAt:         time.Now(),
 		HardRequirementsMet: true,
 	}
 
@@ -651,24 +651,24 @@ func (rce *RuntimeCompatibilityEngine) RefreshCache() {
 			SupportedTaskTypes:  worker.SupportedWorkloadTypes,
 			WorkloadTypes:       worker.SupportedWorkloadTypes,
 			Resources: WorkerResourceSnapshot{
-				WorkerID:            worker.ID,
-				Status:              worker.Status,
-				CPUCores:            worker.CPUCores,
-				AvailableSlots:      worker.AvailableSlots(),
-				CPUUtilization:      worker.CPUUtilization,
-				MemoryUtilization:   worker.MemoryUtilization,
-				TotalMemoryBytes:    worker.TotalMemoryBytes,
-				AvailableMemoryBytes: worker.AvailableMemoryBytes,
-				TotalDiskBytes:      worker.TotalDiskBytes,
-				AvailableDiskBytes:  worker.AvailableDiskBytes,
-				GPUs:                worker.GPUs,
-				OS:                  worker.OS,
-				Arch:                worker.Arch,
-				MaxConcurrentTasks:  worker.MaxConcurrentTasks,
-				LastHeartbeat:       worker.LastHeartbeat,
+				WorkerID:               worker.ID,
+				Status:                 worker.Status,
+				CPUCores:               worker.CPUCores,
+				AvailableSlots:         worker.AvailableSlots(),
+				CPUUtilization:         worker.CPUUtilization,
+				MemoryUtilization:      worker.MemoryUtilization,
+				TotalMemoryBytes:       worker.TotalMemoryBytes,
+				AvailableMemoryBytes:   worker.AvailableMemoryBytes,
+				TotalDiskBytes:         worker.TotalDiskBytes,
+				AvailableDiskBytes:     worker.AvailableDiskBytes,
+				GPUs:                   worker.GPUs,
+				OS:                     worker.OS,
+				Arch:                   worker.Arch,
+				MaxConcurrentTasks:     worker.MaxConcurrentTasks,
+				LastHeartbeat:          worker.LastHeartbeat,
 				SupportedWorkloadTypes: worker.SupportedWorkloadTypes,
-				RuntimeCapabilities: worker.RuntimeCapabilities,
-				LastUpdated:         time.Now(),
+				RuntimeCapabilities:    worker.RuntimeCapabilities,
+				LastUpdated:            time.Now(),
 			},
 			LastUpdated: time.Now(),
 		}

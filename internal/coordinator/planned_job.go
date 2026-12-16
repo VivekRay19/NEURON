@@ -203,16 +203,16 @@ func (s *Scheduler) CreatePortablePlannedJob(ctx context.Context, plan *adapter.
 	portableTaskSpecs := make([]map[string]any, len(plan.Tasks))
 	for i, spec := range plan.Tasks {
 		specMap := map[string]any{
-			"workload_id":          spec.WorkloadID,
-			"workload_type":        spec.WorkloadType,
-			"task_type":            spec.WorkloadType, // default to workload type
-			"description":          spec.Description,
+			"workload_id":            spec.WorkloadID,
+			"workload_type":          spec.WorkloadType,
+			"task_type":              spec.WorkloadType, // default to workload type
+			"description":            spec.Description,
 			"execution_requirements": spec.ExecutionRequirements,
-			"runtime_preferences":   spec.RuntimePreferences,
-			"resource_requirements": spec.ResourceRequirements,
-			"partitioning":          spec.Partitioning,
-			"checkpoint_retry":      spec.CheckpointRetry,
-			"security":              spec.Security,
+			"runtime_preferences":    spec.RuntimePreferences,
+			"resource_requirements":  spec.ResourceRequirements,
+			"partitioning":           spec.Partitioning,
+			"checkpoint_retry":       spec.CheckpointRetry,
+			"security":               spec.Security,
 		}
 		portableTaskSpecs[i] = specMap
 	}

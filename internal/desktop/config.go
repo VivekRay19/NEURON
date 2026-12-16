@@ -19,16 +19,16 @@ import (
 
 // DistributionConfig holds M18 distribution and rebalancing defaults.
 type DistributionConfig struct {
-	GlobalMode                     string  `json:"global_mode"`
-	ReservedCPUPercent             int     `json:"reserved_cpu_percent"`
-	ReservedMemoryMB               int64   `json:"reserved_memory_mb"`
-	ReservedGPUMB                  int64   `json:"reserved_gpu_mb"`
-	MaxBackgroundCPUPercent        float64 `json:"max_background_cpu_percent"`
-	MaxBackgroundMemoryPercent     float64 `json:"max_background_memory_percent"`
-	RebalanceCooldownSec           int     `json:"rebalance_cooldown_sec"`
-	MinRebalanceImprovement        float64 `json:"min_rebalance_improvement"`
-	NetworkMeasurementIntervalSec  int     `json:"network_measurement_interval_sec"`
-	RebalanceIntervalSec           int     `json:"rebalance_interval_sec"`
+	GlobalMode                    string  `json:"global_mode"`
+	ReservedCPUPercent            int     `json:"reserved_cpu_percent"`
+	ReservedMemoryMB              int64   `json:"reserved_memory_mb"`
+	ReservedGPUMB                 int64   `json:"reserved_gpu_mb"`
+	MaxBackgroundCPUPercent       float64 `json:"max_background_cpu_percent"`
+	MaxBackgroundMemoryPercent    float64 `json:"max_background_memory_percent"`
+	RebalanceCooldownSec          int     `json:"rebalance_cooldown_sec"`
+	MinRebalanceImprovement       float64 `json:"min_rebalance_improvement"`
+	NetworkMeasurementIntervalSec int     `json:"network_measurement_interval_sec"`
+	RebalanceIntervalSec          int     `json:"rebalance_interval_sec"`
 }
 
 // Config holds the desktop application configuration

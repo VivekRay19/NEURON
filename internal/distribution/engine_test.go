@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/coordinator"
+	"github.com/nexus/internal/discovery"
 	"github.com/nexus/internal/interfaces"
 	"github.com/nexus/internal/storage"
 	"github.com/nexus/pkg/adapter"
@@ -48,32 +48,32 @@ func setupTestEngine(t *testing.T) *DistributionEngine {
 // createTestApp creates a test DiscoveredApplication
 func createTestApp(id string, category discovery.ApplicationCategory) *discovery.DiscoveredApplication {
 	return &discovery.DiscoveredApplication{
-		ID:             id,
-		Name:           id,
-		DisplayName:    "Test " + id,
-		ExecutablePath: "/usr/bin/" + id,
-		Category:       category,
-		Version:        "1.0.0",
-		Processes:      []int32{1234},
-		ProcessCount:   1,
-		TotalCPUPercent: 10.0,
+		ID:                 id,
+		Name:               id,
+		DisplayName:        "Test " + id,
+		ExecutablePath:     "/usr/bin/" + id,
+		Category:           category,
+		Version:            "1.0.0",
+		Processes:          []int32{1234},
+		ProcessCount:       1,
+		TotalCPUPercent:    10.0,
 		TotalMemoryPercent: 5.0,
-		FirstSeen:      time.Now(),
-		LastSeen:       time.Now(),
+		FirstSeen:          time.Now(),
+		LastSeen:           time.Now(),
 	}
 }
 
 // createTestCompat creates a test WorkloadCompatibility
 func createTestCompat(outcome discovery.CompatibilityOutcome) *discovery.WorkloadCompatibility {
 	return &discovery.WorkloadCompatibility{
-		ApplicationID:   "test-app",
-		ApplicationName: "Test App",
-		AdapterID:       "test-adapter",
-		AdapterName:     "Test Adapter",
-		WorkloadType:    "video_rendering",
-		Outcome:         outcome,
+		ApplicationID:     "test-app",
+		ApplicationName:   "Test App",
+		AdapterID:         "test-adapter",
+		AdapterName:       "Test Adapter",
+		WorkloadType:      "video_rendering",
+		Outcome:           outcome,
 		OverallConfidence: 0.85,
-		AssessedAt:      time.Now(),
+		AssessedAt:        time.Now(),
 		VersionCompatibility: discovery.VersionCompatibility{
 			Compatible: true,
 		},
@@ -89,10 +89,10 @@ func createTestCompat(outcome discovery.CompatibilityOutcome) *discovery.Workloa
 			Compatible: true,
 		},
 		Decomposition: &discovery.DecompositionPlan{
-			Supported:        true,
-			SelectedStrategy: discovery.StrategyFrameBasedRendering,
-			RetrySafe:        true,
-			Checkpointable:   true,
+			Supported:          true,
+			SelectedStrategy:   discovery.StrategyFrameBasedRendering,
+			RetrySafe:          true,
+			Checkpointable:     true,
 			EstimatedTaskCount: 8,
 		},
 	}
@@ -101,16 +101,16 @@ func createTestCompat(outcome discovery.CompatibilityOutcome) *discovery.Workloa
 // createTestEstimate creates a test OffloadBenefitEstimate
 func createTestEstimate(speedup float64) *discovery.OffloadBenefitEstimate {
 	return &discovery.OffloadBenefitEstimate{
-		ApplicationID:              "test-app",
-		ApplicationName:            "Test App",
-		WorkloadType:               "video_rendering",
-		EstimatedSpeedup:           speedup,
-		OverallConfidence:          0.8,
-		EstimatedTimeSavedSec:      100.0,
-		LocalExecutionTimeSec:      200.0,
+		ApplicationID:               "test-app",
+		ApplicationName:             "Test App",
+		WorkloadType:                "video_rendering",
+		EstimatedSpeedup:            speedup,
+		OverallConfidence:           0.8,
+		EstimatedTimeSavedSec:       100.0,
+		LocalExecutionTimeSec:       200.0,
 		DistributedExecutionTimeSec: 80.0,
-		GeneratedAt:                time.Now(),
-		ValidUntil:                 time.Now().Add(time.Hour),
+		GeneratedAt:                 time.Now(),
+		ValidUntil:                  time.Now().Add(time.Hour),
 	}
 }
 

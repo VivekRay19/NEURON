@@ -13,12 +13,12 @@ import (
 
 // AdapterMatcher matches discovered applications to registered adapters
 type AdapterMatcher struct {
-	mu           sync.RWMutex
-	coord        *coordinator.Server
-	registry     *adapter.AdapterRegistry
-	cache        map[string]*AdapterMatch
-	cacheExpiry  time.Duration
-	lastRefresh  time.Time
+	mu          sync.RWMutex
+	coord       *coordinator.Server
+	registry    *adapter.AdapterRegistry
+	cache       map[string]*AdapterMatch
+	cacheExpiry time.Duration
+	lastRefresh time.Time
 }
 
 // NewAdapterMatcher creates a new adapter matcher

@@ -43,18 +43,18 @@ type Worker struct {
 	MemoryUtilization float64
 	RegisteredAt      time.Time
 	// Extended capability fields (from worker registration/heartbeat)
-	TotalMemoryBytes   int64
-	AvailableMemoryBytes int64
-	TotalDiskBytes     int64
-	AvailableDiskBytes int64
-	OS                 string
-	Arch               string
-	GPUs               []*v1.GPUInfo
+	TotalMemoryBytes       int64
+	AvailableMemoryBytes   int64
+	TotalDiskBytes         int64
+	AvailableDiskBytes     int64
+	OS                     string
+	Arch                   string
+	GPUs                   []*v1.GPUInfo
 	SupportedWorkloadTypes []string
-	AdapterCapabilities  []*v1.AdapterCapability
+	AdapterCapabilities    []*v1.AdapterCapability
 	// Runtime capabilities (M19+)
-	RuntimeCapabilities  []*v1.RuntimeCapability
-	mu                sync.RWMutex
+	RuntimeCapabilities []*v1.RuntimeCapability
+	mu                  sync.RWMutex
 }
 
 // Mu returns the worker's mutex (for testing).
@@ -276,25 +276,25 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 	if !exists {
 		fmt.Printf("RegisterWorker: worker=%s max_concurrent_tasks=%d available_slots=%d\n", req.WorkerId, req.MaxConcurrentTasks, req.MaxConcurrentTasks)
 		worker = &Worker{
-			ID:                 req.WorkerId,
-			Hostname:           req.Hostname,
-			CPUCores:           req.CpuCores,
-			MaxConcurrentTasks: req.MaxConcurrentTasks,
-			Status:             WorkerStatusOnline,
-			availableSlots:     atomic.Int32{},
-			reservedCount:      atomic.Int32{},
-			Reservations:       make(map[string]bool),
-			ActiveTaskIDs:      make(map[string]bool),
-			ActiveLeaseIDs:     make(map[string]bool),
-			RegisteredAt:       now,
-			LastHeartbeat:      now,
-			TotalMemoryBytes:   req.TotalMemoryBytes,
-			AvailableMemoryBytes: req.TotalMemoryBytes,
-			TotalDiskBytes:     req.TotalDiskBytes,
-			AvailableDiskBytes: req.TotalDiskBytes,
-			OS:                 req.Os,
-			Arch:               req.Arch,
-			GPUs:               req.Gpus,
+			ID:                     req.WorkerId,
+			Hostname:               req.Hostname,
+			CPUCores:               req.CpuCores,
+			MaxConcurrentTasks:     req.MaxConcurrentTasks,
+			Status:                 WorkerStatusOnline,
+			availableSlots:         atomic.Int32{},
+			reservedCount:          atomic.Int32{},
+			Reservations:           make(map[string]bool),
+			ActiveTaskIDs:          make(map[string]bool),
+			ActiveLeaseIDs:         make(map[string]bool),
+			RegisteredAt:           now,
+			LastHeartbeat:          now,
+			TotalMemoryBytes:       req.TotalMemoryBytes,
+			AvailableMemoryBytes:   req.TotalMemoryBytes,
+			TotalDiskBytes:         req.TotalDiskBytes,
+			AvailableDiskBytes:     req.TotalDiskBytes,
+			OS:                     req.Os,
+			Arch:                   req.Arch,
+			GPUs:                   req.Gpus,
 			SupportedWorkloadTypes: req.SupportedWorkloadTypes,
 			AdapterCapabilities:    req.AdapterCapabilities,
 			RuntimeCapabilities:    req.RuntimeCapabilities,

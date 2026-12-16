@@ -182,7 +182,7 @@ func (s *DistributionPolicyStore) scanPolicy(scanner interface {
 	Scan(dest ...interface{}) error
 }) (*DistributionPolicy, error) {
 	var (
-		policy           DistributionPolicy
+		policy               DistributionPolicy
 		allowedWorkloadTypes string
 		approvedAdapterIDs   string
 		allowedWorkerIDs     string

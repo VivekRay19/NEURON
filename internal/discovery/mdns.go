@@ -24,15 +24,15 @@ type DiscoveredCoordinator struct {
 
 // MDNSDiscoveryService handles mDNS/DNS-SD discovery
 type MDNSDiscoveryService struct {
-	mu            sync.RWMutex
-	server        *zeroconf.Server
-	resolver      *zeroconf.Resolver
-	coordinators  map[string]*DiscoveredCoordinator
-	ctx           context.Context
-	cancel        context.CancelFunc
-	announceName  string
-	announcePort  int
-	entries       chan *zeroconf.ServiceEntry
+	mu           sync.RWMutex
+	server       *zeroconf.Server
+	resolver     *zeroconf.Resolver
+	coordinators map[string]*DiscoveredCoordinator
+	ctx          context.Context
+	cancel       context.CancelFunc
+	announceName string
+	announcePort int
+	entries      chan *zeroconf.ServiceEntry
 	// Interface filtering for multi-homed machines
 	preferredInterfaces []string
 }

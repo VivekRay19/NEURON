@@ -819,7 +819,7 @@ func toWorkerDTOs(workers []map[string]any) []WorkerDTO {
 				}
 			}
 		}
-		
+
 		// Parse runtime capabilities
 		var runtimeCaps []RuntimeCapabilityDTO
 		if capsRaw, ok := w["runtime_capabilities"].([]any); ok {
@@ -834,7 +834,7 @@ func toWorkerDTOs(workers []map[string]any) []WorkerDTO {
 							}
 						}
 					}
-					
+
 					// Parse supported workloads
 					var supportedWorkloads []string
 					if swRaw, ok := capMap["supported_workloads"].([]any); ok {
@@ -844,7 +844,7 @@ func toWorkerDTOs(workers []map[string]any) []WorkerDTO {
 							}
 						}
 					}
-					
+
 					// Parse properties
 					properties := make(map[string]string)
 					if propsRaw, ok := capMap["properties"].(map[string]any); ok {
@@ -854,7 +854,7 @@ func toWorkerDTOs(workers []map[string]any) []WorkerDTO {
 							}
 						}
 					}
-					
+
 					runtimeCaps = append(runtimeCaps, RuntimeCapabilityDTO{
 						RuntimeID:          getString(capMap, "runtime_id"),
 						Version:            getString(capMap, "version"),
@@ -871,7 +871,7 @@ func toWorkerDTOs(workers []map[string]any) []WorkerDTO {
 				}
 			}
 		}
-		
+
 		// Parse supported workload types
 		var supportedWorkloadTypes []string
 		if swtRaw, ok := w["supported_workload_types"].([]any); ok {
@@ -881,28 +881,28 @@ func toWorkerDTOs(workers []map[string]any) []WorkerDTO {
 				}
 			}
 		}
-		
+
 		dto := WorkerDTO{
-			WorkerID:                getString(w, "worker_id"),
-			Hostname:                getString(w, "hostname"),
-			CPUCores:                getInt(w, "cpu_cores"),
-			MaxConcurrentTasks:      getInt32(w, "max_concurrent_tasks"),
-			Status:                  getString(w, "status"),
-			LastHeartbeat:           getInt64(w, "last_heartbeat"),
-			AvailableSlots:          getInt32(w, "available_slots"),
-			ActiveTasks:             getInt32(w, "active_tasks"),
-			CPUUtilization:          getFloat64(w, "cpu_utilization"),
-			MemoryUtilization:       getFloat64(w, "memory_utilization"),
-			RegisteredAt:            getInt64(w, "registered_at"),
-			TotalMemoryBytes:        getInt64(w, "total_memory_bytes"),
-			AvailableMemoryBytes:    getInt64(w, "available_memory_bytes"),
-			TotalDiskBytes:          getInt64(w, "total_disk_bytes"),
-			AvailableDiskBytes:      getInt64(w, "available_disk_bytes"),
-			OS:                      getString(w, "os"),
-			Arch:                    getString(w, "arch"),
-			GPUs:                    gpus,
-			SupportedWorkloadTypes:  supportedWorkloadTypes,
-			RuntimeCapabilities:     runtimeCaps,
+			WorkerID:               getString(w, "worker_id"),
+			Hostname:               getString(w, "hostname"),
+			CPUCores:               getInt(w, "cpu_cores"),
+			MaxConcurrentTasks:     getInt32(w, "max_concurrent_tasks"),
+			Status:                 getString(w, "status"),
+			LastHeartbeat:          getInt64(w, "last_heartbeat"),
+			AvailableSlots:         getInt32(w, "available_slots"),
+			ActiveTasks:            getInt32(w, "active_tasks"),
+			CPUUtilization:         getFloat64(w, "cpu_utilization"),
+			MemoryUtilization:      getFloat64(w, "memory_utilization"),
+			RegisteredAt:           getInt64(w, "registered_at"),
+			TotalMemoryBytes:       getInt64(w, "total_memory_bytes"),
+			AvailableMemoryBytes:   getInt64(w, "available_memory_bytes"),
+			TotalDiskBytes:         getInt64(w, "total_disk_bytes"),
+			AvailableDiskBytes:     getInt64(w, "available_disk_bytes"),
+			OS:                     getString(w, "os"),
+			Arch:                   getString(w, "arch"),
+			GPUs:                   gpus,
+			SupportedWorkloadTypes: supportedWorkloadTypes,
+			RuntimeCapabilities:    runtimeCaps,
 		}
 		result = append(result, dto)
 	}

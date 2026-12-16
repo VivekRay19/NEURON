@@ -1,4 +1,4 @@
-﻿package blender
+package blender
 
 import (
 	"context"
@@ -81,24 +81,24 @@ func (a *BlenderAdapter) Discover(ctx context.Context, scope adapter.Application
 				PreferredMemoryBytes: 8 * 1024 * 1024 * 1024,
 			},
 			Configuration: map[string]any{
-				"blender_path":         blenderPath,
-				"blender_version":      version,
-				"render_engine":        "CYCLES",
-				"device_type":          "CPU",
-				"available_devices":    devices,
-				"frame_start":          1,
-				"frame_end":            100,
-				"frame_step":           1,
-				"resolution_x":         1920,
-				"resolution_y":         1080,
+				"blender_path":          blenderPath,
+				"blender_version":       version,
+				"render_engine":         "CYCLES",
+				"device_type":           "CPU",
+				"available_devices":     devices,
+				"frame_start":           1,
+				"frame_end":             100,
+				"frame_step":            1,
+				"resolution_x":          1920,
+				"resolution_y":          1080,
 				"resolution_percentage": 100,
-				"output_format":        "PNG",
-				"color_mode":           "RGBA",
+				"output_format":         "PNG",
+				"color_mode":            "RGBA",
 			},
 			Metadata: adapter.Metadata{
-				"description":      "Distributed Blender rendering using frame-based distribution",
-				"blender_path":     blenderPath,
-				"blender_version":  version,
+				"description":       "Distributed Blender rendering using frame-based distribution",
+				"blender_path":      blenderPath,
+				"blender_version":   version,
 				"available_devices": strings.Join(devices, ","),
 			},
 		},
@@ -170,16 +170,16 @@ func (a *BlenderAdapter) Plan(ctx context.Context, request adapter.WorkloadReque
 
 		// Create payload for the task
 		payload := BlenderRenderPayload{
-			SceneFile:       sceneFile,
-			Frame:           frame,
-			RenderEngine:    renderEngine,
-			DeviceType:      deviceType,
-			ResolutionX:     resolutionX,
-			ResolutionY:     resolutionY,
-			ResolutionPct:   resolutionPercentage,
-			OutputFormat:    outputFormat,
-			ColorMode:       colorMode,
-			OutputPath:      "", // Will be set by worker
+			SceneFile:     sceneFile,
+			Frame:         frame,
+			RenderEngine:  renderEngine,
+			DeviceType:    deviceType,
+			ResolutionX:   resolutionX,
+			ResolutionY:   resolutionY,
+			ResolutionPct: resolutionPercentage,
+			OutputFormat:  outputFormat,
+			ColorMode:     colorMode,
+			OutputPath:    "", // Will be set by worker
 		}
 		payloadBytes, _ := json.Marshal(payload)
 
@@ -220,29 +220,29 @@ func (a *BlenderAdapter) Plan(ctx context.Context, request adapter.WorkloadReque
 			ShareWeight:   request.ShareWeight,
 			TaskBatchSize: 1,
 			Config: map[string]any{
-				"blender_path":         blenderPath,
-				"blender_version":      toString(request.Config["blender_version"]),
-				"scene_file":           sceneFile,
-				"render_engine":        renderEngine,
-				"device_type":          deviceType,
-				"frame_start":          frameStart,
-				"frame_end":            frameEnd,
-				"frame_step":           frameStep,
-				"resolution_x":         resolutionX,
-				"resolution_y":         resolutionY,
+				"blender_path":          blenderPath,
+				"blender_version":       toString(request.Config["blender_version"]),
+				"scene_file":            sceneFile,
+				"render_engine":         renderEngine,
+				"device_type":           deviceType,
+				"frame_start":           frameStart,
+				"frame_end":             frameEnd,
+				"frame_step":            frameStep,
+				"resolution_x":          resolutionX,
+				"resolution_y":          resolutionY,
 				"resolution_percentage": resolutionPercentage,
-				"output_format":        outputFormat,
-				"color_mode":           colorMode,
+				"output_format":         outputFormat,
+				"color_mode":            colorMode,
 			},
 		},
-		Tasks:             tasks,
+		Tasks: tasks,
 		InputDependencies: []adapter.InputDependency{
 			{
-				Name:     filepath.Base(sceneFile),
-				Path:     sceneFile,
-				SHA256:   "", // Will be computed by asset cache
+				Name:      filepath.Base(sceneFile),
+				Path:      sceneFile,
+				SHA256:    "", // Will be computed by asset cache
 				SizeBytes: 0,
-				Required: true,
+				Required:  true,
 			},
 		},
 		ResultExpectations: adapter.ResultExpectations{
@@ -365,33 +365,33 @@ func (a *BlenderAdapter) OnWorkloadStateChange(ctx context.Context, workloadID s
 
 // BlenderRenderPayload represents the payload for a single frame render task.
 type BlenderRenderPayload struct {
-	SceneFile       string `json:"scene_file"`
-	Frame           int    `json:"frame"`
-	RenderEngine    string `json:"render_engine"`
-	DeviceType      string `json:"device_type"`
-	ResolutionX     int    `json:"resolution_x"`
-	ResolutionY     int    `json:"resolution_y"`
-	ResolutionPct   int    `json:"resolution_percentage"`
-	OutputFormat    string `json:"output_format"`
-	ColorMode       string `json:"color_mode"`
-	OutputPath      string `json:"output_path,omitempty"`
+	SceneFile     string `json:"scene_file"`
+	Frame         int    `json:"frame"`
+	RenderEngine  string `json:"render_engine"`
+	DeviceType    string `json:"device_type"`
+	ResolutionX   int    `json:"resolution_x"`
+	ResolutionY   int    `json:"resolution_y"`
+	ResolutionPct int    `json:"resolution_percentage"`
+	OutputFormat  string `json:"output_format"`
+	ColorMode     string `json:"color_mode"`
+	OutputPath    string `json:"output_path,omitempty"`
 }
 
 // BlenderRenderResult represents the result of a single frame render task.
 type BlenderRenderResult struct {
-	Frame          int    `json:"frame"`
-	OutputFile     string `json:"output_file"`
-	RenderTimeMs   int64  `json:"render_time_ms"`
-	Error          string `json:"error,omitempty"`
+	Frame        int    `json:"frame"`
+	OutputFile   string `json:"output_file"`
+	RenderTimeMs int64  `json:"render_time_ms"`
+	Error        string `json:"error,omitempty"`
 }
 
 // BlenderAggregatedOutput represents the aggregated output of a Blender workload.
 type BlenderAggregatedOutput struct {
-	TotalFrames       int                `json:"total_frames"`
-	CompletedFrames   int                `json:"completed_frames"`
-	FailedFrames      int                `json:"failed_frames"`
-	TotalRenderTimeMs int64              `json:"total_render_time_ms"`
-	Frames            []map[string]any   `json:"frames"`
+	TotalFrames       int              `json:"total_frames"`
+	CompletedFrames   int              `json:"completed_frames"`
+	FailedFrames      int              `json:"failed_frames"`
+	TotalRenderTimeMs int64            `json:"total_render_time_ms"`
+	Frames            []map[string]any `json:"frames"`
 }
 
 // FindBlenderExecutable attempts to find the Blender executable on the system.

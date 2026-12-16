@@ -348,9 +348,9 @@ func (s *Scheduler) EvaluateRuntimeCompatibility(ctx context.Context, workerID s
 	if s.runtimeCompat == nil {
 		// No runtime compatibility engine configured - fall back to basic checks
 		return &RuntimeCompatibilityResult{
-			Compatible: true,
+			Compatible:  true,
 			Explanation: "runtime compatibility engine not configured",
-			Score: 50,
+			Score:       50,
 		}, nil
 	}
 

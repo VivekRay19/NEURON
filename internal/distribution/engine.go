@@ -13,14 +13,14 @@ import (
 
 // DistributionEngine evaluates distribution policies for applications
 type DistributionEngine struct {
-	mu            sync.RWMutex
-	policyStore   *DistributionPolicyStore
-	compatEngine  *discovery.CompatibilityEngine
-	benefitEst    *discovery.BenefitEstimator
+	mu             sync.RWMutex
+	policyStore    *DistributionPolicyStore
+	compatEngine   *discovery.CompatibilityEngine
+	benefitEst     *discovery.BenefitEstimator
 	hostProtection interfaces.HostProtection
 	networkMonitor interfaces.NetworkMonitor
-	globalMode    interfaces.DistributionMode
-	decisions     map[string]*interfaces.DistributionDecision // cache of recent decisions
+	globalMode     interfaces.DistributionMode
+	decisions      map[string]*interfaces.DistributionDecision // cache of recent decisions
 }
 
 // NewDistributionEngine creates a new distribution engine
@@ -74,11 +74,11 @@ func (e *DistributionEngine) Evaluate(ctx context.Context, app *discovery.Discov
 			}
 		} else {
 			compat = &discovery.WorkloadCompatibility{
-				ApplicationID:   app.ID,
-				ApplicationName: app.Name,
-				Outcome:         discovery.OutcomeAdapterUnavailable,
-				AssessedAt:      time.Now(),
-				Constraints:     []string{"No compatibility engine available"},
+				ApplicationID:     app.ID,
+				ApplicationName:   app.Name,
+				Outcome:           discovery.OutcomeAdapterUnavailable,
+				AssessedAt:        time.Now(),
+				Constraints:       []string{"No compatibility engine available"},
 				OverallConfidence: 0.0,
 			}
 		}
@@ -90,16 +90,16 @@ func (e *DistributionEngine) Evaluate(ctx context.Context, app *discovery.Discov
 			estimate = e.benefitEst.EstimateOffloadBenefits(ctx, app, compat)
 		} else {
 			estimate = &discovery.OffloadBenefitEstimate{
-				ApplicationID:              app.ID,
-				ApplicationName:            app.Name,
-				WorkloadType:               compat.WorkloadType,
-				EstimatedSpeedup:           1.0,
-				OverallConfidence:          0.0,
-				LocalExecutionTimeSec:      0,
+				ApplicationID:               app.ID,
+				ApplicationName:             app.Name,
+				WorkloadType:                compat.WorkloadType,
+				EstimatedSpeedup:            1.0,
+				OverallConfidence:           0.0,
+				LocalExecutionTimeSec:       0,
 				DistributedExecutionTimeSec: 0,
-				EstimatedTimeSavedSec:      0,
-				GeneratedAt:                time.Now(),
-				ValidUntil:                 time.Now().Add(time.Hour),
+				EstimatedTimeSavedSec:       0,
+				GeneratedAt:                 time.Now(),
+				ValidUntil:                  time.Now().Add(time.Hour),
 			}
 		}
 	}
@@ -188,7 +188,7 @@ func (e *DistributionEngine) checkResources(app *discovery.DiscoveredApplication
 // checkNetwork checks network conditions for distribution
 func (e *DistributionEngine) checkNetwork(app *discovery.DiscoveredApplication, compat *discovery.WorkloadCompatibility, policy *DistributionPolicy) interfaces.NetworkCheckResult {
 	result := interfaces.NetworkCheckResult{
-		Passed:             true,
+		Passed:              true,
 		EstimatedTransferMB: 0,
 		EstimatedLatencyMs:  0,
 		TransferCostScore:   0,
@@ -236,14 +236,14 @@ func (e *DistributionEngine) evaluatePolicy(
 	networkCheck interfaces.NetworkCheckResult,
 ) *interfaces.DistributionDecision {
 	decision := &interfaces.DistributionDecision{
-		ApplicationID:     app.ID,
-		PolicyApplied:     toInterfacesPolicy(policy),
-		CompatResult:      compat,
-		BenefitEstimate:   estimate,
-		ResourceCheck:     resourceCheck,
-		NetworkCheck:      networkCheck,
-		EvaluatedAt:       time.Now(),
-		Constraints:       []string{},
+		ApplicationID:   app.ID,
+		PolicyApplied:   toInterfacesPolicy(policy),
+		CompatResult:    compat,
+		BenefitEstimate: estimate,
+		ResourceCheck:   resourceCheck,
+		NetworkCheck:    networkCheck,
+		EvaluatedAt:     time.Now(),
+		Constraints:     []string{},
 	}
 
 	// Start with global mode
@@ -423,15 +423,15 @@ func toInterfacesPolicy(local *DistributionPolicy) *interfaces.DistributionPolic
 		return nil
 	}
 	return &interfaces.DistributionPolicy{
-		ApplicationID:             local.ApplicationID,
-		Mode:                      interfaces.DistributionMode(local.Mode),
-		Enabled:                   local.Enabled,
-		RequireApproval:           local.RequireApproval,
-		AllowedWorkloadTypes:      local.AllowedWorkloadTypes,
-		ApprovedAdapterIDs:        local.ApprovedAdapterIDs,
+		ApplicationID:              local.ApplicationID,
+		Mode:                       interfaces.DistributionMode(local.Mode),
+		Enabled:                    local.Enabled,
+		RequireApproval:            local.RequireApproval,
+		AllowedWorkloadTypes:       local.AllowedWorkloadTypes,
+		ApprovedAdapterIDs:         local.ApprovedAdapterIDs,
 		MinCompatibilityConfidence: local.MinCompatibilityConfidence,
-		MinBenefitThreshold:       local.MinBenefitThreshold,
-		MaxResourceAllocation:     toInterfacesResourceAllocation(local.MaxResourceAllocation),
+		MinBenefitThreshold:        local.MinBenefitThreshold,
+		MaxResourceAllocation:      toInterfacesResourceAllocation(local.MaxResourceAllocation),
 		NetworkConstraints: interfaces.NetworkConstraints{
 			MaxLatencyMs:      local.NetworkConstraints.MaxLatencyMs,
 			MinBandwidthMBps:  local.NetworkConstraints.MinBandwidthMBps,

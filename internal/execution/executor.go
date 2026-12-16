@@ -26,10 +26,10 @@ type ExecutionRequest struct {
 	InputArtifacts map[string]string
 
 	// Lease and fencing context
-	LeaseID         string
-	LeaseExpiresAt  int64 // Unix milliseconds
-	CheckpointData  []byte
-	CheckpointSeq   int64
+	LeaseID        string
+	LeaseExpiresAt int64 // Unix milliseconds
+	CheckpointData []byte
+	CheckpointSeq  int64
 
 	// Execution constraints
 	Timeout       int64 // milliseconds
@@ -39,32 +39,32 @@ type ExecutionRequest struct {
 
 // TaskExecutionResult contains the result of task execution.
 type TaskExecutionResult struct {
-	TaskID            string
-	Status            ExecutionStatus
-	Result            []byte
-	Error             string
-	ExecutionTimeMs   int64
-	CheckpointData    []byte
-	CheckpointSeq     int64
-	OutputArtifacts   map[string]string
-	ResourcesUsed     *ResourceUsage
-	Metadata          map[string]string
+	TaskID          string
+	Status          ExecutionStatus
+	Result          []byte
+	Error           string
+	ExecutionTimeMs int64
+	CheckpointData  []byte
+	CheckpointSeq   int64
+	OutputArtifacts map[string]string
+	ResourcesUsed   *ResourceUsage
+	Metadata        map[string]string
 }
 
 // ExecutionStatus represents the status of task execution.
 type ExecutionStatus int32
 
 const (
-	ExecutionStatusUnspecified ExecutionStatus = 0
-	ExecutionStatusSuccess     ExecutionStatus = 1
-	ExecutionStatusFailed      ExecutionStatus = 2
-	ExecutionStatusCancelled   ExecutionStatus = 3
-	ExecutionStatusRetryable   ExecutionStatus = 4 // Failed but can be retried
-	ExecutionStatusTimeout     ExecutionStatus = 5
-	ExecutionStatusOOM         ExecutionStatus = 6
+	ExecutionStatusUnspecified       ExecutionStatus = 0
+	ExecutionStatusSuccess           ExecutionStatus = 1
+	ExecutionStatusFailed            ExecutionStatus = 2
+	ExecutionStatusCancelled         ExecutionStatus = 3
+	ExecutionStatusRetryable         ExecutionStatus = 4 // Failed but can be retried
+	ExecutionStatusTimeout           ExecutionStatus = 5
+	ExecutionStatusOOM               ExecutionStatus = 6
 	ExecutionStatusResourceExhausted ExecutionStatus = 7
-	ExecutionStatusInvalidInput ExecutionStatus = 8
-	ExecutionStatusUnsupported ExecutionStatus = 9
+	ExecutionStatusInvalidInput      ExecutionStatus = 8
+	ExecutionStatusUnsupported       ExecutionStatus = 9
 )
 
 // ResourceUsage tracks resource consumption during execution.
@@ -103,17 +103,16 @@ type TaskExecutor interface {
 	RuntimeVersion() string
 }
 
-
 // ExecutionContext provides context for task execution.
 type ExecutionContext struct {
-	TaskID       string
-	JobID        string
-	WorkloadID   string
-	LeaseID      string
-	Deadline     int64 // Unix milliseconds
-	Progress     ProgressReporter
-	Checkpoint   CheckpointReporter
-	Metadata     map[string]string
+	TaskID     string
+	JobID      string
+	WorkloadID string
+	LeaseID    string
+	Deadline   int64 // Unix milliseconds
+	Progress   ProgressReporter
+	Checkpoint CheckpointReporter
+	Metadata   map[string]string
 }
 
 // ExecutorRegistry manages multiple task executors.

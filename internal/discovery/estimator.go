@@ -14,20 +14,20 @@ import (
 type EstimateSource string
 
 const (
-	SourceMeasured       EstimateSource = "measured"
-	SourceHistorical     EstimateSource = "historical"
+	SourceMeasured        EstimateSource = "measured"
+	SourceHistorical      EstimateSource = "historical"
 	SourceAdapterProvided EstimateSource = "adapter_provided"
-	SourceHeuristic      EstimateSource = "heuristic"
-	SourceUnknown        EstimateSource = "unknown"
+	SourceHeuristic       EstimateSource = "heuristic"
+	SourceUnknown         EstimateSource = "unknown"
 )
 
 // Uncertainty represents the uncertainty bounds of an estimate
 type Uncertainty struct {
-	LowerBound    float64
-	UpperBound    float64
-	Confidence    float64 // 0.0 to 1.0
-	Distribution  string  // "normal", "lognormal", "uniform", "unknown"
-	Factors       []UncertaintyFactor
+	LowerBound   float64
+	UpperBound   float64
+	Confidence   float64 // 0.0 to 1.0
+	Distribution string  // "normal", "lognormal", "uniform", "unknown"
+	Factors      []UncertaintyFactor
 }
 
 // UncertaintyFactor represents a source of uncertainty
@@ -39,14 +39,14 @@ type UncertaintyFactor struct {
 
 // OffloadBenefitEstimate represents a comprehensive offloading benefit estimate
 type OffloadBenefitEstimate struct {
-	ApplicationID           string
-	ApplicationName         string
-	WorkloadType            string
+	ApplicationID   string
+	ApplicationName string
+	WorkloadType    string
 
 	// Local execution estimates
-	LocalExecutionTimeSec   float64
+	LocalExecutionTimeSec     float64
 	LocalExecutionUncertainty Uncertainty
-	LocalExecutionSource    EstimateSource
+	LocalExecutionSource      EstimateSource
 
 	// Distributed execution estimates
 	DistributedExecutionTimeSec float64
@@ -54,38 +54,38 @@ type OffloadBenefitEstimate struct {
 	DistributedSource           EstimateSource
 
 	// Derived metrics
-	EstimatedSpeedup          float64
-	SpeedupUncertainty        Uncertainty
-	EstimatedTimeSavedSec     float64
-	TimeSavedUncertainty      Uncertainty
+	EstimatedSpeedup      float64
+	SpeedupUncertainty    Uncertainty
+	EstimatedTimeSavedSec float64
+	TimeSavedUncertainty  Uncertainty
 
 	// Overhead breakdown
-	CommunicationOverheadSec  float64
-	SchedulingOverheadSec     float64
-	SerializationOverheadSec  float64
-	TotalOverheadSec          float64
-	OverheadUncertainty       Uncertainty
+	CommunicationOverheadSec float64
+	SchedulingOverheadSec    float64
+	SerializationOverheadSec float64
+	TotalOverheadSec         float64
+	OverheadUncertainty      Uncertainty
 
 	// Break-even analysis
-	BreakEvenTaskCount        int
-	BreakEvenDataSizeMB       float64
-	BreakEvenConfidence       float64
+	BreakEvenTaskCount  int
+	BreakEvenDataSizeMB float64
+	BreakEvenConfidence float64
 
 	// Resource impact
-	LocalCPUFreedPercent      float64
-	LocalMemoryFreedPercent   float64
-	LocalGPUFreedPercent      float64
+	LocalCPUFreedPercent    float64
+	LocalMemoryFreedPercent float64
+	LocalGPUFreedPercent    float64
 
 	// Cost estimation
-	EstimatedCostUSD          float64
-	CostUncertainty           Uncertainty
+	EstimatedCostUSD float64
+	CostUncertainty  Uncertainty
 
 	// Confidence and metadata
-	OverallConfidence         float64
-	ConfidenceFactors         []ConfidenceFactor
-	GeneratedAt               time.Time
-	ValidUntil                time.Time
-	EstimatorVersion          string
+	OverallConfidence float64
+	ConfidenceFactors []ConfidenceFactor
+	GeneratedAt       time.Time
+	ValidUntil        time.Time
+	EstimatorVersion  string
 }
 
 // ConfidenceFactor represents a factor contributing to overall confidence
@@ -220,9 +220,9 @@ func (be *BenefitEstimator) computeEstimate(
 	overallConfidence := be.computeOverallConfidence(confidenceFactors)
 
 	estimate := &OffloadBenefitEstimate{
-		ApplicationID:              app.ID,
-		ApplicationName:            app.Name,
-		WorkloadType:               compat.WorkloadType,
+		ApplicationID:   app.ID,
+		ApplicationName: app.Name,
+		WorkloadType:    compat.WorkloadType,
 
 		LocalExecutionTimeSec:     localTime,
 		LocalExecutionUncertainty: localUncertainty,
@@ -232,10 +232,10 @@ func (be *BenefitEstimator) computeEstimate(
 		DistributedUncertainty:      distUncertainty,
 		DistributedSource:           distSource,
 
-		EstimatedSpeedup:        speedup,
-		SpeedupUncertainty:      speedupUncertainty,
-		EstimatedTimeSavedSec:   timeSaved,
-		TimeSavedUncertainty:    timeSavedUncertainty,
+		EstimatedSpeedup:      speedup,
+		SpeedupUncertainty:    speedupUncertainty,
+		EstimatedTimeSavedSec: timeSaved,
+		TimeSavedUncertainty:  timeSavedUncertainty,
 
 		CommunicationOverheadSec: commOverhead,
 		SchedulingOverheadSec:    schedOverhead,
@@ -243,22 +243,22 @@ func (be *BenefitEstimator) computeEstimate(
 		TotalOverheadSec:         totalOverhead,
 		OverheadUncertainty:      overheadUncertainty,
 
-		BreakEvenTaskCount:    breakEvenTasks,
-		BreakEvenDataSizeMB:   breakEvenData,
-		BreakEvenConfidence:   breakEvenConf,
+		BreakEvenTaskCount:  breakEvenTasks,
+		BreakEvenDataSizeMB: breakEvenData,
+		BreakEvenConfidence: breakEvenConf,
 
-		LocalCPUFreedPercent:  cpuFreed,
+		LocalCPUFreedPercent:    cpuFreed,
 		LocalMemoryFreedPercent: memFreed,
-		LocalGPUFreedPercent:  gpuFreed,
+		LocalGPUFreedPercent:    gpuFreed,
 
-		EstimatedCostUSD:     cost,
-		CostUncertainty:      costUncertainty,
+		EstimatedCostUSD: cost,
+		CostUncertainty:  costUncertainty,
 
-		OverallConfidence:    overallConfidence,
-		ConfidenceFactors:    confidenceFactors,
-		GeneratedAt:          now,
-		ValidUntil:           now.Add(be.config.CacheTTL),
-		EstimatorVersion:     "1.0",
+		OverallConfidence: overallConfidence,
+		ConfidenceFactors: confidenceFactors,
+		GeneratedAt:       now,
+		ValidUntil:        now.Add(be.config.CacheTTL),
+		EstimatorVersion:  "1.0",
 	}
 
 	return estimate
@@ -273,15 +273,15 @@ func (be *BenefitEstimator) getResourceEstimate(app *DiscoveredApplication, comp
 	}
 
 	estimate := &ResourceEstimate{
-		EstimatedCPUPercent:    50,
-		EstimatedMemoryMB:      4096,
-		EstimatedGPUMemoryMB:   0,
-		EstimatedDiskMB:        1024,
-		EstimatedNetworkMBps:   10,
-		EstimatedDurationSec:   3600,
-		Parallelizability:      parallelizability,
-		Checkpointable:         compat.Decomposition != nil && compat.Decomposition.Checkpointable,
-		PreferredWorkerCount:   compat.Decomposition.EstimatedTaskCount,
+		EstimatedCPUPercent:  50,
+		EstimatedMemoryMB:    4096,
+		EstimatedGPUMemoryMB: 0,
+		EstimatedDiskMB:      1024,
+		EstimatedNetworkMBps: 10,
+		EstimatedDurationSec: 3600,
+		Parallelizability:    parallelizability,
+		Checkpointable:       compat.Decomposition != nil && compat.Decomposition.Checkpointable,
+		PreferredWorkerCount: compat.Decomposition.EstimatedTaskCount,
 	}
 
 	// Adjust based on category

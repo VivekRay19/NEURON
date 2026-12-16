@@ -226,11 +226,11 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 	resultBytes, _ := json.Marshal(result)
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            resultBytes,
-		ExecutionTimeMs:   executionTimeMs,
-		OutputArtifacts:   map[string]string{"output_file": payload.OutputFile},
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{"output_file": payload.OutputFile},
 	}, nil
 }
 
@@ -346,11 +346,11 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 	resultBytes, _ := json.Marshal(result)
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            resultBytes,
-		ExecutionTimeMs:   executionTimeMs,
-		OutputArtifacts:   map[string]string{"output_file": outputFile},
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{"output_file": outputFile},
 	}, nil
 }
 
@@ -453,22 +453,22 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 	info, _ := os.Stat(payload.OutputFile)
 
 	result := FFmpegAudioResult{
-		OutputFile:  payload.OutputFile,
-		Duration:    0,
-		SizeBytes:   info.Size(),
-		AudioCodec:  payload.AudioCodec,
-		Bitrate:     payload.Bitrate,
-		SampleRate:  payload.SampleRate,
-		Channels:    payload.Channels,
+		OutputFile: payload.OutputFile,
+		Duration:   0,
+		SizeBytes:  info.Size(),
+		AudioCodec: payload.AudioCodec,
+		Bitrate:    payload.Bitrate,
+		SampleRate: payload.SampleRate,
+		Channels:   payload.Channels,
 	}
 	resultBytes, _ := json.Marshal(result)
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            resultBytes,
-		ExecutionTimeMs:   executionTimeMs,
-		OutputArtifacts:   map[string]string{"output_file": payload.OutputFile},
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{"output_file": payload.OutputFile},
 	}, nil
 }
 
@@ -533,11 +533,11 @@ func (e *FFmpegExecutor) executeProbe(ctx context.Context, req *ExecutionRequest
 	resultBytes, _ := json.Marshal(probeResult)
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            resultBytes,
-		ExecutionTimeMs:   executionTimeMs,
-		OutputArtifacts:   map[string]string{},
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{},
 	}, nil
 }
 
@@ -545,20 +545,20 @@ func (e *FFmpegExecutor) executeProbe(ctx context.Context, req *ExecutionRequest
 
 // FFmpegTranscodePayload represents the payload for a transcoding task.
 type FFmpegTranscodePayload struct {
-	InputFile   string `json:"input_file"`
-	OutputFile  string `json:"output_file"`
-	VideoCodec  string `json:"video_codec"`
-	AudioCodec  string `json:"audio_codec"`
-	Resolution  string `json:"resolution"`
-	Bitrate     string `json:"bitrate"`
-	Framerate   string `json:"framerate"`
-	PixFmt      string `json:"pix_fmt"`
-	Container   string `json:"container"`
-	Quality     string `json:"quality"`
-	Preset      string `json:"preset"`
-	Tune        string `json:"tune"`
-	Profile     string `json:"profile"`
-	Level       string `json:"level"`
+	InputFile  string `json:"input_file"`
+	OutputFile string `json:"output_file"`
+	VideoCodec string `json:"video_codec"`
+	AudioCodec string `json:"audio_codec"`
+	Resolution string `json:"resolution"`
+	Bitrate    string `json:"bitrate"`
+	Framerate  string `json:"framerate"`
+	PixFmt     string `json:"pix_fmt"`
+	Container  string `json:"container"`
+	Quality    string `json:"quality"`
+	Preset     string `json:"preset"`
+	Tune       string `json:"tune"`
+	Profile    string `json:"profile"`
+	Level      string `json:"level"`
 }
 
 // FFmpegTranscodeResult represents the result of a transcoding task.
@@ -576,24 +576,24 @@ type FFmpegTranscodeResult struct {
 
 // FFmpegSegmentPayload represents the payload for a video segment task.
 type FFmpegSegmentPayload struct {
-	InputFile     string  `json:"input_file"`
-	OutputDir     string  `json:"output_dir"`
-	SegmentIndex  int     `json:"segment_index"`
-	StartTime     float64 `json:"start_time"`
-	EndTime       float64 `json:"end_time"`
-	Duration      float64 `json:"duration"`
-	VideoCodec    string  `json:"video_codec"`
-	AudioCodec    string  `json:"audio_codec"`
-	Resolution    string  `json:"resolution"`
-	Bitrate       string  `json:"bitrate"`
-	Framerate     string  `json:"framerate"`
-	PixFmt        string  `json:"pix_fmt"`
-	Container     string  `json:"container"`
-	Quality       string  `json:"quality"`
-	Preset        string  `json:"preset"`
-	Tune          string  `json:"tune"`
-	Profile       string  `json:"profile"`
-	Level         string  `json:"level"`
+	InputFile    string  `json:"input_file"`
+	OutputDir    string  `json:"output_dir"`
+	SegmentIndex int     `json:"segment_index"`
+	StartTime    float64 `json:"start_time"`
+	EndTime      float64 `json:"end_time"`
+	Duration     float64 `json:"duration"`
+	VideoCodec   string  `json:"video_codec"`
+	AudioCodec   string  `json:"audio_codec"`
+	Resolution   string  `json:"resolution"`
+	Bitrate      string  `json:"bitrate"`
+	Framerate    string  `json:"framerate"`
+	PixFmt       string  `json:"pix_fmt"`
+	Container    string  `json:"container"`
+	Quality      string  `json:"quality"`
+	Preset       string  `json:"preset"`
+	Tune         string  `json:"tune"`
+	Profile      string  `json:"profile"`
+	Level        string  `json:"level"`
 }
 
 // FFmpegSegmentResult represents the result of a segment task.
@@ -621,13 +621,13 @@ type FFmpegAudioPayload struct {
 
 // FFmpegAudioResult represents the result of an audio processing task.
 type FFmpegAudioResult struct {
-	OutputFile string `json:"output_file"`
+	OutputFile string  `json:"output_file"`
 	Duration   float64 `json:"duration"`
 	SizeBytes  int64   `json:"size_bytes"`
-	AudioCodec string `json:"audio_codec"`
-	Bitrate    string `json:"bitrate"`
-	SampleRate string `json:"sample_rate"`
-	Channels   string `json:"channels"`
+	AudioCodec string  `json:"audio_codec"`
+	Bitrate    string  `json:"bitrate"`
+	SampleRate string  `json:"sample_rate"`
+	Channels   string  `json:"channels"`
 }
 
 // FFmpegProbePayload represents the payload for a probe task.
@@ -637,7 +637,7 @@ type FFmpegProbePayload struct {
 
 // FFmpegProbeResult represents the result of a probe task.
 type FFmpegProbeResult struct {
-	Format FFmpegFormatInfo   `json:"format"`
+	Format  FFmpegFormatInfo   `json:"format"`
 	Streams []FFmpegStreamInfo `json:"streams"`
 }
 
@@ -654,27 +654,27 @@ type FFmpegFormatInfo struct {
 
 // FFmpegStreamInfo contains stream-level information from FFprobe.
 type FFmpegStreamInfo struct {
-	Index           int     `json:"index"`
-	CodecName       string  `json:"codec_name"`
-	CodecLongName   string  `json:"codec_long_name"`
-	CodecType       string  `json:"codec_type"`
-	Width           int     `json:"width,omitempty"`
-	Height          int     `json:"height,omitempty"`
-	PixFmt          string  `json:"pix_fmt,omitempty"`
-	FieldOrder      string  `json:"field_order,omitempty"`
-	SampleRate      int     `json:"sample_rate,omitempty"`
-	Channels        int     `json:"channels,omitempty"`
-	ChannelLayout   string  `json:"channel_layout,omitempty"`
-	BitsPerSample   int     `json:"bits_per_sample,omitempty"`
-	Bitrate         int64   `json:"bitrate,omitempty"`
-	Duration        float64 `json:"duration,omitempty"`
-	StartTime       float64 `json:"start_time,omitempty"`
-	AvgFrameRate    string  `json:"avg_frame_rate,omitempty"`
-	RFrameRate      string  `json:"r_frame_rate,omitempty"`
-	TimeBase        string  `json:"time_base,omitempty"`
-	StartPts        int64   `json:"start_pts,omitempty"`
-	Disposition     map[string]int `json:"disposition,omitempty"`
-	Tags            map[string]string `json:"tags,omitempty"`
+	Index         int               `json:"index"`
+	CodecName     string            `json:"codec_name"`
+	CodecLongName string            `json:"codec_long_name"`
+	CodecType     string            `json:"codec_type"`
+	Width         int               `json:"width,omitempty"`
+	Height        int               `json:"height,omitempty"`
+	PixFmt        string            `json:"pix_fmt,omitempty"`
+	FieldOrder    string            `json:"field_order,omitempty"`
+	SampleRate    int               `json:"sample_rate,omitempty"`
+	Channels      int               `json:"channels,omitempty"`
+	ChannelLayout string            `json:"channel_layout,omitempty"`
+	BitsPerSample int               `json:"bits_per_sample,omitempty"`
+	Bitrate       int64             `json:"bitrate,omitempty"`
+	Duration      float64           `json:"duration,omitempty"`
+	StartTime     float64           `json:"start_time,omitempty"`
+	AvgFrameRate  string            `json:"avg_frame_rate,omitempty"`
+	RFrameRate    string            `json:"r_frame_rate,omitempty"`
+	TimeBase      string            `json:"time_base,omitempty"`
+	StartPts      int64             `json:"start_pts,omitempty"`
+	Disposition   map[string]int    `json:"disposition,omitempty"`
+	Tags          map[string]string `json:"tags,omitempty"`
 }
 
 // runCommandWithOutput executes a command and returns stdout, stderr, and error.

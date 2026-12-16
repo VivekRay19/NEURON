@@ -110,12 +110,12 @@ type DiscoveredApplicationSummary struct {
 
 // DiscoveryConfig holds configuration for the discovery service
 type DiscoveryConfig struct {
-	RefreshInterval     time.Duration
-	EnabledCategories   []ApplicationCategory
-	MinCPUPercent       float64
-	MinMemoryPercent    float64
-	IncludeSystemProcs  bool
-	EnableAdapterMatch  bool
+	RefreshInterval    time.Duration
+	EnabledCategories  []ApplicationCategory
+	MinCPUPercent      float64
+	MinMemoryPercent   float64
+	IncludeSystemProcs bool
+	EnableAdapterMatch bool
 }
 
 // DefaultDiscoveryConfig returns the default discovery configuration
@@ -148,11 +148,11 @@ type AdapterInfo struct {
 
 // AppDiscoveryConfig holds configuration for application discovery
 type AppDiscoveryConfig struct {
-	RefreshInterval     time.Duration
-	EnabledCategories   []ApplicationCategory
-	MinCPUPercent       float64
-	MinMemoryPercent    float64
-	IncludeSystemProcs  bool
-	EnableAdapterMatch  bool
-	ClassifiersPath     string
+	RefreshInterval    time.Duration
+	EnabledCategories  []ApplicationCategory
+	MinCPUPercent      float64
+	MinMemoryPercent   float64
+	IncludeSystemProcs bool
+	EnableAdapterMatch bool
+	ClassifiersPath    string
 }

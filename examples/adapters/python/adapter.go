@@ -392,7 +392,7 @@ func (a *PythonAdapter) planBatch(ctx context.Context, request adapter.WorkloadR
 	if !ok {
 		return adapter.WorkloadPlan{}, fmt.Errorf("input_files is required for batch processing")
 	}
-	
+
 	var inputFiles []any
 	switch v := inputFilesRaw.(type) {
 	case []any:
@@ -405,7 +405,7 @@ func (a *PythonAdapter) planBatch(ctx context.Context, request adapter.WorkloadR
 	default:
 		return adapter.WorkloadPlan{}, fmt.Errorf("input_files must be a list")
 	}
-	
+
 	if len(inputFiles) == 0 {
 		return adapter.WorkloadPlan{}, fmt.Errorf("input_files is required for batch processing")
 	}

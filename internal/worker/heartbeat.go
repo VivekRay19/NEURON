@@ -119,24 +119,24 @@ func (h *Heartbeat) sendHeartbeat(ctx context.Context) {
 					var caps []*v1.ExecutionCapability
 					for _, ec := range rc.ExecutionCapabilities {
 						caps = append(caps, &v1.ExecutionCapability{
-							CapabilityId:   ec.CapabilityID,
-							Description:    ec.Description,
+							CapabilityId: ec.CapabilityID,
+							Description:  ec.Description,
 						})
 					}
 					return caps
 				}(),
-				SupportedOs:    rc.SupportedOS,
-				SupportedArch:  rc.SupportedArch,
+				SupportedOs:   rc.SupportedOS,
+				SupportedArch: rc.SupportedArch,
 				Resources: &v1.ResourceInfo{
-					CpuCores:             int32(runtime.NumCPU()),
-					MemoryBytes:          getTotalMemoryBytes(),
-					DiskBytes:            getTotalDiskBytes(),
-					MaxConcurrentTasks:   int32(h.agent.config.MaxConcurrentTasks),
+					CpuCores:           int32(runtime.NumCPU()),
+					MemoryBytes:        getTotalMemoryBytes(),
+					DiskBytes:          getTotalDiskBytes(),
+					MaxConcurrentTasks: int32(h.agent.config.MaxConcurrentTasks),
 				},
 				CheckpointFeatures: &v1.CheckpointFeatures{
-					SupportsCheckpoint:   rc.CheckpointFeatures.SupportsCheckpoint,
-					MaxCheckpointBytes:   rc.CheckpointFeatures.MaxCheckpointBytes,
-					CheckpointFormats:    rc.CheckpointFeatures.CheckpointFormats,
+					SupportsCheckpoint: rc.CheckpointFeatures.SupportsCheckpoint,
+					MaxCheckpointBytes: rc.CheckpointFeatures.MaxCheckpointBytes,
+					CheckpointFormats:  rc.CheckpointFeatures.CheckpointFormats,
 				},
 				Available: rc.Available,
 				Metadata: func() []*v1.RuntimeMetadata {
@@ -161,17 +161,17 @@ func (h *Heartbeat) sendHeartbeat(ctx context.Context) {
 		return
 	}
 	resp, err := client.Heartbeat(h.agent.authContext(ctx), &v1.HeartbeatRequest{
-		WorkerId:               h.agent.config.WorkerID,
-		ActiveTaskIds:          taskIDs,
-		ActiveLeaseIds:         leaseIDs,
-		AvailableSlots:         availableSlots,
-		CpuUtilization:         getCPUUtilization(),
-		MemoryUtilization:      getMemoryUtilization(),
-		Timestamp:              time.Now().UnixMilli(),
-		AvailableMemoryBytes:   getAvailableMemoryBytes(),
-		AvailableDiskBytes:     getAvailableDiskBytes(),
-		Gpus:                   gpus,
-		RuntimeCapabilities:    runtimeCaps,
+		WorkerId:             h.agent.config.WorkerID,
+		ActiveTaskIds:        taskIDs,
+		ActiveLeaseIds:       leaseIDs,
+		AvailableSlots:       availableSlots,
+		CpuUtilization:       getCPUUtilization(),
+		MemoryUtilization:    getMemoryUtilization(),
+		Timestamp:            time.Now().UnixMilli(),
+		AvailableMemoryBytes: getAvailableMemoryBytes(),
+		AvailableDiskBytes:   getAvailableDiskBytes(),
+		Gpus:                 gpus,
+		RuntimeCapabilities:  runtimeCaps,
 	})
 
 	if err != nil {

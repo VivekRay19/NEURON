@@ -13,15 +13,15 @@ import (
 
 // WorkloadIntelligence provides workload offloading intelligence
 type WorkloadIntelligence struct {
-	mu           sync.RWMutex
-	coord        *coordinator.Server
-	registry     *adapter.AdapterRegistry
-	matcher      *AdapterMatcher
-	discovery    *ProcessDiscovery
-	classifier   *AppClassifier
-	cache        map[string]*WorkloadAssessment
-	cacheExpiry  time.Duration
-	lastRefresh  time.Time
+	mu          sync.RWMutex
+	coord       *coordinator.Server
+	registry    *adapter.AdapterRegistry
+	matcher     *AdapterMatcher
+	discovery   *ProcessDiscovery
+	classifier  *AppClassifier
+	cache       map[string]*WorkloadAssessment
+	cacheExpiry time.Duration
+	lastRefresh time.Time
 }
 
 // WorkloadAssessment represents an assessment of a workload's offloading potential
@@ -40,24 +40,24 @@ type WorkloadAssessment struct {
 
 // ResourceEstimate estimates resource requirements for a workload
 type ResourceEstimate struct {
-	EstimatedCPUPercent    float64
-	EstimatedMemoryMB      int64
-	EstimatedGPUMemoryMB   int64
-	EstimatedDiskMB        int64
-	EstimatedNetworkMBps   float64
-	EstimatedDurationSec   int64
-	Parallelizability      float64 // 0.0 to 1.0
-	Checkpointable         bool
-	PreferredWorkerCount   int
+	EstimatedCPUPercent  float64
+	EstimatedMemoryMB    int64
+	EstimatedGPUMemoryMB int64
+	EstimatedDiskMB      int64
+	EstimatedNetworkMBps float64
+	EstimatedDurationSec int64
+	Parallelizability    float64 // 0.0 to 1.0
+	Checkpointable       bool
+	PreferredWorkerCount int
 }
 
 // OffloadBenefits estimates the benefits of offloading
 type OffloadBenefits struct {
-	EstimatedSpeedup       float64
-	EstimatedTimeSavedSec  int64
-	LocalResourceFreed     string
-	CostEstimate           float64
-	Confidence             float64
+	EstimatedSpeedup      float64
+	EstimatedTimeSavedSec int64
+	LocalResourceFreed    string
+	CostEstimate          float64
+	Confidence            float64
 }
 
 // NewWorkloadIntelligence creates a new workload intelligence engine
@@ -236,114 +236,114 @@ func (wi *WorkloadIntelligence) estimateResources(app *DiscoveredApplication) *R
 	// Base estimates by category
 	baseEstimates := map[ApplicationCategory]ResourceEstimate{
 		CategoryIDE: {
-			EstimatedCPUPercent:    30,
-			EstimatedMemoryMB:      2048,
-			EstimatedGPUMemoryMB:   0,
-			EstimatedDiskMB:        500,
-			EstimatedNetworkMBps:   10,
-			EstimatedDurationSec:   3600,
-			Parallelizability:      0.3,
-			Checkpointable:         true,
-			PreferredWorkerCount:   2,
+			EstimatedCPUPercent:  30,
+			EstimatedMemoryMB:    2048,
+			EstimatedGPUMemoryMB: 0,
+			EstimatedDiskMB:      500,
+			EstimatedNetworkMBps: 10,
+			EstimatedDurationSec: 3600,
+			Parallelizability:    0.3,
+			Checkpointable:       true,
+			PreferredWorkerCount: 2,
 		},
 		CategoryDevelopment: {
-			EstimatedCPUPercent:    40,
-			EstimatedMemoryMB:      4096,
-			EstimatedGPUMemoryMB:   1024,
-			EstimatedDiskMB:        2048,
-			EstimatedNetworkMBps:   50,
-			EstimatedDurationSec:   7200,
-			Parallelizability:      0.5,
-			Checkpointable:         true,
-			PreferredWorkerCount:   4,
+			EstimatedCPUPercent:  40,
+			EstimatedMemoryMB:    4096,
+			EstimatedGPUMemoryMB: 1024,
+			EstimatedDiskMB:      2048,
+			EstimatedNetworkMBps: 50,
+			EstimatedDurationSec: 7200,
+			Parallelizability:    0.5,
+			Checkpointable:       true,
+			PreferredWorkerCount: 4,
 		},
 		CategoryVideo: {
-			EstimatedCPUPercent:    80,
-			EstimatedMemoryMB:      8192,
-			EstimatedGPUMemoryMB:   4096,
-			EstimatedDiskMB:        10240,
-			EstimatedNetworkMBps:   100,
-			EstimatedDurationSec:   18000,
-			Parallelizability:      0.9,
-			Checkpointable:         true,
-			PreferredWorkerCount:   8,
+			EstimatedCPUPercent:  80,
+			EstimatedMemoryMB:    8192,
+			EstimatedGPUMemoryMB: 4096,
+			EstimatedDiskMB:      10240,
+			EstimatedNetworkMBps: 100,
+			EstimatedDurationSec: 18000,
+			Parallelizability:    0.9,
+			Checkpointable:       true,
+			PreferredWorkerCount: 8,
 		},
 		Category3D: {
-			EstimatedCPUPercent:    90,
-			EstimatedMemoryMB:      16384,
-			EstimatedGPUMemoryMB:   8192,
-			EstimatedDiskMB:        5120,
-			EstimatedNetworkMBps:   50,
-			EstimatedDurationSec:   36000,
-			Parallelizability:      0.95,
-			Checkpointable:         true,
-			PreferredWorkerCount:   16,
+			EstimatedCPUPercent:  90,
+			EstimatedMemoryMB:    16384,
+			EstimatedGPUMemoryMB: 8192,
+			EstimatedDiskMB:      5120,
+			EstimatedNetworkMBps: 50,
+			EstimatedDurationSec: 36000,
+			Parallelizability:    0.95,
+			Checkpointable:       true,
+			PreferredWorkerCount: 16,
 		},
 		CategoryAI: {
-			EstimatedCPUPercent:    95,
-			EstimatedMemoryMB:      16384,
-			EstimatedGPUMemoryMB:   16384,
-			EstimatedDiskMB:        10240,
-			EstimatedNetworkMBps:   200,
-			EstimatedDurationSec:   86400,
-			Parallelizability:      0.8,
-			Checkpointable:         true,
-			PreferredWorkerCount:   8,
+			EstimatedCPUPercent:  95,
+			EstimatedMemoryMB:    16384,
+			EstimatedGPUMemoryMB: 16384,
+			EstimatedDiskMB:      10240,
+			EstimatedNetworkMBps: 200,
+			EstimatedDurationSec: 86400,
+			Parallelizability:    0.8,
+			Checkpointable:       true,
+			PreferredWorkerCount: 8,
 		},
 		CategoryDataProcessing: {
-			EstimatedCPUPercent:    60,
-			EstimatedMemoryMB:      4096,
-			EstimatedGPUMemoryMB:   2048,
-			EstimatedDiskMB:        1024,
-			EstimatedNetworkMBps:   20,
-			EstimatedDurationSec:   7200,
-			Parallelizability:      0.8,
-			Checkpointable:         true,
-			PreferredWorkerCount:   4,
+			EstimatedCPUPercent:  60,
+			EstimatedMemoryMB:    4096,
+			EstimatedGPUMemoryMB: 2048,
+			EstimatedDiskMB:      1024,
+			EstimatedNetworkMBps: 20,
+			EstimatedDurationSec: 7200,
+			Parallelizability:    0.8,
+			Checkpointable:       true,
+			PreferredWorkerCount: 4,
 		},
 		CategoryOffice: {
-			EstimatedCPUPercent:    20,
-			EstimatedMemoryMB:      1024,
-			EstimatedGPUMemoryMB:   0,
-			EstimatedDiskMB:        100,
-			EstimatedNetworkMBps:   5,
-			EstimatedDurationSec:   1800,
-			Parallelizability:      0.1,
-			Checkpointable:         false,
-			PreferredWorkerCount:   1,
+			EstimatedCPUPercent:  20,
+			EstimatedMemoryMB:    1024,
+			EstimatedGPUMemoryMB: 0,
+			EstimatedDiskMB:      100,
+			EstimatedNetworkMBps: 5,
+			EstimatedDurationSec: 1800,
+			Parallelizability:    0.1,
+			Checkpointable:       false,
+			PreferredWorkerCount: 1,
 		},
 		CategoryCommunication: {
-			EstimatedCPUPercent:    10,
-			EstimatedMemoryMB:      512,
-			EstimatedGPUMemoryMB:   0,
-			EstimatedDiskMB:        50,
-			EstimatedNetworkMBps:   20,
-			EstimatedDurationSec:   3600,
-			Parallelizability:      0.1,
-			Checkpointable:         false,
-			PreferredWorkerCount:   1,
+			EstimatedCPUPercent:  10,
+			EstimatedMemoryMB:    512,
+			EstimatedGPUMemoryMB: 0,
+			EstimatedDiskMB:      50,
+			EstimatedNetworkMBps: 20,
+			EstimatedDurationSec: 3600,
+			Parallelizability:    0.1,
+			Checkpointable:       false,
+			PreferredWorkerCount: 1,
 		},
 		CategoryGaming: {
-			EstimatedCPUPercent:    70,
-			EstimatedMemoryMB:      8192,
-			EstimatedGPUMemoryMB:   4096,
-			EstimatedDiskMB:        5120,
-			EstimatedNetworkMBps:   50,
-			EstimatedDurationSec:   10800,
-			Parallelizability:      0.5,
-			Checkpointable:         false,
-			PreferredWorkerCount:   2,
+			EstimatedCPUPercent:  70,
+			EstimatedMemoryMB:    8192,
+			EstimatedGPUMemoryMB: 4096,
+			EstimatedDiskMB:      5120,
+			EstimatedNetworkMBps: 50,
+			EstimatedDurationSec: 10800,
+			Parallelizability:    0.5,
+			Checkpointable:       false,
+			PreferredWorkerCount: 2,
 		},
 		CategorySystem: {
-			EstimatedCPUPercent:    5,
-			EstimatedMemoryMB:      256,
-			EstimatedGPUMemoryMB:   0,
-			EstimatedDiskMB:        10,
-			EstimatedNetworkMBps:   1,
-			EstimatedDurationSec:   86400,
-			Parallelizability:      0.0,
-			Checkpointable:         false,
-			PreferredWorkerCount:   0,
+			EstimatedCPUPercent:  5,
+			EstimatedMemoryMB:    256,
+			EstimatedGPUMemoryMB: 0,
+			EstimatedDiskMB:      10,
+			EstimatedNetworkMBps: 1,
+			EstimatedDurationSec: 86400,
+			Parallelizability:    0.0,
+			Checkpointable:       false,
+			PreferredWorkerCount: 0,
 		},
 	}
 
@@ -351,15 +351,15 @@ func (wi *WorkloadIntelligence) estimateResources(app *DiscoveredApplication) *R
 	if !ok {
 		// Default estimates
 		return &ResourceEstimate{
-			EstimatedCPUPercent:    50,
-			EstimatedMemoryMB:      4096,
-			EstimatedGPUMemoryMB:   0,
-			EstimatedDiskMB:        1024,
-			EstimatedNetworkMBps:   10,
-			EstimatedDurationSec:   3600,
-			Parallelizability:      0.5,
-			Checkpointable:         false,
-			PreferredWorkerCount:   2,
+			EstimatedCPUPercent:  50,
+			EstimatedMemoryMB:    4096,
+			EstimatedGPUMemoryMB: 0,
+			EstimatedDiskMB:      1024,
+			EstimatedNetworkMBps: 10,
+			EstimatedDurationSec: 3600,
+			Parallelizability:    0.5,
+			Checkpointable:       false,
+			PreferredWorkerCount: 2,
 		}
 	}
 

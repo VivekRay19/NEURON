@@ -21,8 +21,8 @@ func (wp *WorkerProviderImpl) GetOnlineWorkers() []*interfaces.WorkerInfo {
 	for _, w := range workers {
 		w.mu.RLock()
 		result = append(result, &interfaces.WorkerInfo{
-			ID:              w.ID,
-			CPUUtilization:  w.CPUUtilization,
+			ID:             w.ID,
+			CPUUtilization: w.CPUUtilization,
 		})
 		w.mu.RUnlock()
 	}

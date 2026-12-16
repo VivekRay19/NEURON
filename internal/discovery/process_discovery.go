@@ -8,22 +8,22 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shirou/gopsutil/v4/process"
 	"github.com/rs/zerolog/log"
+	"github.com/shirou/gopsutil/v4/process"
 )
 
 // ProcessDiscovery handles process enumeration and monitoring
 type ProcessDiscovery struct {
-	mu            sync.RWMutex
+	mu              sync.RWMutex
 	refreshInterval time.Duration
-	lastScan       time.Time
-	processes     map[int32]*DiscoveredProcess
-	apps          map[string]*DiscoveredApplication
-	lastScanTime  time.Time
-	scanCount     int64
-	stopChan      chan struct{}
-	wg            sync.WaitGroup
-	config        *DiscoveryConfig
+	lastScan        time.Time
+	processes       map[int32]*DiscoveredProcess
+	apps            map[string]*DiscoveredApplication
+	lastScanTime    time.Time
+	scanCount       int64
+	stopChan        chan struct{}
+	wg              sync.WaitGroup
+	config          *DiscoveryConfig
 }
 
 // NewProcessDiscovery creates a new process discovery instance
@@ -32,11 +32,11 @@ func NewProcessDiscovery(config *DiscoveryConfig) *ProcessDiscovery {
 		config = DefaultDiscoveryConfig()
 	}
 	return &ProcessDiscovery{
-		processes:    make(map[int32]*DiscoveredProcess),
-		apps:         make(map[string]*DiscoveredApplication),
+		processes:       make(map[int32]*DiscoveredProcess),
+		apps:            make(map[string]*DiscoveredApplication),
 		refreshInterval: config.RefreshInterval,
-		stopChan:     make(chan struct{}),
-		config:       config,
+		stopChan:        make(chan struct{}),
+		config:          config,
 	}
 }
 
@@ -100,10 +100,10 @@ func (pd *ProcessDiscovery) GetStats() map[string]any {
 	defer pd.mu.RUnlock()
 
 	return map[string]any{
-		"process_count":  len(pd.processes),
-		"app_count":      len(pd.apps),
-		"last_scan":      pd.lastScanTime,
-		"scan_count":     pd.scanCount,
+		"process_count":    len(pd.processes),
+		"app_count":        len(pd.apps),
+		"last_scan":        pd.lastScanTime,
+		"scan_count":       pd.scanCount,
 		"refresh_interval": pd.refreshInterval.String(),
 	}
 }
@@ -133,7 +133,7 @@ func (pd *ProcessDiscovery) scanLoop(ctx context.Context) {
 // scanOnce performs a single process scan
 func (pd *ProcessDiscovery) scanOnce(ctx context.Context) {
 	start := time.Now()
-	
+
 	processes, err := pd.enumerateProcesses(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to enumerate processes")
@@ -312,19 +312,19 @@ func (pd *ProcessDiscovery) getApplicationKey(proc *DiscoveredProcess) string {
 // createApplicationEntry creates a new application entry from a process
 func (pd *ProcessDiscovery) createApplicationEntry(proc *DiscoveredProcess) *DiscoveredApplication {
 	category := pd.classifyApplication(proc)
-	
+
 	return &DiscoveredApplication{
-		ID:                fmt.Sprintf("app-%d", proc.PID),
-		Name:              proc.Name,
-		DisplayName:       pd.getDisplayName(proc),
-		ExecutablePath:    proc.ExePath,
-		Category:          category,
-		Processes:         []int32{proc.PID},
-		TotalCPUPercent:   proc.CPUPercent,
+		ID:                 fmt.Sprintf("app-%d", proc.PID),
+		Name:               proc.Name,
+		DisplayName:        pd.getDisplayName(proc),
+		ExecutablePath:     proc.ExePath,
+		Category:           category,
+		Processes:          []int32{proc.PID},
+		TotalCPUPercent:    proc.CPUPercent,
 		TotalMemoryPercent: proc.MemoryPercent,
-		FirstSeen:         time.Now(),
-		LastSeen:          time.Now(),
-		WorkloadPotential: PotentialUnknown,
+		FirstSeen:          time.Now(),
+		LastSeen:           time.Now(),
+		WorkloadPotential:  PotentialUnknown,
 	}
 }
 

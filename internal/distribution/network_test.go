@@ -11,11 +11,11 @@ import (
 func TestNetworkMonitorEstimateTransfer(t *testing.T) {
 	nm := NewNetworkMonitor()
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-1",
-		LatencyMs:      5.0,
-		BandwidthMBps:  800.0,
-		PacketLossPct:  0.0,
-		Timestamp:      time.Now(),
+		WorkerID:      "worker-1",
+		LatencyMs:     5.0,
+		BandwidthMBps: 800.0,
+		PacketLossPct: 0.0,
+		Timestamp:     time.Now(),
 	})
 
 	cost := nm.EstimateTransferCost("worker-1", 100*1024*1024) // 100MB
@@ -32,25 +32,25 @@ func TestNetworkMonitorGetHealth(t *testing.T) {
 
 	// Record multiple measurements
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-1",
-		LatencyMs:      10.0,
-		BandwidthMBps:  500.0,
-		PacketLossPct:  0.1,
-		Timestamp:      now.Add(-2 * time.Minute),
+		WorkerID:      "worker-1",
+		LatencyMs:     10.0,
+		BandwidthMBps: 500.0,
+		PacketLossPct: 0.1,
+		Timestamp:     now.Add(-2 * time.Minute),
 	})
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-1",
-		LatencyMs:      12.0,
-		BandwidthMBps:  480.0,
-		PacketLossPct:  0.2,
-		Timestamp:      now.Add(-1 * time.Minute),
+		WorkerID:      "worker-1",
+		LatencyMs:     12.0,
+		BandwidthMBps: 480.0,
+		PacketLossPct: 0.2,
+		Timestamp:     now.Add(-1 * time.Minute),
 	})
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-1",
-		LatencyMs:      8.0,
-		BandwidthMBps:  520.0,
-		PacketLossPct:  0.0,
-		Timestamp:      now,
+		WorkerID:      "worker-1",
+		LatencyMs:     8.0,
+		BandwidthMBps: 520.0,
+		PacketLossPct: 0.0,
+		Timestamp:     now,
 	})
 
 	health := nm.GetHealth("worker-1")
@@ -69,10 +69,10 @@ func TestNetworkMonitorStaleHealth(t *testing.T) {
 	nm.stalenessTTL = 100 * time.Millisecond
 
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-1",
-		LatencyMs:      10.0,
-		BandwidthMBps:  500.0,
-		Timestamp:      time.Now().Add(-200 * time.Millisecond),
+		WorkerID:      "worker-1",
+		LatencyMs:     10.0,
+		BandwidthMBps: 500.0,
+		Timestamp:     time.Now().Add(-200 * time.Millisecond),
 	})
 
 	health := nm.GetHealth("worker-1")
@@ -98,16 +98,16 @@ func TestNetworkMonitorGetAllHealth(t *testing.T) {
 	now := time.Now()
 
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-1",
-		LatencyMs:      10.0,
-		BandwidthMBps:  500.0,
-		Timestamp:      now,
+		WorkerID:      "worker-1",
+		LatencyMs:     10.0,
+		BandwidthMBps: 500.0,
+		Timestamp:     now,
 	})
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-2",
-		LatencyMs:      20.0,
-		BandwidthMBps:  300.0,
-		Timestamp:      now,
+		WorkerID:      "worker-2",
+		LatencyMs:     20.0,
+		BandwidthMBps: 300.0,
+		Timestamp:     now,
 	})
 
 	allHealth := nm.GetAllHealth()
@@ -124,10 +124,10 @@ func TestNetworkMonitorHistoryLimit(t *testing.T) {
 	// Add 5 measurements
 	for i := 0; i < 5; i++ {
 		nm.RecordMeasurement(NetworkMeasurement{
-			WorkerID:       "worker-1",
-			LatencyMs:      float64(10 + i),
-			BandwidthMBps:  500.0,
-			Timestamp:      now.Add(time.Duration(i) * time.Minute),
+			WorkerID:      "worker-1",
+			LatencyMs:     float64(10 + i),
+			BandwidthMBps: 500.0,
+			Timestamp:     now.Add(time.Duration(i) * time.Minute),
 		})
 	}
 
@@ -144,10 +144,10 @@ func TestNetworkMonitorRecordMeasurementThreadSafe(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		go func(id int) {
 			nm.RecordMeasurement(NetworkMeasurement{
-				WorkerID:       "worker-1",
-				LatencyMs:      float64(id),
-				BandwidthMBps:  100.0,
-				Timestamp:      time.Now(),
+				WorkerID:      "worker-1",
+				LatencyMs:     float64(id),
+				BandwidthMBps: 100.0,
+				Timestamp:     time.Now(),
 			})
 			done <- true
 		}(i)
@@ -168,20 +168,20 @@ func TestNetworkMonitorCostScoreCalculation(t *testing.T) {
 
 	// Low latency, high bandwidth = low cost (good)
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "fast-worker",
-		LatencyMs:      1.0,
-		BandwidthMBps:  1000.0,
-		PacketLossPct:  0.0,
-		Timestamp:      time.Now(),
+		WorkerID:      "fast-worker",
+		LatencyMs:     1.0,
+		BandwidthMBps: 1000.0,
+		PacketLossPct: 0.0,
+		Timestamp:     time.Now(),
 	})
 
 	// High latency, low bandwidth = high cost (bad)
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "slow-worker",
-		LatencyMs:      100.0,
-		BandwidthMBps:  10.0,
-		PacketLossPct:  5.0,
-		Timestamp:      time.Now(),
+		WorkerID:      "slow-worker",
+		LatencyMs:     100.0,
+		BandwidthMBps: 10.0,
+		PacketLossPct: 5.0,
+		Timestamp:     time.Now(),
 	})
 
 	fastCost := nm.EstimateTransferCost("fast-worker", 100*1024*1024)
@@ -195,19 +195,19 @@ func TestNetworkMonitorPacketLossImpact(t *testing.T) {
 	nm := NewNetworkMonitor()
 
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-no-loss",
-		LatencyMs:      10.0,
-		BandwidthMBps:  500.0,
-		PacketLossPct:  0.0,
-		Timestamp:      time.Now(),
+		WorkerID:      "worker-no-loss",
+		LatencyMs:     10.0,
+		BandwidthMBps: 500.0,
+		PacketLossPct: 0.0,
+		Timestamp:     time.Now(),
 	})
 
 	nm.RecordMeasurement(NetworkMeasurement{
-		WorkerID:       "worker-loss",
-		LatencyMs:      10.0,
-		BandwidthMBps:  500.0,
-		PacketLossPct:  10.0,
-		Timestamp:      time.Now(),
+		WorkerID:      "worker-loss",
+		LatencyMs:     10.0,
+		BandwidthMBps: 500.0,
+		PacketLossPct: 10.0,
+		Timestamp:     time.Now(),
 	})
 
 	noLossCost := nm.EstimateTransferCost("worker-no-loss", 100*1024*1024)

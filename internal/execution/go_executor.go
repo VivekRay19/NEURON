@@ -1,4 +1,4 @@
-﻿package execution
+package execution
 
 import (
 	"context"
@@ -160,10 +160,10 @@ func (e *GoExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*TaskE
 	}
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            result,
-		ExecutionTimeMs:   executionTimeMs,
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          result,
+		ExecutionTimeMs: executionTimeMs,
 	}, nil
 }
 

@@ -28,20 +28,20 @@ type NetworkConstraints = interfaces.NetworkConstraints
 
 // DistributionPolicy defines the distribution policy for a specific application.
 type DistributionPolicy struct {
-	ApplicationID             string              `json:"application_id"`
-	Mode                      DistributionMode    `json:"mode"`
-	Enabled                   bool                `json:"enabled"`
-	RequireApproval           bool                `json:"require_approval"`
-	AllowedWorkloadTypes      []string            `json:"allowed_workload_types"`
-	ApprovedAdapterIDs        []string            `json:"approved_adapter_ids"`
+	ApplicationID              string             `json:"application_id"`
+	Mode                       DistributionMode   `json:"mode"`
+	Enabled                    bool               `json:"enabled"`
+	RequireApproval            bool               `json:"require_approval"`
+	AllowedWorkloadTypes       []string           `json:"allowed_workload_types"`
+	ApprovedAdapterIDs         []string           `json:"approved_adapter_ids"`
 	MinCompatibilityConfidence float64            `json:"min_compatibility_confidence"`
-	MinBenefitThreshold       float64             `json:"min_benefit_threshold"`
-	MaxResourceAllocation     ResourceAllocation  `json:"max_resource_allocation"`
-	NetworkConstraints        NetworkConstraints  `json:"network_constraints"`
-	LocalExecutionPreference  bool                `json:"local_execution_preference"`
-	Priority                  int                 `json:"priority"`
-	CreatedAt                 time.Time           `json:"created_at"`
-	UpdatedAt                 time.Time           `json:"updated_at"`
+	MinBenefitThreshold        float64            `json:"min_benefit_threshold"`
+	MaxResourceAllocation      ResourceAllocation `json:"max_resource_allocation"`
+	NetworkConstraints         NetworkConstraints `json:"network_constraints"`
+	LocalExecutionPreference   bool               `json:"local_execution_preference"`
+	Priority                   int                `json:"priority"`
+	CreatedAt                  time.Time          `json:"created_at"`
+	UpdatedAt                  time.Time          `json:"updated_at"`
 }
 
 // MarshalJSON implements custom JSON marshaling for DistributionPolicy.
@@ -101,14 +101,14 @@ func mustUnmarshalJSONStringArray(s string) []string {
 // DefaultDistributionPolicy returns a default policy for an application.
 func DefaultDistributionPolicy(appID string) *DistributionPolicy {
 	return &DistributionPolicy{
-		ApplicationID:            appID,
-		Mode:                     ModeManual,
-		Enabled:                  false,
-		RequireApproval:          false,
-		AllowedWorkloadTypes:     nil,
-		ApprovedAdapterIDs:       nil,
+		ApplicationID:              appID,
+		Mode:                       ModeManual,
+		Enabled:                    false,
+		RequireApproval:            false,
+		AllowedWorkloadTypes:       nil,
+		ApprovedAdapterIDs:         nil,
 		MinCompatibilityConfidence: 0.7,
-		MinBenefitThreshold:      1.2,
+		MinBenefitThreshold:        1.2,
 		MaxResourceAllocation: ResourceAllocation{
 			CPUPercent:         50,
 			MemoryMB:           4096,

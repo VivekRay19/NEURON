@@ -14,19 +14,19 @@ import (
 
 // AppDiscoveryService provides application and process discovery for the desktop app
 type AppDiscoveryService struct {
-	mu            sync.RWMutex
-	processDisc   *ProcessDiscovery
-	appClassifier *AppClassifier
-	appRegistry   *AppRegistry
+	mu             sync.RWMutex
+	processDisc    *ProcessDiscovery
+	appClassifier  *AppClassifier
+	appRegistry    *AppRegistry
 	adapterMatcher *AdapterMatcher
-	workloadIntel *WorkloadIntelligence
+	workloadIntel  *WorkloadIntelligence
 
-	config     *DiscoveryConfig
-	ctx        context.Context
-	cancel     context.CancelFunc
-	wg         sync.WaitGroup
-	started    bool
-	startedAt  time.Time
+	config    *DiscoveryConfig
+	ctx       context.Context
+	cancel    context.CancelFunc
+	wg        sync.WaitGroup
+	started   bool
+	startedAt time.Time
 }
 
 // NewAppDiscoveryService creates a new application discovery service
@@ -65,15 +65,15 @@ func NewAppDiscoveryService(config *DiscoveryConfig, coord *coordinator.Server, 
 	workloadIntel.SetMatcher(adapterMatcher)
 
 	ds := &AppDiscoveryService{
-		processDisc:     procDisc,
-		appClassifier:   appClassifier,
-		appRegistry:     appRegistry,
-		adapterMatcher:  adapterMatcher,
-		workloadIntel:   workloadIntel,
-		config:          config,
-		ctx:             ctx,
-		cancel:          cancel,
-		started:         false,
+		processDisc:    procDisc,
+		appClassifier:  appClassifier,
+		appRegistry:    appRegistry,
+		adapterMatcher: adapterMatcher,
+		workloadIntel:  workloadIntel,
+		config:         config,
+		ctx:            ctx,
+		cancel:         cancel,
+		started:        false,
 	}
 
 	return ds, nil
@@ -255,10 +255,10 @@ func (ds *AppDiscoveryService) GetStatus() map[string]any {
 	defer ds.mu.RUnlock()
 
 	status := map[string]any{
-		"started":      ds.started,
-		"started_at":   ds.startedAt,
-		"uptime":       time.Since(ds.startedAt).String(),
-		"config":       ds.config,
+		"started":    ds.started,
+		"started_at": ds.startedAt,
+		"uptime":     time.Since(ds.startedAt).String(),
+		"config":     ds.config,
 	}
 
 	if ds.processDisc != nil {
@@ -275,9 +275,9 @@ func (ds *AppDiscoveryService) GetStatus() map[string]any {
 		ready := ds.workloadIntel.GetReadyToOffload(nil)
 		potential := ds.workloadIntel.GetPotentialOffload(nil)
 		status["workload_intelligence"] = map[string]any{
-			"total_assessments":  len(assessments),
-			"ready_to_offload":   len(ready),
-			"potential_offload":  len(potential),
+			"total_assessments": len(assessments),
+			"ready_to_offload":  len(ready),
+			"potential_offload": len(potential),
 		}
 	}
 
@@ -300,18 +300,18 @@ func (ds *AppDiscoveryService) GetApplicationsWithAssessments() []map[string]any
 		apps := ds.processDisc.GetApplications()
 		for _, app := range apps {
 			appInfo := map[string]any{
-				"id":                app.ID,
-				"name":              app.Name,
-				"display_name":      app.DisplayName,
-				"category":          app.Category,
-				"executable_path":   app.ExecutablePath,
-				"category_label":    app.Category.String(),
+				"id":                 app.ID,
+				"name":               app.Name,
+				"display_name":       app.DisplayName,
+				"category":           app.Category,
+				"executable_path":    app.ExecutablePath,
+				"category_label":     app.Category.String(),
 				"workload_potential": app.WorkloadPotential,
-				"adapter_match":     app.AdapterMatch,
-				"process_count":     len(app.Processes),
-				"cpu_percent":       app.TotalCPUPercent,
-				"memory_percent":    app.TotalMemoryPercent,
-				"last_seen":         app.LastSeen,
+				"adapter_match":      app.AdapterMatch,
+				"process_count":      len(app.Processes),
+				"cpu_percent":        app.TotalCPUPercent,
+				"memory_percent":     app.TotalMemoryPercent,
+				"last_seen":          app.LastSeen,
 			}
 
 			// Add workload assessment if available
@@ -351,20 +351,20 @@ func (ds *AppDiscoveryService) GetApplicationDetail(exePath string) map[string]a
 	}
 
 	detail := map[string]any{
-		"id":                app.ID,
-		"name":              app.Name,
-		"display_name":      app.DisplayName,
-		"category":          app.Category,
-		"executable_path":   app.ExecutablePath,
-		"category_label":    app.Category.String(),
+		"id":                 app.ID,
+		"name":               app.Name,
+		"display_name":       app.DisplayName,
+		"category":           app.Category,
+		"executable_path":    app.ExecutablePath,
+		"category_label":     app.Category.String(),
 		"workload_potential": app.WorkloadPotential,
-		"adapter_match":     app.AdapterMatch,
-		"process_count":     len(app.Processes),
-		"cpu_percent":       app.TotalCPUPercent,
-		"memory_percent":    app.TotalMemoryPercent,
-		"first_seen":        app.FirstSeen,
-		"last_seen":         app.LastSeen,
-		"processes":         app.Processes,
+		"adapter_match":      app.AdapterMatch,
+		"process_count":      len(app.Processes),
+		"cpu_percent":        app.TotalCPUPercent,
+		"memory_percent":     app.TotalMemoryPercent,
+		"first_seen":         app.FirstSeen,
+		"last_seen":          app.LastSeen,
+		"processes":          app.Processes,
 	}
 
 	// Add workload assessment if available
@@ -392,18 +392,18 @@ func (ds *AppDiscoveryService) GetApplicationDetail(exePath string) map[string]a
 	for _, pid := range app.Processes {
 		if proc, ok := ds.processDisc.GetProcess(pid); ok {
 			processes = append(processes, map[string]any{
-				"pid":             proc.PID,
-				"name":            proc.Name,
-				"exe_path":        proc.ExePath,
-				"cmd_line":        proc.CmdLine,
-				"ppid":            proc.PPID,
-				"cpu_percent":     proc.CPUPercent,
-				"memory_percent":  proc.MemoryPercent,
-				"create_time":     proc.CreateTime,
-				"status":          proc.Status,
-				"username":        proc.Username,
-				"priority":        proc.Priority,
-				"num_threads":     proc.NumThreads,
+				"pid":            proc.PID,
+				"name":           proc.Name,
+				"exe_path":       proc.ExePath,
+				"cmd_line":       proc.CmdLine,
+				"ppid":           proc.PPID,
+				"cpu_percent":    proc.CPUPercent,
+				"memory_percent": proc.MemoryPercent,
+				"create_time":    proc.CreateTime,
+				"status":         proc.Status,
+				"username":       proc.Username,
+				"priority":       proc.Priority,
+				"num_threads":    proc.NumThreads,
 			})
 		}
 	}

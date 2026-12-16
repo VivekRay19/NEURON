@@ -175,11 +175,11 @@ func (e *PythonExecutor) executeScript(ctx context.Context, req *ExecutionReques
 	resultBytes, _ := json.Marshal(result)
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            resultBytes,
-		ExecutionTimeMs:   executionTimeMs,
-		OutputArtifacts:   map[string]string{},
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{},
 	}, nil
 }
 
@@ -338,11 +338,11 @@ except Exception as e:
 	resultBytes, _ := json.Marshal(inferenceResult)
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            resultBytes,
-		ExecutionTimeMs:   executionTimeMs,
-		OutputArtifacts:   map[string]string{"output_file": payload.OutputFile},
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{"output_file": payload.OutputFile},
 	}, nil
 }
 
@@ -431,11 +431,11 @@ func (e *PythonExecutor) executeMLTrain(ctx context.Context, req *ExecutionReque
 	resultBytes, _ := json.Marshal(trainResult)
 
 	return &TaskExecutionResult{
-		TaskID:            req.TaskID,
-		Status:            ExecutionStatusSuccess,
-		Result:            resultBytes,
-		ExecutionTimeMs:   executionTimeMs,
-		OutputArtifacts:   map[string]string{"model_output_file": payload.ModelOutputFile},
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{"model_output_file": payload.ModelOutputFile},
 	}, nil
 }
 
@@ -492,19 +492,19 @@ type PythonAIInferenceResult struct {
 
 // PythonMLTrainPayload represents the payload for an ML training task.
 type PythonMLTrainPayload struct {
-	ScriptFile         string  `json:"script_file"`
-	TrainDataFile      string  `json:"train_data_file,omitempty"`
-	ValDataFile        string  `json:"val_data_file,omitempty"`
-	ModelOutputFile    string  `json:"model_output_file,omitempty"`
-	Framework          string  `json:"framework"`
-	Device             string  `json:"device"`
-	Epochs             int     `json:"epochs"`
-	BatchSize          int     `json:"batch_size"`
-	LearningRate       float64 `json:"learning_rate"`
-	RequirementsFile   string  `json:"requirements_file,omitempty"`
-	MinPythonVersion   string  `json:"min_python_version,omitempty"`
-	MaxPythonVersion   string  `json:"max_python_version,omitempty"`
-	VirtualEnv         bool    `json:"virtual_env,omitempty"`
+	ScriptFile       string  `json:"script_file"`
+	TrainDataFile    string  `json:"train_data_file,omitempty"`
+	ValDataFile      string  `json:"val_data_file,omitempty"`
+	ModelOutputFile  string  `json:"model_output_file,omitempty"`
+	Framework        string  `json:"framework"`
+	Device           string  `json:"device"`
+	Epochs           int     `json:"epochs"`
+	BatchSize        int     `json:"batch_size"`
+	LearningRate     float64 `json:"learning_rate"`
+	RequirementsFile string  `json:"requirements_file,omitempty"`
+	MinPythonVersion string  `json:"min_python_version,omitempty"`
+	MaxPythonVersion string  `json:"max_python_version,omitempty"`
+	VirtualEnv       bool    `json:"virtual_env,omitempty"`
 }
 
 // PythonMLTrainResult represents the result of an ML training task.
@@ -524,21 +524,21 @@ type PythonMLTrainResult struct {
 func getControlledPythonEnv(userEnv map[string]string) []string {
 	// Allowlisted environment variables that are safe to pass through
 	allowlist := map[string]bool{
-		"PATH":         true,
-		"HOME":         true,
-		"USER":         true,
-		"USERNAME":     true,
-		"TEMP":         true,
-		"TMP":          true,
-		"TMPDIR":       true,
-		"PYTHONPATH":   true,
-		"PYTHONHOME":   true,
-		"VIRTUAL_ENV":  true,
-		"CONDA_PREFIX": true,
+		"PATH":              true,
+		"HOME":              true,
+		"USER":              true,
+		"USERNAME":          true,
+		"TEMP":              true,
+		"TMP":               true,
+		"TMPDIR":            true,
+		"PYTHONPATH":        true,
+		"PYTHONHOME":        true,
+		"VIRTUAL_ENV":       true,
+		"CONDA_PREFIX":      true,
 		"CONDA_DEFAULT_ENV": true,
-		"LANG":         true,
-		"LC_ALL":       true,
-		"LC_CTYPE":     true,
+		"LANG":              true,
+		"LC_ALL":            true,
+		"LC_CTYPE":          true,
 	}
 
 	env := []string{}

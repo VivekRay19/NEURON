@@ -37,12 +37,12 @@ const (
 
 // GPURequirements describes GPU requirements
 type GPURequirements struct {
-	Required           bool   `json:"required,omitempty"`
-	MinVRAMMB          int64  `json:"min_vram_mb,omitempty"`
-	PreferredVRAMMB    int64  `json:"preferred_vram_mb,omitempty"`
-	ComputeCapability  string `json:"compute_capability,omitempty"`
-	CUDAVersion        string `json:"cuda_version,omitempty"`
-	Vendor             string `json:"vendor,omitempty"`
+	Required          bool   `json:"required,omitempty"`
+	MinVRAMMB         int64  `json:"min_vram_mb,omitempty"`
+	PreferredVRAMMB   int64  `json:"preferred_vram_mb,omitempty"`
+	ComputeCapability string `json:"compute_capability,omitempty"`
+	CUDAVersion       string `json:"cuda_version,omitempty"`
+	Vendor            string `json:"vendor,omitempty"`
 }
 
 // WorkloadRequest is a request to execute an application workload.
@@ -188,17 +188,17 @@ type TaskDefinition struct {
 // ResourceRequirements describes the resources a workload or task needs.
 // CPUCores and MemoryBytes are hard minimums; preferred values guide placement.
 type ResourceRequirements struct {
-	CPUCores             float64         `json:"cpu_cores,omitempty"`
-	MemoryBytes          int64           `json:"memory_bytes,omitempty"`
-	DiskBytes            int64           `json:"disk_bytes,omitempty"`
-	GPUCount             int             `json:"gpu_count,omitempty"`
+	CPUCores             float64          `json:"cpu_cores,omitempty"`
+	MemoryBytes          int64            `json:"memory_bytes,omitempty"`
+	DiskBytes            int64            `json:"disk_bytes,omitempty"`
+	GPUCount             int              `json:"gpu_count,omitempty"`
 	GPURequirements      *GPURequirements `json:"gpu_requirements,omitempty"`
-	PreferredCPUCores    float64         `json:"preferred_cpu_cores,omitempty"`
-	PreferredMemoryBytes int64           `json:"preferred_memory_bytes,omitempty"`
-	PreferredDiskBytes   int64           `json:"preferred_disk_bytes,omitempty"`
-	OS                   string          `json:"os,omitempty"`
-	Arch                 string          `json:"arch,omitempty"`
-	Tags                 []string        `json:"tags,omitempty"`
+	PreferredCPUCores    float64          `json:"preferred_cpu_cores,omitempty"`
+	PreferredMemoryBytes int64            `json:"preferred_memory_bytes,omitempty"`
+	PreferredDiskBytes   int64            `json:"preferred_disk_bytes,omitempty"`
+	OS                   string           `json:"os,omitempty"`
+	Arch                 string           `json:"arch,omitempty"`
+	Tags                 []string         `json:"tags,omitempty"`
 }
 
 // Validate checks that resource requirements are not negative.
@@ -541,10 +541,10 @@ func validateAcyclic(tasks []TaskDefinition) error {
 // workload specification. It mirrors the protobuf PortableTaskSpec.
 type PortableTaskSpec struct {
 	// Workload identity
-	WorkloadID         string `json:"workload_id"`
-	WorkloadType       string `json:"workload_type"`
-	WorkloadVersion    string `json:"workload_version,omitempty"`
-	SpecSchemaVersion  string `json:"spec_schema_version,omitempty"`
+	WorkloadID        string `json:"workload_id"`
+	WorkloadType      string `json:"workload_type"`
+	WorkloadVersion   string `json:"workload_version,omitempty"`
+	SpecSchemaVersion string `json:"spec_schema_version,omitempty"`
 
 	// Application context (optional)
 	ApplicationID      string `json:"application_id,omitempty"`
@@ -583,7 +583,7 @@ type InputContract struct {
 	Schema map[string]string `json:"schema,omitempty"`
 
 	// Input payload (for small inputs) or artifact references (for large inputs)
-	InlinePayload []byte        `json:"inline_payload,omitempty"`
+	InlinePayload []byte          `json:"inline_payload,omitempty"`
 	Artifacts     []InputArtifact `json:"artifacts,omitempty"`
 
 	// Total input size metadata
@@ -604,36 +604,36 @@ type InputArtifact struct {
 
 // OutputContract defines the expected output of a workload.
 type OutputContract struct {
-	Schema         map[string]string  `json:"schema,omitempty"`
-	Format         string             `json:"format,omitempty"`
-	Artifacts      []OutputArtifact   `json:"artifacts,omitempty"`
-	RequiredFields []string           `json:"required_fields,omitempty"`
-	EstimatedSizeBytes int64          `json:"estimated_size_bytes,omitempty"`
+	Schema             map[string]string `json:"schema,omitempty"`
+	Format             string            `json:"format,omitempty"`
+	Artifacts          []OutputArtifact  `json:"artifacts,omitempty"`
+	RequiredFields     []string          `json:"required_fields,omitempty"`
+	EstimatedSizeBytes int64             `json:"estimated_size_bytes,omitempty"`
 }
 
 // OutputArtifact describes an expected output artifact.
 type OutputArtifact struct {
-	Name              string `json:"name,omitempty"`
-	Format            string `json:"format,omitempty"`
-	SHA256            string `json:"sha256,omitempty"`
-	EstimatedSizeBytes int64 `json:"estimated_size_bytes,omitempty"`
-	Required          bool   `json:"required,omitempty"`
+	Name               string `json:"name,omitempty"`
+	Format             string `json:"format,omitempty"`
+	SHA256             string `json:"sha256,omitempty"`
+	EstimatedSizeBytes int64  `json:"estimated_size_bytes,omitempty"`
+	Required           bool   `json:"required,omitempty"`
 }
 
 // ExecutionRequirements are hard constraints that must be satisfied for execution.
 type ExecutionRequirements struct {
-	RequiredCapabilities       []string             `json:"required_capabilities,omitempty"`
-	SupportedOS                []string             `json:"supported_os,omitempty"`
-	SupportedArch              []string             `json:"supported_arch,omitempty"`
-	MinCPUCores                float64              `json:"min_cpu_cores,omitempty"`
-	MinMemoryBytes             int64                `json:"min_memory_bytes,omitempty"`
-	GPU                        *GPURequirements     `json:"gpu,omitempty"`
-	RuntimeDependencies        []RuntimeDependency  `json:"runtime_dependencies,omitempty"`
-	RequiredHardwareFeatures   []string             `json:"required_hardware_features,omitempty"`
-	RequiredApplicationVersions []string            `json:"required_application_versions,omitempty"`
-	RequiredRuntimeID          string               `json:"required_runtime_id,omitempty"`
-	LibraryDependencies        []LibraryDependency  `json:"library_dependencies,omitempty"`
-	Security                   *SecurityRequirements `json:"security,omitempty"`
+	RequiredCapabilities        []string              `json:"required_capabilities,omitempty"`
+	SupportedOS                 []string              `json:"supported_os,omitempty"`
+	SupportedArch               []string              `json:"supported_arch,omitempty"`
+	MinCPUCores                 float64               `json:"min_cpu_cores,omitempty"`
+	MinMemoryBytes              int64                 `json:"min_memory_bytes,omitempty"`
+	GPU                         *GPURequirements      `json:"gpu,omitempty"`
+	RuntimeDependencies         []RuntimeDependency   `json:"runtime_dependencies,omitempty"`
+	RequiredHardwareFeatures    []string              `json:"required_hardware_features,omitempty"`
+	RequiredApplicationVersions []string              `json:"required_application_versions,omitempty"`
+	RequiredRuntimeID           string                `json:"required_runtime_id,omitempty"`
+	LibraryDependencies         []LibraryDependency   `json:"library_dependencies,omitempty"`
+	Security                    *SecurityRequirements `json:"security,omitempty"`
 }
 
 // RuntimeDependency describes a required runtime or external dependency.
@@ -671,13 +671,13 @@ type PortableResourceRequirements struct {
 	ResourceRequirements `json:",inline"`
 
 	// Hard minimum requirements (can override embedded)
-	MinCPUCores        float64         `json:"min_cpu_cores,omitempty"`
-	MinMemoryBytes     int64           `json:"min_memory_bytes,omitempty"`
-	MinDiskBytes       int64           `json:"min_disk_bytes,omitempty"`
-	MinGPUCount        int             `json:"min_gpu_count,omitempty"`
+	MinCPUCores    float64 `json:"min_cpu_cores,omitempty"`
+	MinMemoryBytes int64   `json:"min_memory_bytes,omitempty"`
+	MinDiskBytes   int64   `json:"min_disk_bytes,omitempty"`
+	MinGPUCount    int     `json:"min_gpu_count,omitempty"`
 
 	// GPU requirements (detailed)
-	GPU                *GPURequirements `json:"gpu,omitempty"`
+	GPU *GPURequirements `json:"gpu,omitempty"`
 
 	// Preferred resources (for optimal scheduling)
 	PreferredCPUCores    float64 `json:"preferred_cpu_cores,omitempty"`
@@ -701,68 +701,68 @@ type PortableResourceRequirements struct {
 // PartitioningSpec describes whether and how a workload can be partitioned.
 // Uses PartitioningScheme from compatibility.go
 type PartitioningSpec struct {
-	Scheme                 PartitioningScheme `json:"scheme,omitempty"`
-	SupportsPartitioning   bool               `json:"supports_partitioning,omitempty"`
-	EstimatedPartitionCount int32             `json:"estimated_partition_count,omitempty"`
-	PartitionSizeBytes     int64              `json:"partition_size_bytes,omitempty"`
-	OverheadPct            float64            `json:"overhead_pct,omitempty"`
-	IndependentPartitions  bool               `json:"independent_partitions,omitempty"`
-	RequiresShuffle        bool               `json:"requires_shuffle,omitempty"`
-	Metadata               Metadata           `json:"metadata,omitempty"`
+	Scheme                  PartitioningScheme `json:"scheme,omitempty"`
+	SupportsPartitioning    bool               `json:"supports_partitioning,omitempty"`
+	EstimatedPartitionCount int32              `json:"estimated_partition_count,omitempty"`
+	PartitionSizeBytes      int64              `json:"partition_size_bytes,omitempty"`
+	OverheadPct             float64            `json:"overhead_pct,omitempty"`
+	IndependentPartitions   bool               `json:"independent_partitions,omitempty"`
+	RequiresShuffle         bool               `json:"requires_shuffle,omitempty"`
+	Metadata                Metadata           `json:"metadata,omitempty"`
 }
 
 // CheckpointRetrySpec describes checkpoint and retry semantics.
 type CheckpointRetrySpec struct {
-	Checkpointable       bool               `json:"checkpointable,omitempty"`
-	CheckpointFormat     string             `json:"checkpoint_format,omitempty"`
-	MaxCheckpointBytes   int64              `json:"max_checkpoint_bytes,omitempty"`
+	Checkpointable       bool                 `json:"checkpointable,omitempty"`
+	CheckpointFormat     string               `json:"checkpoint_format,omitempty"`
+	MaxCheckpointBytes   int64                `json:"max_checkpoint_bytes,omitempty"`
 	Cancellation         CancellationBehavior `json:"cancellation,omitempty"`
-	Idempotency          IdempotencyLevel   `json:"idempotency,omitempty"`
-	Retryable            bool               `json:"retryable,omitempty"`
-	MaxRetries           int32              `json:"max_retries,omitempty"`
-	Reassignment         ReassignmentSafety `json:"reassignment,omitempty"`
-	CheckpointIntervalMs int64              `json:"checkpoint_interval_ms,omitempty"`
+	Idempotency          IdempotencyLevel     `json:"idempotency,omitempty"`
+	Retryable            bool                 `json:"retryable,omitempty"`
+	MaxRetries           int32                `json:"max_retries,omitempty"`
+	Reassignment         ReassignmentSafety   `json:"reassignment,omitempty"`
+	CheckpointIntervalMs int64                `json:"checkpoint_interval_ms,omitempty"`
 }
 
 type CancellationBehavior string
 
 const (
-	CancellationBehaviorUnspecified CancellationBehavior = "unspecified"
-	CancellationBehaviorSafe        CancellationBehavior = "safe"
+	CancellationBehaviorUnspecified  CancellationBehavior = "unspecified"
+	CancellationBehaviorSafe         CancellationBehavior = "safe"
 	CancellationBehaviorAtCheckpoint CancellationBehavior = "at_checkpoint"
-	CancellationBehaviorUnsafe      CancellationBehavior = "unsafe"
+	CancellationBehaviorUnsafe       CancellationBehavior = "unsafe"
 )
 
 type IdempotencyLevel string
 
 const (
-	IdempotencyLevelUnspecified IdempotencyLevel = "unspecified"
-	IdempotencyLevelIdempotent  IdempotencyLevel = "idempotent"
+	IdempotencyLevelUnspecified         IdempotencyLevel = "unspecified"
+	IdempotencyLevelIdempotent          IdempotencyLevel = "idempotent"
 	IdempotencyLevelIdempotentWithDedup IdempotencyLevel = "idempotent_with_dedup"
-	IdempotencyLevelNonIdempotent IdempotencyLevel = "non_idempotent"
+	IdempotencyLevelNonIdempotent       IdempotencyLevel = "non_idempotent"
 )
 
 type ReassignmentSafety string
 
 const (
-	ReassignmentSafetyUnspecified ReassignmentSafety = "unspecified"
-	ReassignmentSafetySafe         ReassignmentSafety = "safe"
+	ReassignmentSafetyUnspecified        ReassignmentSafety = "unspecified"
+	ReassignmentSafetySafe               ReassignmentSafety = "safe"
 	ReassignmentSafetySafeWithCheckpoint ReassignmentSafety = "safe_with_checkpoint"
-	ReassignmentSafetyUnsafe       ReassignmentSafety = "unsafe"
+	ReassignmentSafetyUnsafe             ReassignmentSafety = "unsafe"
 )
 
 // SecurityRequirements describes execution security constraints.
 // Uses TrustLevel and IsolationLevel from compatibility.go
 type SecurityRequirements struct {
-	RequiredTrust     TrustLevel `json:"required_trust,omitempty"`
-	RequiredAdapterTrust TrustLevel `json:"required_adapter_trust,omitempty"`
-	Isolation         IsolationLevel `json:"isolation,omitempty"`
-	RequiredPermissions []string  `json:"required_permissions,omitempty"`
-	MaxCPUTimeMs      int64       `json:"max_cpu_time_ms,omitempty"`
-	MaxMemoryBytes    int64       `json:"max_memory_bytes,omitempty"`
-	MaxDiskBytes      int64       `json:"max_disk_bytes,omitempty"`
-	ValidateInputs    bool        `json:"validate_inputs,omitempty"`
-	AllowedNetworkDestinations []string `json:"allowed_network_destinations,omitempty"`
+	RequiredTrust              TrustLevel     `json:"required_trust,omitempty"`
+	RequiredAdapterTrust       TrustLevel     `json:"required_adapter_trust,omitempty"`
+	Isolation                  IsolationLevel `json:"isolation,omitempty"`
+	RequiredPermissions        []string       `json:"required_permissions,omitempty"`
+	MaxCPUTimeMs               int64          `json:"max_cpu_time_ms,omitempty"`
+	MaxMemoryBytes             int64          `json:"max_memory_bytes,omitempty"`
+	MaxDiskBytes               int64          `json:"max_disk_bytes,omitempty"`
+	ValidateInputs             bool           `json:"validate_inputs,omitempty"`
+	AllowedNetworkDestinations []string       `json:"allowed_network_destinations,omitempty"`
 }
 
 // =============================================================================
@@ -777,16 +777,16 @@ type PortableWorkloadPlan struct {
 	AdapterVersion string `json:"adapter_version,omitempty"`
 	WorkloadType   string `json:"workload_type"`
 
-	JobConfig      JobConfig           `json:"job_config"`
-	Tasks          []PortableTaskSpec   `json:"tasks"`
-	InputDependencies []InputDependency `json:"input_dependencies,omitempty"`
-	ResultExpectations ResultExpectations `json:"result_expectations,omitempty"`
-	AggregationStrategy string         `json:"aggregation_strategy,omitempty"`
+	JobConfig                 JobConfig                 `json:"job_config"`
+	Tasks                     []PortableTaskSpec        `json:"tasks"`
+	InputDependencies         []InputDependency         `json:"input_dependencies,omitempty"`
+	ResultExpectations        ResultExpectations        `json:"result_expectations,omitempty"`
+	AggregationStrategy       string                    `json:"aggregation_strategy,omitempty"`
 	CompatibilityRequirements CompatibilityRequirements `json:"compatibility_requirements,omitempty"`
-	CheckpointPolicy CheckpointPolicy `json:"checkpoint_policy,omitempty"`
-	ExecutionConstraints ExecutionConstraints `json:"execution_constraints,omitempty"`
-	Metadata       Metadata           `json:"metadata,omitempty"`
-	CreatedAt      time.Time          `json:"created_at,omitempty"`
+	CheckpointPolicy          CheckpointPolicy          `json:"checkpoint_policy,omitempty"`
+	ExecutionConstraints      ExecutionConstraints      `json:"execution_constraints,omitempty"`
+	Metadata                  Metadata                  `json:"metadata,omitempty"`
+	CreatedAt                 time.Time                 `json:"created_at,omitempty"`
 
 	// Runtime-agnostic execution hints
 	ExecutionHints *ExecutionHints `json:"execution_hints,omitempty"`
@@ -794,9 +794,9 @@ type PortableWorkloadPlan struct {
 
 // ExecutionHints provides scheduler hints without dictating execution.
 type ExecutionHints struct {
-	PreferredRuntimePerTask map[string]string `json:"preferred_runtime_per_task,omitempty"`
-	AllowAnyCompatibleRuntime bool           `json:"allow_any_compatible_runtime,omitempty"`
-	MinCompatibilityConfidence float64       `json:"min_compatibility_confidence,omitempty"`
+	PreferredRuntimePerTask    map[string]string `json:"preferred_runtime_per_task,omitempty"`
+	AllowAnyCompatibleRuntime  bool              `json:"allow_any_compatible_runtime,omitempty"`
+	MinCompatibilityConfidence float64           `json:"min_compatibility_confidence,omitempty"`
 }
 
 // =============================================================================
@@ -806,33 +806,33 @@ type ExecutionHints struct {
 
 // ValidationResult is the result of validating a PortableTaskSpec.
 type ValidationResult struct {
-	Valid   bool              `json:"valid"`
-	Errors  []PortableValidationError `json:"errors,omitempty"`
+	Valid    bool                        `json:"valid"`
+	Errors   []PortableValidationError   `json:"errors,omitempty"`
 	Warnings []PortableValidationWarning `json:"warnings,omitempty"`
-	Summary ValidationSummary `json:"summary,omitempty"`
+	Summary  ValidationSummary           `json:"summary,omitempty"`
 }
 
 // PortableValidationError is a validation error for portable workloads.
 // Uses a different name to avoid conflict with manifest.ValidationError.
 type PortableValidationError struct {
-	Field    string `json:"field"`
-	Code     string `json:"code"`
-	Message  string `json:"message"`
+	Field    string                     `json:"field"`
+	Code     string                     `json:"code"`
+	Message  string                     `json:"message"`
 	Severity PortableValidationSeverity `json:"severity"`
 }
 
 type PortableValidationWarning struct {
-	Field  string `json:"field"`
-	Code   string `json:"code"`
+	Field   string `json:"field"`
+	Code    string `json:"code"`
 	Message string `json:"message"`
 }
 
 type ValidationSummary struct {
-	RequiredFieldsChecked     int32 `json:"required_fields_checked"`
-	OptionalFieldsPresent     int32 `json:"optional_fields_present"`
-	HasHardRequirements       bool  `json:"has_hard_requirements"`
-	HasSoftPreferences        bool  `json:"has_soft_preferences"`
-	CompatibleRuntimesExist   bool  `json:"compatible_runtimes_exist"`
+	RequiredFieldsChecked      int32 `json:"required_fields_checked"`
+	OptionalFieldsPresent      int32 `json:"optional_fields_present"`
+	HasHardRequirements        bool  `json:"has_hard_requirements"`
+	HasSoftPreferences         bool  `json:"has_soft_preferences"`
+	CompatibleRuntimesExist    bool  `json:"compatible_runtimes_exist"`
 	EstimatedCompatibleWorkers int32 `json:"estimated_compatible_workers"`
 }
 
@@ -856,11 +856,11 @@ func ToPortableTaskSpec(task *TaskDefinition) *PortableTaskSpec {
 	}
 
 	spec := &PortableTaskSpec{
-		WorkloadID:         task.TaskID,
-		WorkloadType:       task.TaskType,
-		WorkloadVersion:    "1.0",
-		SpecSchemaVersion:  "1.0",
-		Description:        fmt.Sprintf("Task %s from workload plan", task.TaskID),
+		WorkloadID:           task.TaskID,
+		WorkloadType:         task.TaskType,
+		WorkloadVersion:      "1.0",
+		SpecSchemaVersion:    "1.0",
+		Description:          fmt.Sprintf("Task %s from workload plan", task.TaskID),
 		ResourceRequirements: toPortableResourceRequirements(&task.ResourceNeeds),
 		Partitioning: &PartitioningSpec{
 			Scheme:                PartitioningNone,
@@ -885,17 +885,17 @@ func toPortableResourceRequirements(r *ResourceRequirements) *PortableResourceRe
 	}
 	return &PortableResourceRequirements{
 		ResourceRequirements: *r,
-		MinCPUCores:        r.CPUCores,
-		MinMemoryBytes:      r.MemoryBytes,
-		MinDiskBytes:        r.DiskBytes,
-		MinGPUCount:         r.GPUCount,
-		GPU:                 r.GPURequirements,
-		PreferredCPUCores:   r.PreferredCPUCores,
+		MinCPUCores:          r.CPUCores,
+		MinMemoryBytes:       r.MemoryBytes,
+		MinDiskBytes:         r.DiskBytes,
+		MinGPUCount:          r.GPUCount,
+		GPU:                  r.GPURequirements,
+		PreferredCPUCores:    r.PreferredCPUCores,
 		PreferredMemoryBytes: r.PreferredMemoryBytes,
-		PreferredDiskBytes:  r.PreferredDiskBytes,
-		OS:                  r.OS,
-		Arch:                r.Arch,
-		Tags:                r.Tags,
+		PreferredDiskBytes:   r.PreferredDiskBytes,
+		OS:                   r.OS,
+		Arch:                 r.Arch,
+		Tags:                 r.Tags,
 	}
 }
 
@@ -910,21 +910,21 @@ func (pts *PortableTaskSpec) ToProto() *v1.PortableTaskSpec {
 	}
 
 	proto := &v1.PortableTaskSpec{
-		WorkloadId:          pts.WorkloadID,
-		WorkloadType:        pts.WorkloadType,
-		WorkloadVersion:     pts.WorkloadVersion,
-		SpecSchemaVersion:   pts.SpecSchemaVersion,
-		ApplicationId:       pts.ApplicationID,
-		ApplicationVersion:  pts.ApplicationVersion,
-		Description:         pts.Description,
+		WorkloadId:         pts.WorkloadID,
+		WorkloadType:       pts.WorkloadType,
+		WorkloadVersion:    pts.WorkloadVersion,
+		SpecSchemaVersion:  pts.SpecSchemaVersion,
+		ApplicationId:      pts.ApplicationID,
+		ApplicationVersion: pts.ApplicationVersion,
+		Description:        pts.Description,
 	}
 
 	if pts.Input != nil {
 		proto.Input = &v1.InputContract{
-			Schema:           pts.Input.Schema,
-			InlinePayload:    pts.Input.InlinePayload,
-			TotalSizeBytes:   pts.Input.TotalSizeBytes,
-			RequiredFields:   pts.Input.RequiredFields,
+			Schema:         pts.Input.Schema,
+			InlinePayload:  pts.Input.InlinePayload,
+			TotalSizeBytes: pts.Input.TotalSizeBytes,
+			RequiredFields: pts.Input.RequiredFields,
 		}
 		for _, a := range pts.Input.Artifacts {
 			proto.Input.Artifacts = append(proto.Input.Artifacts, &v1.InputArtifact{
@@ -939,43 +939,43 @@ func (pts *PortableTaskSpec) ToProto() *v1.PortableTaskSpec {
 
 	if pts.Output != nil {
 		proto.Output = &v1.OutputContract{
-			Schema:               pts.Output.Schema,
-			Format:               pts.Output.Format,
-			RequiredFields:       pts.Output.RequiredFields,
-			EstimatedSizeBytes:   pts.Output.EstimatedSizeBytes,
+			Schema:             pts.Output.Schema,
+			Format:             pts.Output.Format,
+			RequiredFields:     pts.Output.RequiredFields,
+			EstimatedSizeBytes: pts.Output.EstimatedSizeBytes,
 		}
 		for _, a := range pts.Output.Artifacts {
 			proto.Output.Artifacts = append(proto.Output.Artifacts, &v1.OutputArtifact{
-				Name:                a.Name,
-				Format:              a.Format,
-				Sha256:              a.SHA256,
-				EstimatedSizeBytes:  a.EstimatedSizeBytes,
-				Required:            a.Required,
+				Name:               a.Name,
+				Format:             a.Format,
+				Sha256:             a.SHA256,
+				EstimatedSizeBytes: a.EstimatedSizeBytes,
+				Required:           a.Required,
 			})
 		}
 	}
 
 	if pts.ExecutionRequirements != nil {
 		proto.ExecutionRequirements = &v1.ExecutionRequirements{
-			RequiredCapabilities:       pts.ExecutionRequirements.RequiredCapabilities,
-			SupportedOs:                pts.ExecutionRequirements.SupportedOS,
-			SupportedArch:              pts.ExecutionRequirements.SupportedArch,
-			MinCpuCores:                pts.ExecutionRequirements.MinCPUCores,
-			MinMemoryBytes:             pts.ExecutionRequirements.MinMemoryBytes,
-			RuntimeDependencies:        toProtoRuntimeDependencies(pts.ExecutionRequirements.RuntimeDependencies),
-			RequiredHardwareFeatures:   pts.ExecutionRequirements.RequiredHardwareFeatures,
+			RequiredCapabilities:        pts.ExecutionRequirements.RequiredCapabilities,
+			SupportedOs:                 pts.ExecutionRequirements.SupportedOS,
+			SupportedArch:               pts.ExecutionRequirements.SupportedArch,
+			MinCpuCores:                 pts.ExecutionRequirements.MinCPUCores,
+			MinMemoryBytes:              pts.ExecutionRequirements.MinMemoryBytes,
+			RuntimeDependencies:         toProtoRuntimeDependencies(pts.ExecutionRequirements.RuntimeDependencies),
+			RequiredHardwareFeatures:    pts.ExecutionRequirements.RequiredHardwareFeatures,
 			RequiredApplicationVersions: pts.ExecutionRequirements.RequiredApplicationVersions,
-			RequiredRuntimeId:          pts.ExecutionRequirements.RequiredRuntimeID,
-			LibraryDependencies:        toProtoLibraryDependencies(pts.ExecutionRequirements.LibraryDependencies),
+			RequiredRuntimeId:           pts.ExecutionRequirements.RequiredRuntimeID,
+			LibraryDependencies:         toProtoLibraryDependencies(pts.ExecutionRequirements.LibraryDependencies),
 		}
 		if pts.ExecutionRequirements.GPU != nil {
 			proto.ExecutionRequirements.Gpu = &v1.GPURequirements{
-				Required:           pts.ExecutionRequirements.GPU.Required,
-				MinVramMb:          pts.ExecutionRequirements.GPU.MinVRAMMB,
-				PreferredVramMb:    pts.ExecutionRequirements.GPU.PreferredVRAMMB,
-				ComputeCapability:  pts.ExecutionRequirements.GPU.ComputeCapability,
-				CudaVersion:        pts.ExecutionRequirements.GPU.CUDAVersion,
-				Vendor:             pts.ExecutionRequirements.GPU.Vendor,
+				Required:          pts.ExecutionRequirements.GPU.Required,
+				MinVramMb:         pts.ExecutionRequirements.GPU.MinVRAMMB,
+				PreferredVramMb:   pts.ExecutionRequirements.GPU.PreferredVRAMMB,
+				ComputeCapability: pts.ExecutionRequirements.GPU.ComputeCapability,
+				CudaVersion:       pts.ExecutionRequirements.GPU.CUDAVersion,
+				Vendor:            pts.ExecutionRequirements.GPU.Vendor,
 			}
 		}
 		if pts.ExecutionRequirements.Security != nil {
@@ -985,14 +985,14 @@ func (pts *PortableTaskSpec) ToProto() *v1.PortableTaskSpec {
 
 	if pts.RuntimePreferences != nil {
 		proto.RuntimePreferences = &v1.RuntimePreferences{
-			PreferredLanguages:      pts.RuntimePreferences.PreferredLanguages,
-			PreferredRuntimeIds:     pts.RuntimePreferences.PreferredRuntimeIDs,
-			PreferredWorkerIds:      pts.RuntimePreferences.PreferredWorkerIDs,
-			PreferredLocation:       pts.RuntimePreferences.PreferredLocation,
-			PerformancePreference:   pts.RuntimePreferences.PerformancePreference,
-			PreferLocal:             pts.RuntimePreferences.PreferLocal,
-			MaxTransferBytes:        pts.RuntimePreferences.MaxTransferBytes,
-			CostSensitivity:         pts.RuntimePreferences.CostSensitivity,
+			PreferredLanguages:    pts.RuntimePreferences.PreferredLanguages,
+			PreferredRuntimeIds:   pts.RuntimePreferences.PreferredRuntimeIDs,
+			PreferredWorkerIds:    pts.RuntimePreferences.PreferredWorkerIDs,
+			PreferredLocation:     pts.RuntimePreferences.PreferredLocation,
+			PerformancePreference: pts.RuntimePreferences.PerformancePreference,
+			PreferLocal:           pts.RuntimePreferences.PreferLocal,
+			MaxTransferBytes:      pts.RuntimePreferences.MaxTransferBytes,
+			CostSensitivity:       pts.RuntimePreferences.CostSensitivity,
 		}
 	}
 
@@ -1015,15 +1015,15 @@ func (pts *PortableTaskSpec) ToProto() *v1.PortableTaskSpec {
 
 	if pts.CheckpointRetry != nil {
 		proto.CheckpointRetry = &v1.CheckpointRetrySpec{
-			Checkpointable:        pts.CheckpointRetry.Checkpointable,
-			CheckpointFormat:      pts.CheckpointRetry.CheckpointFormat,
-			MaxCheckpointBytes:    pts.CheckpointRetry.MaxCheckpointBytes,
-			Cancellation:          toProtoCancellationBehavior(pts.CheckpointRetry.Cancellation),
-			Idempotency:           toProtoIdempotencyLevel(pts.CheckpointRetry.Idempotency),
-			Retryable:             pts.CheckpointRetry.Retryable,
-			MaxRetries:            pts.CheckpointRetry.MaxRetries,
-			Reassignment:          toProtoReassignmentSafety(pts.CheckpointRetry.Reassignment),
-			CheckpointIntervalMs:  pts.CheckpointRetry.CheckpointIntervalMs,
+			Checkpointable:       pts.CheckpointRetry.Checkpointable,
+			CheckpointFormat:     pts.CheckpointRetry.CheckpointFormat,
+			MaxCheckpointBytes:   pts.CheckpointRetry.MaxCheckpointBytes,
+			Cancellation:         toProtoCancellationBehavior(pts.CheckpointRetry.Cancellation),
+			Idempotency:          toProtoIdempotencyLevel(pts.CheckpointRetry.Idempotency),
+			Retryable:            pts.CheckpointRetry.Retryable,
+			MaxRetries:           pts.CheckpointRetry.MaxRetries,
+			Reassignment:         toProtoReassignmentSafety(pts.CheckpointRetry.Reassignment),
+			CheckpointIntervalMs: pts.CheckpointRetry.CheckpointIntervalMs,
 		}
 	}
 
@@ -1059,12 +1059,12 @@ func (r *PortableResourceRequirements) ToProto() *v1.ResourceRequirements {
 	}
 	if r.GPU != nil {
 		proto.Gpu = &v1.GPURequirements{
-			Required:           r.GPU.Required,
-			MinVramMb:          r.GPU.MinVRAMMB,
-			PreferredVramMb:    r.GPU.PreferredVRAMMB,
-			ComputeCapability:  r.GPU.ComputeCapability,
-			CudaVersion:        r.GPU.CUDAVersion,
-			Vendor:             r.GPU.Vendor,
+			Required:          r.GPU.Required,
+			MinVramMb:         r.GPU.MinVRAMMB,
+			PreferredVramMb:   r.GPU.PreferredVRAMMB,
+			ComputeCapability: r.GPU.ComputeCapability,
+			CudaVersion:       r.GPU.CUDAVersion,
+			Vendor:            r.GPU.Vendor,
 		}
 	}
 	// Also include embedded ResourceRequirements fields
@@ -1077,12 +1077,12 @@ func (r *PortableResourceRequirements) ToProto() *v1.ResourceRequirements {
 	proto.PreferredDiskBytes = r.PreferredDiskBytes
 	if r.GPURequirements != nil {
 		proto.Gpu = &v1.GPURequirements{
-			Required:           r.GPURequirements.Required,
-			MinVramMb:          r.GPURequirements.MinVRAMMB,
-			PreferredVramMb:    r.GPURequirements.PreferredVRAMMB,
-			ComputeCapability:  r.GPURequirements.ComputeCapability,
-			CudaVersion:        r.GPURequirements.CUDAVersion,
-			Vendor:             r.GPURequirements.Vendor,
+			Required:          r.GPURequirements.Required,
+			MinVramMb:         r.GPURequirements.MinVRAMMB,
+			PreferredVramMb:   r.GPURequirements.PreferredVRAMMB,
+			ComputeCapability: r.GPURequirements.ComputeCapability,
+			CudaVersion:       r.GPURequirements.CUDAVersion,
+			Vendor:            r.GPURequirements.Vendor,
 		}
 	}
 	return proto
@@ -1094,14 +1094,14 @@ func (s *SecurityRequirements) ToProto() *v1.SecurityRequirements {
 		return nil
 	}
 	return &v1.SecurityRequirements{
-		RequiredTrust:            toProtoTrustLevel(s.RequiredTrust),
-		RequiredAdapterTrust:     toProtoTrustLevel(s.RequiredAdapterTrust),
-		Isolation:                toProtoIsolationLevel(s.Isolation),
-		RequiredPermissions:      s.RequiredPermissions,
-		MaxCpuTimeMs:             s.MaxCPUTimeMs,
-		MaxMemoryBytes:           s.MaxMemoryBytes,
-		MaxDiskBytes:             s.MaxDiskBytes,
-		ValidateInputs:           s.ValidateInputs,
+		RequiredTrust:              toProtoTrustLevel(s.RequiredTrust),
+		RequiredAdapterTrust:       toProtoTrustLevel(s.RequiredAdapterTrust),
+		Isolation:                  toProtoIsolationLevel(s.Isolation),
+		RequiredPermissions:        s.RequiredPermissions,
+		MaxCpuTimeMs:               s.MaxCPUTimeMs,
+		MaxMemoryBytes:             s.MaxMemoryBytes,
+		MaxDiskBytes:               s.MaxDiskBytes,
+		ValidateInputs:             s.ValidateInputs,
 		AllowedNetworkDestinations: s.AllowedNetworkDestinations,
 	}
 }
@@ -1364,10 +1364,10 @@ func FromProtoPortableTaskSpec(proto *v1.PortableTaskSpec) *PortableTaskSpec {
 
 	if proto.Input != nil {
 		spec.Input = &InputContract{
-			Schema:           proto.Input.Schema,
-			InlinePayload:    proto.Input.InlinePayload,
-			TotalSizeBytes:   proto.Input.TotalSizeBytes,
-			RequiredFields:   proto.Input.RequiredFields,
+			Schema:         proto.Input.Schema,
+			InlinePayload:  proto.Input.InlinePayload,
+			TotalSizeBytes: proto.Input.TotalSizeBytes,
+			RequiredFields: proto.Input.RequiredFields,
 		}
 		for _, a := range proto.Input.Artifacts {
 			spec.Input.Artifacts = append(spec.Input.Artifacts, InputArtifact{
@@ -1382,18 +1382,18 @@ func FromProtoPortableTaskSpec(proto *v1.PortableTaskSpec) *PortableTaskSpec {
 
 	if proto.Output != nil {
 		spec.Output = &OutputContract{
-			Schema:               proto.Output.Schema,
-			Format:               proto.Output.Format,
-			RequiredFields:       proto.Output.RequiredFields,
-			EstimatedSizeBytes:   proto.Output.EstimatedSizeBytes,
+			Schema:             proto.Output.Schema,
+			Format:             proto.Output.Format,
+			RequiredFields:     proto.Output.RequiredFields,
+			EstimatedSizeBytes: proto.Output.EstimatedSizeBytes,
 		}
 		for _, a := range proto.Output.Artifacts {
 			spec.Output.Artifacts = append(spec.Output.Artifacts, OutputArtifact{
-				Name:                a.Name,
-				Format:              a.Format,
-				SHA256:              a.Sha256,
-				EstimatedSizeBytes:  a.EstimatedSizeBytes,
-				Required:            a.Required,
+				Name:               a.Name,
+				Format:             a.Format,
+				SHA256:             a.Sha256,
+				EstimatedSizeBytes: a.EstimatedSizeBytes,
+				Required:           a.Required,
 			})
 		}
 	}
@@ -1413,12 +1413,12 @@ func FromProtoPortableTaskSpec(proto *v1.PortableTaskSpec) *PortableTaskSpec {
 		}
 		if proto.ExecutionRequirements.Gpu != nil {
 			spec.ExecutionRequirements.GPU = &GPURequirements{
-				Required:           proto.ExecutionRequirements.Gpu.Required,
-				MinVRAMMB:          proto.ExecutionRequirements.Gpu.MinVramMb,
-				PreferredVRAMMB:    proto.ExecutionRequirements.Gpu.PreferredVramMb,
-				ComputeCapability:  proto.ExecutionRequirements.Gpu.ComputeCapability,
-				CUDAVersion:        proto.ExecutionRequirements.Gpu.CudaVersion,
-				Vendor:             proto.ExecutionRequirements.Gpu.Vendor,
+				Required:          proto.ExecutionRequirements.Gpu.Required,
+				MinVRAMMB:         proto.ExecutionRequirements.Gpu.MinVramMb,
+				PreferredVRAMMB:   proto.ExecutionRequirements.Gpu.PreferredVramMb,
+				ComputeCapability: proto.ExecutionRequirements.Gpu.ComputeCapability,
+				CUDAVersion:       proto.ExecutionRequirements.Gpu.CudaVersion,
+				Vendor:            proto.ExecutionRequirements.Gpu.Vendor,
 			}
 		}
 		if proto.ExecutionRequirements.Security != nil {
@@ -1428,14 +1428,14 @@ func FromProtoPortableTaskSpec(proto *v1.PortableTaskSpec) *PortableTaskSpec {
 
 	if proto.RuntimePreferences != nil {
 		spec.RuntimePreferences = &RuntimePreferences{
-			PreferredLanguages:      proto.RuntimePreferences.PreferredLanguages,
-			PreferredRuntimeIDs:     proto.RuntimePreferences.PreferredRuntimeIds,
-			PreferredWorkerIDs:      proto.RuntimePreferences.PreferredWorkerIds,
-			PreferredLocation:       proto.RuntimePreferences.PreferredLocation,
-			PerformancePreference:   proto.RuntimePreferences.PerformancePreference,
-			PreferLocal:             proto.RuntimePreferences.PreferLocal,
-			MaxTransferBytes:        proto.RuntimePreferences.MaxTransferBytes,
-			CostSensitivity:         proto.RuntimePreferences.CostSensitivity,
+			PreferredLanguages:    proto.RuntimePreferences.PreferredLanguages,
+			PreferredRuntimeIDs:   proto.RuntimePreferences.PreferredRuntimeIds,
+			PreferredWorkerIDs:    proto.RuntimePreferences.PreferredWorkerIds,
+			PreferredLocation:     proto.RuntimePreferences.PreferredLocation,
+			PerformancePreference: proto.RuntimePreferences.PerformancePreference,
+			PreferLocal:           proto.RuntimePreferences.PreferLocal,
+			MaxTransferBytes:      proto.RuntimePreferences.MaxTransferBytes,
+			CostSensitivity:       proto.RuntimePreferences.CostSensitivity,
 		}
 	}
 
@@ -1498,12 +1498,12 @@ func FromProtoPortableResourceRequirements(proto *v1.ResourceRequirements) *Port
 	}
 	if proto.Gpu != nil {
 		r.GPU = &GPURequirements{
-			Required:           proto.Gpu.Required,
-			MinVRAMMB:          proto.Gpu.MinVramMb,
-			PreferredVRAMMB:    proto.Gpu.PreferredVramMb,
-			ComputeCapability:  proto.Gpu.ComputeCapability,
-			CUDAVersion:        proto.Gpu.CudaVersion,
-			Vendor:             proto.Gpu.Vendor,
+			Required:          proto.Gpu.Required,
+			MinVRAMMB:         proto.Gpu.MinVramMb,
+			PreferredVRAMMB:   proto.Gpu.PreferredVramMb,
+			ComputeCapability: proto.Gpu.ComputeCapability,
+			CUDAVersion:       proto.Gpu.CudaVersion,
+			Vendor:            proto.Gpu.Vendor,
 		}
 	}
 	// Also populate embedded fields
@@ -1526,14 +1526,14 @@ func FromProtoSecurityRequirements(proto *v1.SecurityRequirements) *SecurityRequ
 		return nil
 	}
 	return &SecurityRequirements{
-		RequiredTrust:            TrustLevel(proto.RequiredTrust),
-		RequiredAdapterTrust:     TrustLevel(proto.RequiredAdapterTrust),
-		Isolation:                IsolationLevel(proto.Isolation),
-		RequiredPermissions:      proto.RequiredPermissions,
-		MaxCPUTimeMs:             proto.MaxCpuTimeMs,
-		MaxMemoryBytes:           proto.MaxMemoryBytes,
-		MaxDiskBytes:             proto.MaxDiskBytes,
-		ValidateInputs:           proto.ValidateInputs,
+		RequiredTrust:              TrustLevel(proto.RequiredTrust),
+		RequiredAdapterTrust:       TrustLevel(proto.RequiredAdapterTrust),
+		Isolation:                  IsolationLevel(proto.Isolation),
+		RequiredPermissions:        proto.RequiredPermissions,
+		MaxCPUTimeMs:               proto.MaxCpuTimeMs,
+		MaxMemoryBytes:             proto.MaxMemoryBytes,
+		MaxDiskBytes:               proto.MaxDiskBytes,
+		ValidateInputs:             proto.ValidateInputs,
 		AllowedNetworkDestinations: proto.AllowedNetworkDestinations,
 	}
 }
@@ -1580,14 +1580,14 @@ func (pwp *PortableWorkloadPlan) ToProto() *v1.PortableWorkloadPlan {
 	}
 
 	proto := &v1.PortableWorkloadPlan{
-		WorkloadId:     pwp.WorkloadID,
-		AdapterId:      pwp.AdapterID,
-		AdapterVersion: pwp.AdapterVersion,
-		WorkloadType:   pwp.WorkloadType,
-		JobConfig:      pwp.JobConfig.ToProto(),
+		WorkloadId:          pwp.WorkloadID,
+		AdapterId:           pwp.AdapterID,
+		AdapterVersion:      pwp.AdapterVersion,
+		WorkloadType:        pwp.WorkloadType,
+		JobConfig:           pwp.JobConfig.ToProto(),
 		AggregationStrategy: pwp.AggregationStrategy,
-		CreatedAt:      timestamppb.New(pwp.CreatedAt),
-		Metadata:       &v1.Metadata{Annotations: pwp.Metadata},
+		CreatedAt:           timestamppb.New(pwp.CreatedAt),
+		Metadata:            &v1.Metadata{Annotations: pwp.Metadata},
 	}
 
 	for _, t := range pwp.Tasks {
@@ -1616,9 +1616,9 @@ func (pwp *PortableWorkloadPlan) ToProto() *v1.PortableWorkloadPlan {
 
 	if pwp.ExecutionHints != nil {
 		proto.ExecutionHints = &v1.ExecutionHints{
-			PreferredRuntimePerTask:      pwp.ExecutionHints.PreferredRuntimePerTask,
-			AllowAnyCompatibleRuntime:    pwp.ExecutionHints.AllowAnyCompatibleRuntime,
-			MinCompatibilityConfidence:   pwp.ExecutionHints.MinCompatibilityConfidence,
+			PreferredRuntimePerTask:    pwp.ExecutionHints.PreferredRuntimePerTask,
+			AllowAnyCompatibleRuntime:  pwp.ExecutionHints.AllowAnyCompatibleRuntime,
+			MinCompatibilityConfidence: pwp.ExecutionHints.MinCompatibilityConfidence,
 		}
 	}
 
@@ -1661,10 +1661,10 @@ func (pwp *PortableWorkloadPlan) hasExecutionConstraints() bool {
 // ValidatePortableTaskSpec validates a PortableTaskSpec and returns a ValidationResult.
 func ValidatePortableTaskSpec(spec *PortableTaskSpec) *ValidationResult {
 	result := &ValidationResult{
-		Valid: true,
-		Errors: []PortableValidationError{},
+		Valid:    true,
+		Errors:   []PortableValidationError{},
 		Warnings: []PortableValidationWarning{},
-		Summary: ValidationSummary{},
+		Summary:  ValidationSummary{},
 	}
 
 	if spec == nil {
@@ -1706,8 +1706,8 @@ func ValidatePortableTaskSpec(spec *PortableTaskSpec) *ValidationResult {
 
 	if spec.WorkloadVersion == "" {
 		result.Warnings = append(result.Warnings, PortableValidationWarning{
-			Field:  "workload_version",
-			Code:   "missing_optional_field",
+			Field:   "workload_version",
+			Code:    "missing_optional_field",
 			Message: "workload_version is recommended for versioning",
 		})
 	} else {
@@ -1793,18 +1793,42 @@ func ValidatePortableTaskSpec(spec *PortableTaskSpec) *ValidationResult {
 
 func countOptionalFields(spec *PortableTaskSpec) int {
 	count := 0
-	if spec.ApplicationID != "" { count++ }
-	if spec.ApplicationVersion != "" { count++ }
-	if spec.Description != "" { count++ }
-	if spec.Input != nil { count++ }
-	if spec.Output != nil { count++ }
-	if spec.ExecutionRequirements != nil { count++ }
-	if spec.RuntimePreferences != nil { count++ }
-	if spec.ResourceRequirements != nil { count++ }
-	if spec.Partitioning != nil { count++ }
-	if spec.CheckpointRetry != nil { count++ }
-	if spec.Security != nil { count++ }
-	if len(spec.Metadata) > 0 { count++ }
+	if spec.ApplicationID != "" {
+		count++
+	}
+	if spec.ApplicationVersion != "" {
+		count++
+	}
+	if spec.Description != "" {
+		count++
+	}
+	if spec.Input != nil {
+		count++
+	}
+	if spec.Output != nil {
+		count++
+	}
+	if spec.ExecutionRequirements != nil {
+		count++
+	}
+	if spec.RuntimePreferences != nil {
+		count++
+	}
+	if spec.ResourceRequirements != nil {
+		count++
+	}
+	if spec.Partitioning != nil {
+		count++
+	}
+	if spec.CheckpointRetry != nil {
+		count++
+	}
+	if spec.Security != nil {
+		count++
+	}
+	if len(spec.Metadata) > 0 {
+		count++
+	}
 	return count
 }
 
@@ -1952,8 +1976,8 @@ func (p *PartitioningSpec) Validate() error {
 // ValidatePortableWorkloadPlan validates a PortableWorkloadPlan.
 func ValidatePortableWorkloadPlan(plan *PortableWorkloadPlan) *ValidationResult {
 	result := &ValidationResult{
-		Valid: true,
-		Errors: []PortableValidationError{},
+		Valid:    true,
+		Errors:   []PortableValidationError{},
 		Warnings: []PortableValidationWarning{},
 	}
 

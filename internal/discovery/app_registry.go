@@ -13,8 +13,8 @@ import (
 
 // AppRegistry manages persistent storage of discovered applications
 type AppRegistry struct {
-	db   *sql.DB
-	mu   sync.RWMutex
+	db     *sql.DB
+	mu     sync.RWMutex
 	dbPath string
 }
 
@@ -138,7 +138,7 @@ func (ar *AppRegistry) SaveApplication(ctx context.Context, app *DiscoveredAppli
 			workload_potential = excluded.workload_potential,
 			adapter_match_json = excluded.adapter_match_json,
 			metadata_json = excluded.metadata_json
-	`, 
+	`,
 		app.ID, app.Name, app.DisplayName, app.Category, app.ExecutablePath,
 		app.Version, app.Publisher, app.InstallPath, app.FirstSeen.Unix(),
 		app.LastSeen.Unix(), len(app.Processes), 0, 0,

@@ -24,9 +24,9 @@ func TestDistributionPolicyPersistence(t *testing.T) {
 	store := NewDistributionPolicyStore(db)
 
 	policy := &DistributionPolicy{
-		ApplicationID: "test-app",
-		Mode:          ModeAutomatic,
-		Enabled:       true,
+		ApplicationID:       "test-app",
+		Mode:                ModeAutomatic,
+		Enabled:             true,
 		MinBenefitThreshold: 1.5,
 		MaxResourceAllocation: ResourceAllocation{
 			CPUPercent: 50,
@@ -57,19 +57,19 @@ func TestDistributionPolicyPersistence_FullFields(t *testing.T) {
 	store := NewDistributionPolicyStore(db)
 
 	policy := &DistributionPolicy{
-		ApplicationID:            "full-app",
-		Mode:                     ModeHybrid,
-		Enabled:                  true,
-		RequireApproval:          true,
-		AllowedWorkloadTypes:     []string{"video_rendering", "batch_processing"},
-		ApprovedAdapterIDs:       []string{"adapter-1", "adapter-2"},
+		ApplicationID:              "full-app",
+		Mode:                       ModeHybrid,
+		Enabled:                    true,
+		RequireApproval:            true,
+		AllowedWorkloadTypes:       []string{"video_rendering", "batch_processing"},
+		ApprovedAdapterIDs:         []string{"adapter-1", "adapter-2"},
 		MinCompatibilityConfidence: 0.8,
-		MinBenefitThreshold:      2.0,
+		MinBenefitThreshold:        2.0,
 		MaxResourceAllocation: ResourceAllocation{
-			CPUPercent:        75,
-			MemoryMB:          8192,
-			DiskMB:            10240,
-			GPUCount:          1,
+			CPUPercent:         75,
+			MemoryMB:           8192,
+			DiskMB:             10240,
+			GPUCount:           1,
 			MaxConcurrentTasks: 4,
 		},
 		NetworkConstraints: NetworkConstraints{

@@ -15,29 +15,29 @@ import (
 
 // RuntimeCapabilityConfig holds configuration for a runtime capability.
 type RuntimeCapabilityConfig struct {
-	RuntimeID            string
-	Language             string
-	RuntimeVersion       string
-	ProtocolVersion      string
-	SupportedTaskTypes   []string
+	RuntimeID             string
+	Language              string
+	RuntimeVersion        string
+	ProtocolVersion       string
+	SupportedTaskTypes    []string
 	ExecutionCapabilities []ExecutionCapabilityConfig
-	SupportedOS          []string
-	SupportedArch        []string
-	MaxConcurrentTasks   int
-	CheckpointFeatures   CheckpointFeaturesConfig
-	Available            bool
-	Metadata             map[string]string
+	SupportedOS           []string
+	SupportedArch         []string
+	MaxConcurrentTasks    int
+	CheckpointFeatures    CheckpointFeaturesConfig
+	Available             bool
+	Metadata              map[string]string
 }
 
 type ExecutionCapabilityConfig struct {
-	CapabilityID   string
-	Description    string
+	CapabilityID string
+	Description  string
 }
 
 type CheckpointFeaturesConfig struct {
-	SupportsCheckpoint   bool
-	MaxCheckpointBytes   int64
-	CheckpointFormats    []string
+	SupportsCheckpoint bool
+	MaxCheckpointBytes int64
+	CheckpointFormats  []string
 }
 
 // Config holds the worker configuration.

@@ -9,13 +9,13 @@ import (
 // Manifest returns the Blender adapter manifest.
 func Manifest() adapter.AdapterManifest {
 	return adapter.AdapterManifest{
-		ID:                "com.nexus.blender",
-		Name:              "Blender",
-		Version:           "1.0.0",
-		Description:       "Blender 3D rendering adapter for distributed rendering",
-		Publisher:         "NEXUS",
-		SupportedOS:       []string{"windows", "linux", "darwin"},
-		SupportedArch:     []string{"amd64"},
+		ID:            "com.nexus.blender",
+		Name:          "Blender",
+		Version:       "1.0.0",
+		Description:   "Blender 3D rendering adapter for distributed rendering",
+		Publisher:     "NEXUS",
+		SupportedOS:   []string{"windows", "linux", "darwin"},
+		SupportedArch: []string{"amd64"},
 		SupportedApplications: []adapter.ApplicationIdentity{
 			{
 				ID:          "blender",
@@ -29,22 +29,22 @@ func Manifest() adapter.AdapterManifest {
 		RequiredPermissions:    []string{},
 		ResourceRequirements: &adapter.ResourceRequirements{
 			CPUCores:             2,
-			MemoryBytes:          4 * 1024 * 1024 * 1024, // 4GB
+			MemoryBytes:          4 * 1024 * 1024 * 1024,  // 4GB
 			DiskBytes:            10 * 1024 * 1024 * 1024, // 10GB
 			GPUCount:             0,
 			PreferredCPUCores:    4,
-			PreferredMemoryBytes: 8 * 1024 * 1024 * 1024, // 8GB
+			PreferredMemoryBytes: 8 * 1024 * 1024 * 1024,  // 8GB
 			PreferredDiskBytes:   50 * 1024 * 1024 * 1024, // 50GB
 			OS:                   "",
 			Arch:                 "amd64",
 		},
-		Trusted:              true,
-		IsolationLevel:       string(adapter.IsolationProcess),
-		SupportsDiscovery:    true,
-		SupportsAggregation:  true,
+		Trusted:               true,
+		IsolationLevel:        string(adapter.IsolationProcess),
+		SupportsDiscovery:     true,
+		SupportsAggregation:   true,
 		SupportsCheckpointing: false,
-		APIVersion:           1,
-		CreatedAt:            time.Now(),
-		UpdatedAt:            time.Now(),
+		APIVersion:            1,
+		CreatedAt:             time.Now(),
+		UpdatedAt:             time.Now(),
 	}
 }

@@ -35,11 +35,11 @@ type PartitionInfo struct {
 
 // OutputInfo describes expected output for a task
 type OutputInfo struct {
-	PartitionID     string
-	Scheme          AggregationScheme
-	ExpectedSizeMB  int64
-	Format          string
-	RequiresMerge   bool
+	PartitionID    string
+	Scheme         AggregationScheme
+	ExpectedSizeMB int64
+	Format         string
+	RequiresMerge  bool
 }
 
 // DecompositionEngine handles workload decomposition analysis
@@ -124,14 +124,14 @@ func (de *DecompositionEngine) GetDecompositionPlan(
 	strategies := de.GetDecompositionStrategies(workloadType, &reg.Manifest)
 
 	dp := &DecompositionPlan{
-		Supported:        len(strategies) > 0,
-		Strategies:       strategies,
+		Supported:         len(strategies) > 0,
+		Strategies:        strategies,
 		IndependenceLevel: 0.5,
-		RetrySafe:        false,
-		Checkpointable:   false,
-		GeneratedAt:      time.Now(),
-		Constraints:      []string{},
-		Assumptions:      []string{},
+		RetrySafe:         false,
+		Checkpointable:    false,
+		GeneratedAt:       time.Now(),
+		Constraints:       []string{},
+		Assumptions:       []string{},
 	}
 
 	if len(strategies) == 0 {

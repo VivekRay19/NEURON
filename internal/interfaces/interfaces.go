@@ -14,7 +14,7 @@ type ResourceCheckResult struct {
 
 // NetworkCheckResult represents the result of network condition checks
 type NetworkCheckResult struct {
-	Passed             bool
+	Passed              bool
 	EstimatedTransferMB float64
 	EstimatedLatencyMs  int
 	TransferCostScore   float64
@@ -33,54 +33,54 @@ type HostProtectionStatus struct {
 // CompatResult and BenefitEstimate use 'any' to avoid import cycles.
 // Concrete types are *discovery.WorkloadCompatibility and *discovery.OffloadBenefitEstimate.
 type DistributionDecision struct {
-	ApplicationID     string
-	Allowed           bool
-	EffectiveMode     DistributionMode
-	PolicyApplied     *DistributionPolicy
-	CompatResult      any
-	BenefitEstimate   any
-	ResourceCheck     ResourceCheckResult
-	NetworkCheck      NetworkCheckResult
-	RequiresApproval  bool
-	Explanation       string
-	Constraints       []string
-	EvaluatedAt       time.Time
+	ApplicationID    string
+	Allowed          bool
+	EffectiveMode    DistributionMode
+	PolicyApplied    *DistributionPolicy
+	CompatResult     any
+	BenefitEstimate  any
+	ResourceCheck    ResourceCheckResult
+	NetworkCheck     NetworkCheckResult
+	RequiresApproval bool
+	Explanation      string
+	Constraints      []string
+	EvaluatedAt      time.Time
 }
 
 // DistributionMode represents the distribution operating mode
 type DistributionMode string
 
 const (
-	ModeManual     DistributionMode = "manual"
-	ModeAutomatic  DistributionMode = "automatic"
-	ModeHybrid     DistributionMode = "hybrid"
+	ModeManual    DistributionMode = "manual"
+	ModeAutomatic DistributionMode = "automatic"
+	ModeHybrid    DistributionMode = "hybrid"
 )
 
 // DistributionPolicy represents a distribution policy for an application
 type DistributionPolicy struct {
-	ApplicationID             string
-	Mode                      DistributionMode
-	Enabled                   bool
-	RequireApproval           bool
-	AllowedWorkloadTypes      []string
-	ApprovedAdapterIDs        []string
+	ApplicationID              string
+	Mode                       DistributionMode
+	Enabled                    bool
+	RequireApproval            bool
+	AllowedWorkloadTypes       []string
+	ApprovedAdapterIDs         []string
 	MinCompatibilityConfidence float64
-	MinBenefitThreshold       float64
-	MaxResourceAllocation     ResourceAllocation
-	NetworkConstraints        NetworkConstraints
-	LocalExecutionPreference  bool
-	Priority                  int
-	CreatedAt                 time.Time
-	UpdatedAt                 time.Time
+	MinBenefitThreshold        float64
+	MaxResourceAllocation      ResourceAllocation
+	NetworkConstraints         NetworkConstraints
+	LocalExecutionPreference   bool
+	Priority                   int
+	CreatedAt                  time.Time
+	UpdatedAt                  time.Time
 }
 
 // ResourceAllocation represents resource allocation limits (for policies)
 type ResourceAllocation struct {
-	CPUPercent           int
-	MemoryMB             int64
-	DiskMB               int64
-	GPUCount             int
-	MaxConcurrentTasks   int
+	CPUPercent         int
+	MemoryMB           int64
+	DiskMB             int64
+	GPUCount           int
+	MaxConcurrentTasks int
 }
 
 // NetworkConstraints represents network-related constraints
@@ -117,22 +117,22 @@ type NetworkMonitor interface {
 
 // NetworkHealth represents network health for a worker
 type NetworkHealth struct {
-	WorkerID          string
-	LatencyMs         float64
-	BandwidthMBps     float64
-	PacketLossPct     float64
-	LastMeasurement   time.Time
-	MeasurementCount  int
-	IsStale           bool
+	WorkerID         string
+	LatencyMs        float64
+	BandwidthMBps    float64
+	PacketLossPct    float64
+	LastMeasurement  time.Time
+	MeasurementCount int
+	IsStale          bool
 }
 
 // NetworkMeasurement represents a network measurement
 type NetworkMeasurement struct {
-	WorkerID       string
-	LatencyMs      float64
-	BandwidthMBps  float64
-	PacketLossPct  float64
-	Timestamp      time.Time
+	WorkerID      string
+	LatencyMs     float64
+	BandwidthMBps float64
+	PacketLossPct float64
+	Timestamp     time.Time
 }
 
 // TransferCostEstimate represents estimated transfer cost
@@ -161,8 +161,8 @@ type ResourceRequirements struct {
 
 // WorkerInfo holds minimal worker information needed for network monitoring.
 type WorkerInfo struct {
-	ID              string
-	CPUUtilization  float64
+	ID             string
+	CPUUtilization float64
 }
 
 // WorkerProvider is an interface for accessing worker information.

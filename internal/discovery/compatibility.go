@@ -56,12 +56,12 @@ type ResourceRequirements struct {
 
 // GPURequirements describes GPU requirements
 type GPURequirements struct {
-	Required            bool
-	MinVRAMMB           int64
-	PreferredVRAMMB     int64
-	ComputeCapability   string
-	CUDAVersion         string
-	Vendor              string
+	Required          bool
+	MinVRAMMB         int64
+	PreferredVRAMMB   int64
+	ComputeCapability string
+	CUDAVersion       string
+	Vendor            string
 }
 
 // NetworkRequirements describes network requirements
@@ -76,50 +76,50 @@ type NetworkRequirements struct {
 type IsolationLevel string
 
 const (
-	IsolationNone       IsolationLevel = "none"
-	IsolationProcess    IsolationLevel = "process"
-	IsolationContainer  IsolationLevel = "container"
-	IsolationVM         IsolationLevel = "vm"
-	IsolationHardware   IsolationLevel = "hardware"
+	IsolationNone      IsolationLevel = "none"
+	IsolationProcess   IsolationLevel = "process"
+	IsolationContainer IsolationLevel = "container"
+	IsolationVM        IsolationLevel = "vm"
+	IsolationHardware  IsolationLevel = "hardware"
 )
 
 // WorkloadCompatibility represents the result of compatibility evaluation
 type WorkloadCompatibility struct {
-	ApplicationID       string
-	ApplicationName     string
-	AdapterID           string
-	AdapterName         string
-	WorkloadType        string
-	Outcome             CompatibilityOutcome
-	RequirementChecks   []RequirementValidation
-	Decomposition       *DecompositionPlan
+	ApplicationID         string
+	ApplicationName       string
+	AdapterID             string
+	AdapterName           string
+	WorkloadType          string
+	Outcome               CompatibilityOutcome
+	RequirementChecks     []RequirementValidation
+	Decomposition         *DecompositionPlan
 	ResourceCompatibility ResourceCompatibility
 	SecurityCompatibility SecurityCompatibility
-	VersionCompatibility VersionCompatibility
-	RuntimeCompatibility RuntimeCompatibility
-	OverallConfidence   float64
-	AssessedAt          time.Time
-	Constraints         []string
-	Recommendations     []string
+	VersionCompatibility  VersionCompatibility
+	RuntimeCompatibility  RuntimeCompatibility
+	OverallConfidence     float64
+	AssessedAt            time.Time
+	Constraints           []string
+	Recommendations       []string
 }
 
 // CompatibilityOutcome represents the compatibility outcome
 type CompatibilityOutcome string
 
 const (
-	OutcomeApplicationNotRecognized     CompatibilityOutcome = "application_not_recognized"
-	OutcomeAdapterUnavailable           CompatibilityOutcome = "adapter_unavailable"
-	OutcomeWorkloadUnsupported          CompatibilityOutcome = "workload_unsupported"
-	OutcomeVersionIncompatible          CompatibilityOutcome = "version_incompatible"
-	OutcomeMissingCapability            CompatibilityOutcome = "missing_capability"
-	OutcomeResourceConstrained          CompatibilityOutcome = "resource_constrained"
-	OutcomeSecurityRestricted           CompatibilityOutcome = "security_restricted"
-	OutcomeNotPartitionable             CompatibilityOutcome = "not_partitionable"
-	OutcomePartitionableNotRetrySafe    CompatibilityOutcome = "partitionable_not_retry_safe"
-	OutcomeCompatibleNotBeneficial      CompatibilityOutcome = "compatible_not_beneficial"
+	OutcomeApplicationNotRecognized        CompatibilityOutcome = "application_not_recognized"
+	OutcomeAdapterUnavailable              CompatibilityOutcome = "adapter_unavailable"
+	OutcomeWorkloadUnsupported             CompatibilityOutcome = "workload_unsupported"
+	OutcomeVersionIncompatible             CompatibilityOutcome = "version_incompatible"
+	OutcomeMissingCapability               CompatibilityOutcome = "missing_capability"
+	OutcomeResourceConstrained             CompatibilityOutcome = "resource_constrained"
+	OutcomeSecurityRestricted              CompatibilityOutcome = "security_restricted"
+	OutcomeNotPartitionable                CompatibilityOutcome = "not_partitionable"
+	OutcomePartitionableNotRetrySafe       CompatibilityOutcome = "partitionable_not_retry_safe"
+	OutcomeCompatibleNotBeneficial         CompatibilityOutcome = "compatible_not_beneficial"
 	OutcomeCompatiblePotentiallyBeneficial CompatibilityOutcome = "compatible_potentially_beneficial"
-	OutcomeCompatibleAndBeneficial      CompatibilityOutcome = "compatible_and_beneficial"
-	OutcomeCompatibleExecutionReady     CompatibilityOutcome = "compatible_execution_ready"
+	OutcomeCompatibleAndBeneficial         CompatibilityOutcome = "compatible_and_beneficial"
+	OutcomeCompatibleExecutionReady        CompatibilityOutcome = "compatible_execution_ready"
 )
 
 // RequirementValidation represents a single requirement check
@@ -157,7 +157,7 @@ type DecompositionPlan struct {
 	EstimatedOverhead        float64
 	EstimatedTaskCount       int
 	Tasks                    []DecompositionTask
-	InputPartitioningDetails  PartitioningDetails
+	InputPartitioningDetails PartitioningDetails
 	OutputAggregationDetails AggregationDetails
 	Constraints              []string
 	Assumptions              []string
@@ -227,35 +227,35 @@ type AggregationDetails struct {
 
 // ResourceCompatibility represents resource compatibility check results
 type ResourceCompatibility struct {
-	Compatible       bool
-	WorkerMatches    []WorkerResourceMatch
-	TotalAvailable   ResourceRequirements
-	Required         ResourceRequirements
-	Shortfall        ResourceRequirements
-	UtilizationPct   float64
-	Bottleneck       string
+	Compatible     bool
+	WorkerMatches  []WorkerResourceMatch
+	TotalAvailable ResourceRequirements
+	Required       ResourceRequirements
+	Shortfall      ResourceRequirements
+	UtilizationPct float64
+	Bottleneck     string
 }
 
 // WorkerResourceMatch represents a worker's resource match
 type WorkerResourceMatch struct {
-	WorkerID          string
-	Hostname          string
-	Available         ResourceRequirements
-	Matched           bool
-	UtilizationPct    float64
-	MissingResources  []string
-	GPUAvailable      bool
+	WorkerID         string
+	Hostname         string
+	Available        ResourceRequirements
+	Matched          bool
+	UtilizationPct   float64
+	MissingResources []string
+	GPUAvailable     bool
 }
 
 // SecurityCompatibility represents security compatibility check results
 type SecurityCompatibility struct {
-	Compatible      bool
-	RequiredTrust   TrustLevel
-	AdapterTrust    TrustLevel
-	PermissionGaps  []string
+	Compatible       bool
+	RequiredTrust    TrustLevel
+	AdapterTrust     TrustLevel
+	PermissionGaps   []string
 	PolicyViolations []string
-	IsolationGap    bool
-	Details         []string
+	IsolationGap     bool
+	Details          []string
 }
 
 type TrustLevel string
@@ -268,26 +268,26 @@ const (
 
 // VersionCompatibility represents version compatibility check results
 type VersionCompatibility struct {
-	Compatible      bool
-	ApplicationVer  string
-	AdapterVer      string
-	MinAdapterVer   string
-	MaxAdapterVer   string
-	Details         string
+	Compatible     bool
+	ApplicationVer string
+	AdapterVer     string
+	MinAdapterVer  string
+	MaxAdapterVer  string
+	Details        string
 }
 
 // RuntimeCompatibility represents runtime compatibility check results
 type RuntimeCompatibility struct {
-	Compatible        bool
-	ApplicationOS     string
-	WorkerOS          []string
-	ApplicationArch   string
-	WorkerArch        []string
-	RuntimeVersion    string
-	RequiredRuntime   string
-	MissingRuntimes   []string
-	ContainerSupport  bool
-	Details           []string
+	Compatible       bool
+	ApplicationOS    string
+	WorkerOS         []string
+	ApplicationArch  string
+	WorkerArch       []string
+	RuntimeVersion   string
+	RequiredRuntime  string
+	MissingRuntimes  []string
+	ContainerSupport bool
+	Details          []string
 }
 
 // CompatibilityEngine evaluates workload compatibility
@@ -300,19 +300,19 @@ type CompatibilityEngine struct {
 
 // CompatibilityEngineConfig holds configuration for the compatibility engine
 type CompatibilityEngineConfig struct {
-	StrictVersionChecking   bool
-	AllowUntrustedAdapters  bool
-	StrictResourceChecking  bool
-	StrictSecurityChecking  bool
+	StrictVersionChecking  bool
+	AllowUntrustedAdapters bool
+	StrictResourceChecking bool
+	StrictSecurityChecking bool
 }
 
 // DefaultCompatibilityEngineConfig returns default configuration
 func DefaultCompatibilityEngineConfig() *CompatibilityEngineConfig {
 	return &CompatibilityEngineConfig{
-		StrictVersionChecking:   true,
-		AllowUntrustedAdapters:  false,
-		StrictResourceChecking:  true,
-		StrictSecurityChecking:  true,
+		StrictVersionChecking:  true,
+		AllowUntrustedAdapters: false,
+		StrictResourceChecking: true,
+		StrictSecurityChecking: true,
 	}
 }
 
@@ -363,11 +363,11 @@ func (ce *CompatibilityEngine) EvaluateCompatibility(ctx context.Context, app *D
 
 	if bestMatch == nil {
 		return &WorkloadCompatibility{
-			ApplicationID:   app.ID,
-			ApplicationName: app.Name,
-			Outcome:         OutcomeAdapterUnavailable,
-			AssessedAt:      time.Now(),
-			Constraints:     []string{"No compatible adapters found"},
+			ApplicationID:     app.ID,
+			ApplicationName:   app.Name,
+			Outcome:           OutcomeAdapterUnavailable,
+			AssessedAt:        time.Now(),
+			Constraints:       []string{"No compatible adapters found"},
 			OverallConfidence: 0.0,
 		}, nil
 	}
@@ -590,10 +590,10 @@ func (ce *CompatibilityEngine) checkResourceCompatibility(app *DiscoveredApplica
 				PreferredCPUCores:    getFloat64(w, "cpu_cores"),
 				PreferredMemoryBytes: int64(getFloat64(w, "memory_bytes")),
 			},
-			Matched:       availCPU >= 1.0 && availMem >= 1024*1024*1024, // At least 1 CPU core and 1GB RAM
-			UtilizationPct: getFloat64(w, "cpu_utilization"),
+			Matched:          availCPU >= 1.0 && availMem >= 1024*1024*1024, // At least 1 CPU core and 1GB RAM
+			UtilizationPct:   getFloat64(w, "cpu_utilization"),
 			MissingResources: []string{},
-			GPUAvailable:   gpuAvail,
+			GPUAvailable:     gpuAvail,
 		}
 
 		// Check if this worker meets requirements
@@ -632,12 +632,12 @@ func (ce *CompatibilityEngine) checkResourceCompatibility(app *DiscoveredApplica
 	}
 
 	return ResourceCompatibility{
-		Compatible:    len(matches) > 0,
-		WorkerMatches: matches,
+		Compatible:     len(matches) > 0,
+		WorkerMatches:  matches,
 		TotalAvailable: totalAvail,
-		Required:      required,
+		Required:       required,
 		UtilizationPct: utilPct,
-		Bottleneck:    bottleneck,
+		Bottleneck:     bottleneck,
 	}
 }
 
@@ -693,13 +693,13 @@ func (ce *CompatibilityEngine) checkSecurityCompatibility(app *DiscoveredApplica
 	}
 
 	sc := SecurityCompatibility{
-		Compatible:     trustLevel == TrustLevelTrusted,
-		RequiredTrust:  TrustLevelTrusted,
-		AdapterTrust:   trustLevel,
-		PermissionGaps: []string{},
+		Compatible:       trustLevel == TrustLevelTrusted,
+		RequiredTrust:    TrustLevelTrusted,
+		AdapterTrust:     trustLevel,
+		PermissionGaps:   []string{},
 		PolicyViolations: []string{},
-		IsolationGap:   false,
-		Details:        []string{},
+		IsolationGap:     false,
+		Details:          []string{},
 	}
 
 	if trustLevel == TrustLevelUntrusted {
@@ -778,14 +778,14 @@ func (ce *CompatibilityEngine) getDecompositionPlan(app *DiscoveredApplication, 
 	strategies := ce.getSupportedStrategies(workloadType, &reg.Manifest)
 
 	dp := &DecompositionPlan{
-		Supported:        len(strategies) > 0,
-		Strategies:       strategies,
+		Supported:         len(strategies) > 0,
+		Strategies:        strategies,
 		IndependenceLevel: 0.5,
-		RetrySafe:        false,
-		Checkpointable:   false,
-		GeneratedAt:      time.Now(),
-		Constraints:      []string{},
-		Assumptions:      []string{},
+		RetrySafe:         false,
+		Checkpointable:    false,
+		GeneratedAt:       time.Now(),
+		Constraints:       []string{},
+		Assumptions:       []string{},
 	}
 
 	if len(strategies) == 0 {
@@ -1059,21 +1059,21 @@ func (ce *CompatibilityEngine) generateTasks(app *DiscoveredApplication, strateg
 
 	for i := 0; i < taskCount; i++ {
 		task := DecompositionTask{
-			TaskID:            fmt.Sprintf("%s-task-%d", app.ID, i),
+			TaskID: fmt.Sprintf("%s-task-%d", app.ID, i),
 			InputPartition: PartitionInfo{
-				PartitionID:  fmt.Sprintf("partition-%d", i),
-				Scheme:       scheme,
-				StartOffset:  int64(i) * 1024 * 1024 * 100,
-				EndOffset:    int64(i+1) * 1024 * 1024 * 100,
-				SizeBytes:    1024 * 1024 * 100,
+				PartitionID:     fmt.Sprintf("partition-%d", i),
+				Scheme:          scheme,
+				StartOffset:     int64(i) * 1024 * 1024 * 100,
+				EndOffset:       int64(i+1) * 1024 * 1024 * 100,
+				SizeBytes:       1024 * 1024 * 100,
 				RequiresShuffle: false,
 			},
 			OutputExpectation: OutputInfo{
-				PartitionID: fmt.Sprintf("partition-%d", i),
-				Scheme:      aggScheme,
+				PartitionID:    fmt.Sprintf("partition-%d", i),
+				Scheme:         aggScheme,
 				ExpectedSizeMB: 100,
-				Format:      "raw",
-				RequiresMerge: aggScheme != AggregationNone,
+				Format:         "raw",
+				RequiresMerge:  aggScheme != AggregationNone,
 			},
 			RequiredResources: ResourceRequirements{
 				CPUCores:    1.0,

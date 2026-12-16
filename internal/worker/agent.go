@@ -28,18 +28,18 @@ import (
 
 // Agent represents a worker agent that connects to the coordinator.
 type Agent struct {
-	config           Config
-	conn             *grpc.ClientConn
-	client           v1.NexusClusterClient
+	config            Config
+	conn              *grpc.ClientConn
+	client            v1.NexusClusterClient
 	executionRegistry *execution.ExecutorRegistry
-	heartbeat        *Heartbeat
-	mu               sync.Mutex
-	reconnectMu      sync.Mutex
-	running          bool
-	activeTasks      map[string]*ActiveTask
-	activeLeases     map[string]*ActiveLease
-	slotsAvailable   int32
-	hostname         string
+	heartbeat         *Heartbeat
+	mu                sync.Mutex
+	reconnectMu       sync.Mutex
+	running           bool
+	activeTasks       map[string]*ActiveTask
+	activeLeases      map[string]*ActiveLease
+	slotsAvailable    int32
+	hostname          string
 }
 
 // ActiveTask represents a currently executing task.
@@ -103,11 +103,26 @@ func NewAgent(config Config) *Agent {
 
 	// Compute effective supported task types:
 	// - Start with all task types supported by registered executors
-	// - If user provided explicit task types (config.SupportedTaskTypes non-empty),
-	//   use those as a restriction (intersection with executor-supported types)
-	// - If no user restriction (empty), use all executor-supported task types
+	// - Filter by discovered runtime capabilities (intersection)
+	// - Apply user restrictions if provided (intersection)
 	executorSupportedTypes := executionRegistry.SupportedTaskTypes()
-	effectiveSupportedTypes := executorSupportedTypes
+	runtimeSupportedTypes := getRuntimeSupportedTaskTypes(config.RuntimeCapabilities)
+
+	// Intersection of executor-supported and runtime-supported
+	runtimeTypeSet := make(map[string]bool)
+	for _, t := range runtimeSupportedTypes {
+		runtimeTypeSet[t] = true
+	}
+
+	executorAndRuntimeTypes := []string{}
+	for _, t := range executorSupportedTypes {
+		if runtimeTypeSet[t] {
+			executorAndRuntimeTypes = append(executorAndRuntimeTypes, t)
+		}
+	}
+
+	// Apply user restrictions if provided
+	effectiveSupportedTypes := executorAndRuntimeTypes
 	if len(config.SupportedTaskTypes) > 0 {
 		// User provided explicit task types - use as restriction (intersection)
 		userTypes := make(map[string]bool)
@@ -115,12 +130,14 @@ func NewAgent(config Config) *Agent {
 			userTypes[t] = true
 		}
 		filtered := []string{}
-		for _, t := range executorSupportedTypes {
+		for _, t := range executorAndRuntimeTypes {
 			if userTypes[t] {
 				filtered = append(filtered, t)
 			}
 		}
 		effectiveSupportedTypes = filtered
+	} else {
+		effectiveSupportedTypes = executorAndRuntimeTypes
 	}
 
 	// Update config with effective supported task types for registration and leasing
@@ -134,6 +151,21 @@ func NewAgent(config Config) *Agent {
 		slotsAvailable:    int32(config.MaxConcurrentTasks),
 		hostname:          hostname,
 	}
+}
+
+// getRuntimeSupportedTaskTypes extracts all supported task types from discovered runtime capabilities.
+func getRuntimeSupportedTaskTypes(caps []RuntimeCapabilityConfig) []string {
+	typeSet := make(map[string]bool)
+	for _, rc := range caps {
+		for _, t := range rc.SupportedTaskTypes {
+			typeSet[t] = true
+		}
+	}
+	types := make([]string, 0, len(typeSet))
+	for t := range typeSet {
+		types = append(types, t)
+	}
+	return types
 }
 
 // Run starts the worker agent and runs until the context is cancelled.
@@ -276,24 +308,24 @@ func (a *Agent) register(ctx context.Context) error {
 				var caps []*v1.ExecutionCapability
 				for _, ec := range rc.ExecutionCapabilities {
 					caps = append(caps, &v1.ExecutionCapability{
-						CapabilityId:   ec.CapabilityID,
-						Description:    ec.Description,
+						CapabilityId: ec.CapabilityID,
+						Description:  ec.Description,
 					})
 				}
 				return caps
 			}(),
-			SupportedOs:    rc.SupportedOS,
-			SupportedArch:  rc.SupportedArch,
+			SupportedOs:   rc.SupportedOS,
+			SupportedArch: rc.SupportedArch,
 			Resources: &v1.ResourceInfo{
-				CpuCores:             int32(runtime.NumCPU()),
-				MemoryBytes:          getTotalMemoryBytes(),
-				DiskBytes:            getTotalDiskBytes(),
-				MaxConcurrentTasks:   int32(a.config.MaxConcurrentTasks),
+				CpuCores:           int32(runtime.NumCPU()),
+				MemoryBytes:        getTotalMemoryBytes(),
+				DiskBytes:          getTotalDiskBytes(),
+				MaxConcurrentTasks: int32(a.config.MaxConcurrentTasks),
 			},
 			CheckpointFeatures: &v1.CheckpointFeatures{
-				SupportsCheckpoint:   rc.CheckpointFeatures.SupportsCheckpoint,
-				MaxCheckpointBytes:   rc.CheckpointFeatures.MaxCheckpointBytes,
-				CheckpointFormats:    rc.CheckpointFeatures.CheckpointFormats,
+				SupportsCheckpoint: rc.CheckpointFeatures.SupportsCheckpoint,
+				MaxCheckpointBytes: rc.CheckpointFeatures.MaxCheckpointBytes,
+				CheckpointFormats:  rc.CheckpointFeatures.CheckpointFormats,
 			},
 			Available: rc.Available,
 			Metadata: func() []*v1.RuntimeMetadata {
@@ -377,17 +409,17 @@ func discoverRuntimeCapabilities() []RuntimeCapabilityConfig {
 				{CapabilityID: "cycles", Description: "Cycles render engine"},
 				{CapabilityID: "eevee", Description: "Eevee render engine"},
 			},
-			SupportedOS:    []string{"windows", "linux", "darwin"},
-			SupportedArch:  []string{"amd64"},
+			SupportedOS:        []string{"windows", "linux", "darwin"},
+			SupportedArch:      []string{"amd64"},
 			MaxConcurrentTasks: 1,
 			CheckpointFeatures: CheckpointFeaturesConfig{
 				SupportsCheckpoint: false,
 			},
 			Available: true,
 			Metadata: map[string]string{
-				"executable_path":    blenderPath,
-				"available_devices":  strings.Join(devices, ","),
-				"supports_gpu":       fmt.Sprintf("%v", hasGPUDevice(devices)),
+				"executable_path":   blenderPath,
+				"available_devices": strings.Join(devices, ","),
+				"supports_gpu":      fmt.Sprintf("%v", hasGPUDevice(devices)),
 			},
 		})
 	}
@@ -414,25 +446,25 @@ func discoverRuntimeCapabilities() []RuntimeCapabilityConfig {
 				{CapabilityID: "ffmpeg_audio_process", Description: "Audio processing"},
 				{CapabilityID: "ffmpeg_probe", Description: "Media inspection"},
 			},
-			SupportedOS:    []string{"windows", "linux", "darwin"},
-			SupportedArch:  []string{"amd64", "arm64"},
+			SupportedOS:        []string{"windows", "linux", "darwin"},
+			SupportedArch:      []string{"amd64", "arm64"},
 			MaxConcurrentTasks: 2,
 			CheckpointFeatures: CheckpointFeaturesConfig{
 				SupportsCheckpoint: false,
 			},
 			Available: true,
 			Metadata: map[string]string{
-				"ffmpeg_path":        ffmpegPath,
-				"ffprobe_path":       ffprobePath,
-				"ffmpeg_version":     version,
-				"ffprobe_version":    ffprobeVersion,
-				"encoders":           strings.Join(encoders, ","),
-				"decoders":           strings.Join(decoders, ","),
-				"filters":            strings.Join(filters, ","),
-				"hw_acceleration":    strings.Join(hwAccel, ","),
-				"has_nvenc":          fmt.Sprintf("%v", hasEncoder(encoders, "nvenc")),
-				"has_qsv":            fmt.Sprintf("%v", hasEncoder(encoders, "qsv")),
-				"has_vaapi":          fmt.Sprintf("%v", hasEncoder(encoders, "vaapi")),
+				"ffmpeg_path":     ffmpegPath,
+				"ffprobe_path":    ffprobePath,
+				"ffmpeg_version":  version,
+				"ffprobe_version": ffprobeVersion,
+				"encoders":        strings.Join(encoders, ","),
+				"decoders":        strings.Join(decoders, ","),
+				"filters":         strings.Join(filters, ","),
+				"hw_acceleration": strings.Join(hwAccel, ","),
+				"has_nvenc":       fmt.Sprintf("%v", hasEncoder(encoders, "nvenc")),
+				"has_qsv":         fmt.Sprintf("%v", hasEncoder(encoders, "qsv")),
+				"has_vaapi":       fmt.Sprintf("%v", hasEncoder(encoders, "vaapi")),
 			},
 		})
 	}
@@ -487,13 +519,13 @@ func discoverRuntimeCapabilities() []RuntimeCapabilityConfig {
 				{CapabilityID: "python_ml_train", Description: "ML model training"},
 				{CapabilityID: "python_data_processing", Description: "Data processing with pandas/numpy"},
 			},
-			SupportedOS:    []string{"windows", "linux", "darwin"},
-			SupportedArch:  []string{"amd64", "arm64"},
+			SupportedOS:        []string{"windows", "linux", "darwin"},
+			SupportedArch:      []string{"amd64", "arm64"},
 			MaxConcurrentTasks: 2,
 			CheckpointFeatures: CheckpointFeaturesConfig{
-				SupportsCheckpoint:   true,
-				MaxCheckpointBytes:   1024 * 1024,
-				CheckpointFormats:    []string{"json"},
+				SupportsCheckpoint: true,
+				MaxCheckpointBytes: 1024 * 1024,
+				CheckpointFormats:  []string{"json"},
 			},
 			Available: true,
 			Metadata:  metadata,
@@ -512,13 +544,13 @@ func discoverRuntimeCapabilities() []RuntimeCapabilityConfig {
 			{CapabilityID: "mandelbrot", Description: "Mandelbrot tile rendering"},
 			{CapabilityID: "batch_text_analysis", Description: "Batch text analysis"},
 		},
-		SupportedOS:    []string{"windows", "linux", "darwin"},
-		SupportedArch:  []string{"amd64", "arm64"},
+		SupportedOS:        []string{"windows", "linux", "darwin"},
+		SupportedArch:      []string{"amd64", "arm64"},
 		MaxConcurrentTasks: 4,
 		CheckpointFeatures: CheckpointFeaturesConfig{
-			SupportsCheckpoint:   true,
-			MaxCheckpointBytes:   1024 * 1024,
-			CheckpointFormats:    []string{"json", "gob"},
+			SupportsCheckpoint: true,
+			MaxCheckpointBytes: 1024 * 1024,
+			CheckpointFormats:  []string{"json", "gob"},
 		},
 		Available: true,
 		Metadata: map[string]string{
@@ -793,18 +825,18 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 
 		// Build execution request
 		execReq := &execution.ExecutionRequest{
-			TaskID:            resp.TaskId,
-			JobID:             resp.JobId,
-			TaskType:          resp.TaskType,
-			WorkloadID:        resp.TaskId, // Use task ID as workload ID for now
-			Payload:           resp.Payload,
-			LeaseID:           resp.LeaseId,
-			LeaseExpiresAt:    resp.LeaseExpiresAt,
-			CheckpointData:    resp.CheckpointData,
-			CheckpointSeq:     resp.CheckpointSequence,
-			Timeout:           int64(resp.LeaseExpiresAt - time.Now().UnixMilli()), // Remaining lease time
-			MaxRetries:        3, // Default, could be from portable spec
-			AttemptNumber:     int32(1), // TODO: get from lease
+			TaskID:         resp.TaskId,
+			JobID:          resp.JobId,
+			TaskType:       resp.TaskType,
+			WorkloadID:     resp.TaskId, // Use task ID as workload ID for now
+			Payload:        resp.Payload,
+			LeaseID:        resp.LeaseId,
+			LeaseExpiresAt: resp.LeaseExpiresAt,
+			CheckpointData: resp.CheckpointData,
+			CheckpointSeq:  resp.CheckpointSequence,
+			Timeout:        int64(resp.LeaseExpiresAt - time.Now().UnixMilli()), // Remaining lease time
+			MaxRetries:     3,                                                   // Default, could be from portable spec
+			AttemptNumber:  int32(1),                                            // TODO: get from lease
 		}
 
 		// Extract portable task spec if available

@@ -28,8 +28,8 @@ func TestHostProtectionCPUPressure(t *testing.T) {
 
 func TestHostProtectionMemoryPressure(t *testing.T) {
 	hp := NewHostProtection(&HostProtectionConfig{
-		ReservedCPUPercent:  30,
-		ReservedMemoryMB:    2048,
+		ReservedCPUPercent:         30,
+		ReservedMemoryMB:           2048,
 		MaxBackgroundMemoryPercent: 60,
 	})
 
@@ -71,9 +71,9 @@ func TestHostProtectionGPUPressure(t *testing.T) {
 
 	// High GPU usage
 	hp.UpdateMetrics(interfaces.SystemMetrics{
-		CPUPercent:  30.0,
+		CPUPercent:    30.0,
 		MemoryPercent: 40.0,
-		GPUPercent:   90.0,
+		GPUPercent:    90.0,
 	})
 
 	status := hp.GetStatus()
@@ -83,11 +83,11 @@ func TestHostProtectionGPUPressure(t *testing.T) {
 
 func TestHostProtectionHysteresis(t *testing.T) {
 	hp := NewHostProtection(&HostProtectionConfig{
-		ReservedCPUPercent:     30,
-		ReservedMemoryMB:       2048,
-		ThrottleCooldownSec:    1, // Short cooldown for testing
-		MinThrottleLevel:       0.0,
-		MaxThrottleLevel:       1.0,
+		ReservedCPUPercent:  30,
+		ReservedMemoryMB:    2048,
+		ThrottleCooldownSec: 1, // Short cooldown for testing
+		MinThrottleLevel:    0.0,
+		MaxThrottleLevel:    1.0,
 	})
 
 	// Apply high CPU
@@ -169,10 +169,10 @@ func TestHostProtectionGetReservation(t *testing.T) {
 
 func TestHostProtectionForegroundAppDetection(t *testing.T) {
 	hp := NewHostProtection(&HostProtectionConfig{
-		ReservedCPUPercent:      30,
-		ReservedMemoryMB:        2048,
-		ForegroundThresholdCPU:  10.0,
-		ForegroundThresholdMem:  5.0,
+		ReservedCPUPercent:     30,
+		ReservedMemoryMB:       2048,
+		ForegroundThresholdCPU: 10.0,
+		ForegroundThresholdMem: 5.0,
 	})
 
 	// Simulate an app using high CPU - should be detected as foreground
@@ -188,11 +188,11 @@ func TestHostProtectionForegroundAppDetection(t *testing.T) {
 
 func TestHostProtectionThrottleLevelBounds(t *testing.T) {
 	hp := NewHostProtection(&HostProtectionConfig{
-		ReservedCPUPercent:      30,
-		ReservedMemoryMB:        2048,
-		MinThrottleLevel:        0.0,
-		MaxThrottleLevel:        1.0,
-		ThrottleCooldownSec:     1, // Short cooldown for testing
+		ReservedCPUPercent:  30,
+		ReservedMemoryMB:    2048,
+		MinThrottleLevel:    0.0,
+		MaxThrottleLevel:    1.0,
+		ThrottleCooldownSec: 1, // Short cooldown for testing
 	})
 
 	// Extreme pressure
