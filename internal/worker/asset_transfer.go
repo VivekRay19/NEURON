@@ -1,7 +1,6 @@
 package worker
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -45,27 +44,35 @@ func NewWorkerAssetManager(assetServiceURL, authToken string, tlsConfig *TLSConf
 	// Configure TLS
 	var tlsCfg *tls.Config
 	if tlsConfig != nil && (tlsConfig.CertFile != "" || tlsConfig.KeyFile != "" || tlsConfig.CAFile != "") {
-		cert, err := tls.LoadX509KeyPair(tlsConfig.CertFile, tlsConfig.KeyFile)
-		if err != nil {
-			log.Warn().Err(err).Msg("Failed to load worker cert/key for asset transfers, using insecure transport")
-		} else {
-			var rootCAs *x509.CertPool
-			if tlsConfig.CAFile != "" {
-				caCert, err := os.ReadFile(tlsConfig.CAFile)
-				if err != nil {
-					log.Warn().Err(err).Str("ca_file", tlsConfig.CAFile).Msg("Failed to read CA file")
-				} else {
-					rootCAs = x509.NewCertPool()
-					if !rootCAs.AppendCertsFromPEM(caCert) {
-						log.Warn().Msg("Failed to parse CA cert")
-					}
+		var rootCAs *x509.CertPool
+
+		// Load CA certificate if provided
+		if tlsConfig.CAFile != "" {
+			caCert, err := os.ReadFile(tlsConfig.CAFile)
+			if err != nil {
+				log.Warn().Err(err).Str("ca_file", tlsConfig.CAFile).Msg("Failed to read CA file")
+			} else {
+				rootCAs = x509.NewCertPool()
+				if !rootCAs.AppendCertsFromPEM(caCert) {
+					log.Warn().Msg("Failed to parse CA cert")
 				}
 			}
-			tlsCfg = &tls.Config{
-				Certificates:       []tls.Certificate{cert},
-				RootCAs:            rootCAs,
-				InsecureSkipVerify: tlsConfig.InsecureSkipVerify,
-				MinVersion:         tls.VersionTLS12,
+		}
+
+		// Build TLS config
+		tlsCfg = &tls.Config{
+			RootCAs:            rootCAs,
+			InsecureSkipVerify: tlsConfig.InsecureSkipVerify,
+			MinVersion:         tls.VersionTLS12,
+		}
+
+		// Load client certificate and key if both are provided
+		if tlsConfig.CertFile != "" && tlsConfig.KeyFile != "" {
+			cert, err := tls.LoadX509KeyPair(tlsConfig.CertFile, tlsConfig.KeyFile)
+			if err != nil {
+				log.Warn().Err(err).Msg("Failed to load worker cert/key for asset transfers, using insecure transport")
+			} else {
+				tlsCfg.Certificates = []tls.Certificate{cert}
 			}
 		}
 	}
@@ -288,7 +295,7 @@ func (m *WorkerAssetManager) UploadOutputArtifacts(ctx context.Context, taskID, 
 	return references, nil
 }
 
-// uploadAsset uploads a single output artifact to the coordinator using multipart/form-data.
+// uploadAsset uploads a single output artifact to the coordinator using streaming multipart/form-data.
 func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, name, localPath string) (*v1.OutputArtifactReference, error) {
 	file, err := os.Open(localPath)
 	if err != nil {
@@ -296,14 +303,14 @@ func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, n
 	}
 	defer file.Close()
 
-	// Calculate SHA256
-	hasher := sha256.New()
+	// Calculate SHA256 and get file size
 	info, err := file.Stat()
 	if err != nil {
 		return nil, fmt.Errorf("stat file: %w", err)
 	}
 	size := info.Size()
 
+	hasher := sha256.New()
 	if _, err := io.Copy(hasher, file); err != nil {
 		return nil, fmt.Errorf("hash file: %w", err)
 	}
@@ -339,41 +346,48 @@ func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, n
 	// Build upload URL
 	uploadURL := fmt.Sprintf("%s/api/assets", m.assetServiceURL)
 
-	// Create multipart request
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
+	// Create streaming multipart request using io.Pipe
+	pr, pw := io.Pipe()
+	writer := multipart.NewWriter(pw)
 
-	// Add form fields
-	fields := map[string]string{
-		"task_id":      taskID,
-		"lease_id":     leaseID,
-		"name":         name,
-		"sha256":       sha256Sum,
-		"content_type": contentType,
-		"size":         fmt.Sprintf("%d", size),
-	}
-	for key, value := range fields {
-		if err := writer.WriteField(key, value); err != nil {
-			return nil, fmt.Errorf("write field %s: %w", key, err)
+	// Start writing in a goroutine
+	writeErr := make(chan error, 1)
+	go func() {
+		defer pw.Close()
+		defer writer.Close()
+
+		// Add form fields
+		fields := map[string]string{
+			"task_id":      taskID,
+			"lease_id":     leaseID,
+			"name":         name,
+			"sha256":       sha256Sum,
+			"content_type": contentType,
+			"size":         fmt.Sprintf("%d", size),
 		}
-	}
+		for key, value := range fields {
+			if err := writer.WriteField(key, value); err != nil {
+				writeErr <- fmt.Errorf("write field %s: %w", key, err)
+				return
+			}
+		}
 
-	// Add file
-	part, err := writer.CreateFormFile("file", filepath.Base(localPath))
-	if err != nil {
-		return nil, fmt.Errorf("create form file: %w", err)
-	}
-	if _, err := io.Copy(part, file); err != nil {
-		return nil, fmt.Errorf("copy file to form: %w", err)
-	}
+		// Add file
+		part, err := writer.CreateFormFile("file", filepath.Base(localPath))
+		if err != nil {
+			writeErr <- fmt.Errorf("create form file: %w", err)
+			return
+		}
+		if _, err := io.Copy(part, file); err != nil {
+			writeErr <- fmt.Errorf("copy file to form: %w", err)
+			return
+		}
 
-	// Close writer to finalize multipart body
-	if err := writer.Close(); err != nil {
-		return nil, fmt.Errorf("close multipart writer: %w", err)
-	}
+		writeErr <- nil
+	}()
 
-	// Create request
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, body)
+	// Create request with streaming body
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, pr)
 	if err != nil {
 		return nil, fmt.Errorf("create upload request: %w", err)
 	}
@@ -386,6 +400,11 @@ func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, n
 		return nil, fmt.Errorf("upload asset: %w", err)
 	}
 	defer resp.Body.Close()
+
+	// Wait for writing to complete and check for errors
+	if err := <-writeErr; err != nil {
+		return nil, fmt.Errorf("upload write error: %w", err)
+	}
 
 	if resp.StatusCode >= 300 {
 		bodyBytes, _ := io.ReadAll(resp.Body)

@@ -765,6 +765,19 @@ func (s *Scheduler) SubmitResult(ctx context.Context, req *v1.SubmitResultReques
 					Message:  fmt.Sprintf("Output artifact verification failed: %v", err),
 				}, nil
 			}
+			// Verify the artifact belongs to this task and lease
+			if err := s.server.assetStore.VerifyAssetOwnership(artifactRef.AssetId, req.TaskId, req.LeaseId); err != nil {
+				log.Warn().
+					Str("task_id", req.TaskId).
+					Str("asset_id", artifactRef.AssetId).
+					Str("lease_id", req.LeaseId).
+					Err(err).
+					Msg("Output artifact ownership verification failed")
+				return &v1.SubmitResultResponse{
+					Accepted: false,
+					Message:  fmt.Sprintf("Output artifact ownership verification failed: %v", err),
+				}, nil
+			}
 			log.Debug().
 				Str("task_id", req.TaskId).
 				Str("asset_id", artifactRef.AssetId).

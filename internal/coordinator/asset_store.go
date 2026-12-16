@@ -28,11 +28,13 @@ type AssetStore struct {
 }
 
 // AssetRecord represents a stored asset in the database.
+// This is a logical asset record that references a physical blob by SHA256.
 type AssetRecord struct {
 	AssetID         string
 	SHA256          string
 	SizeBytes       int64
 	ContentType     string
+	OriginalName    string
 	JobID           string
 	TaskID          string
 	LeaseID         string
@@ -40,6 +42,15 @@ type AssetRecord struct {
 	StoragePath     string
 	CreatedAt       time.Time
 	UploadCompleted bool
+}
+
+// BlobRecord represents a physical blob in content-addressed storage.
+type BlobRecord struct {
+	SHA256      string
+	SizeBytes   int64
+	StoragePath string
+	CreatedAt   time.Time
+	RefCount    int
 }
 
 // NewAssetStore creates a new asset store.
@@ -71,25 +82,35 @@ func NewAssetStore(root string, db *sql.DB, maxSize int64) (*AssetStore, error) 
 	return store, nil
 }
 
-// initDB creates the assets table if it doesn't exist.
+// initDB creates the assets and blobs tables if they don't exist.
 func (s *AssetStore) initDB() error {
 	query := `
+	CREATE TABLE IF NOT EXISTS blobs (
+		sha256 TEXT PRIMARY KEY,
+		size_bytes INTEGER NOT NULL,
+		storage_path TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		ref_count INTEGER NOT NULL DEFAULT 1
+	);
 	CREATE TABLE IF NOT EXISTS assets (
 		asset_id TEXT PRIMARY KEY,
 		sha256 TEXT NOT NULL,
 		size_bytes INTEGER NOT NULL,
 		content_type TEXT,
+		original_name TEXT,
 		job_id TEXT,
 		task_id TEXT,
 		lease_id TEXT,
 		worker_id TEXT,
 		storage_path TEXT NOT NULL,
 		created_at INTEGER NOT NULL,
-		upload_completed INTEGER NOT NULL DEFAULT 0
+		upload_completed INTEGER NOT NULL DEFAULT 0,
+		FOREIGN KEY (sha256) REFERENCES blobs(sha256)
 	);
 	CREATE INDEX IF NOT EXISTS idx_assets_sha256 ON assets(sha256);
 	CREATE INDEX IF NOT EXISTS idx_assets_job_id ON assets(job_id);
 	CREATE INDEX IF NOT EXISTS idx_assets_task_id ON assets(task_id);
+	CREATE INDEX IF NOT EXISTS idx_assets_blob_ref ON assets(sha256);
 	`
 	_, err := s.db.Exec(query)
 	return err
@@ -173,30 +194,37 @@ func (s *AssetStore) UploadAsset(ctx context.Context, workerID, taskID, leaseID,
 		return nil, fmt.Errorf("checksum mismatch: expected %s, got %s", expectedSHA256, actualSHA256)
 	}
 
-	// Move to content-addressed location
-	assetID := s.generateAssetID(actualSHA256)
-	storagePath := s.contentAddressedPath(actualSHA256)
+	// Store blob in content-addressed location
+	blobPath := s.contentAddressedPath(actualSHA256)
 
-	if err := os.MkdirAll(filepath.Dir(storagePath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(blobPath), 0o755); err != nil {
 		return nil, fmt.Errorf("create storage dir: %w", err)
 	}
 
-	// Check if already exists
-	if _, err := os.Stat(storagePath); err == nil {
-		// File already exists, remove temp
-		os.Remove(tmpPath)
-		cleanup = false
+	// Check if blob already exists
+	blobExists := false
+	if _, err := os.Stat(blobPath); err == nil {
+		// Blob already exists
+		blobExists = true
 	} else {
 		// Move temp to storage
-		if err := os.Rename(tmpPath, storagePath); err != nil {
+		if err := os.Rename(tmpPath, blobPath); err != nil {
 			// If rename fails (cross-device), copy and remove
-			if err := copyFile(tmpPath, storagePath); err != nil {
+			if err := copyFile(tmpPath, blobPath); err != nil {
 				return nil, fmt.Errorf("store asset: %w", err)
 			}
 			os.Remove(tmpPath)
 		}
-		cleanup = false
 	}
+
+	// Insert or update blob record
+	if err := s.persistBlob(actualSHA256, n, blobPath, blobExists); err != nil {
+		return nil, fmt.Errorf("persist blob: %w", err)
+	}
+
+	// Generate logical asset ID
+	assetID := s.generateAssetID(actualSHA256)
+	storagePath := blobPath
 
 	// Create asset record
 	record := &AssetRecord{
@@ -204,6 +232,7 @@ func (s *AssetStore) UploadAsset(ctx context.Context, workerID, taskID, leaseID,
 		SHA256:          actualSHA256,
 		SizeBytes:       n,
 		ContentType:     contentType,
+		OriginalName:    name,
 		JobID:           jobID,
 		TaskID:          taskID,
 		LeaseID:         leaseID,
@@ -219,9 +248,11 @@ func (s *AssetStore) UploadAsset(ctx context.Context, workerID, taskID, leaseID,
 
 	log.Info().
 		Str("asset_id", assetID).
+		Str("sha256", actualSHA256).
 		Str("task_id", taskID).
 		Str("worker_id", workerID).
 		Int64("size", n).
+		Bool("blob_existed", blobExists).
 		Msg("Asset uploaded and registered")
 
 	return record, nil
@@ -244,6 +275,14 @@ func (s *AssetStore) RegisterAsset(ctx context.Context, workerID, taskID, leaseI
 	}
 	jobID := task.JobID
 
+	// Ensure blob record exists
+	if err := s.persistBlob(sha256, size, storagePath, false); err != nil {
+		// Blob might already exist, try to increment ref count
+		if err := s.persistBlob(sha256, size, storagePath, true); err != nil {
+			return nil, fmt.Errorf("persist blob: %w", err)
+		}
+	}
+
 	assetID := s.generateAssetID(sha256)
 
 	record := &AssetRecord{
@@ -251,6 +290,7 @@ func (s *AssetStore) RegisterAsset(ctx context.Context, workerID, taskID, leaseI
 		SHA256:          sha256,
 		SizeBytes:       size,
 		ContentType:     contentType,
+		OriginalName:    name,
 		JobID:           jobID,
 		TaskID:          taskID,
 		LeaseID:         leaseID,
@@ -406,6 +446,28 @@ func (s *AssetStore) VerifyAsset(assetID string) error {
 	return nil
 }
 
+// VerifyAssetOwnership verifies that an asset belongs to the specified task and lease.
+func (s *AssetStore) VerifyAssetOwnership(assetID, taskID, leaseID string) error {
+	record, err := s.GetAsset(assetID)
+	if err != nil {
+		return err
+	}
+
+	if !record.UploadCompleted {
+		return errors.New("asset upload not completed")
+	}
+
+	if record.TaskID != taskID {
+		return fmt.Errorf("asset belongs to task %s, not %s", record.TaskID, taskID)
+	}
+
+	if record.LeaseID != leaseID {
+		return fmt.Errorf("asset belongs to lease %s, not %s", record.LeaseID, leaseID)
+	}
+
+	return nil
+}
+
 // CleanupOrphanedAssets removes assets from expired leases that were never completed.
 func (s *AssetStore) CleanupOrphanedAssets(maxAge time.Duration) (int, error) {
 	cutoff := time.Now().Add(-maxAge)
@@ -447,17 +509,35 @@ func (s *AssetStore) CleanupOrphanedAssets(maxAge time.Duration) (int, error) {
 	return len(toDelete), nil
 }
 
+// persistBlob saves a blob record to the database.
+func (s *AssetStore) persistBlob(sha256 string, size int64, storagePath string, exists bool) error {
+	if exists {
+		// Increment ref count
+		query := `UPDATE blobs SET ref_count = ref_count + 1 WHERE sha256 = ?`
+		_, err := s.db.Exec(query, sha256)
+		return err
+	}
+	// Insert new blob
+	query := `
+		INSERT INTO blobs (sha256, size_bytes, storage_path, created_at, ref_count)
+		VALUES (?, ?, ?, ?, 1)
+	`
+	_, err := s.db.Exec(query, sha256, size, storagePath, time.Now().UnixMilli())
+	return err
+}
+
 // persistAsset saves an asset record to the database.
 func (s *AssetStore) persistAsset(record *AssetRecord) error {
 	query := `
-		INSERT OR REPLACE INTO assets (asset_id, sha256, size_bytes, content_type, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO assets (asset_id, sha256, size_bytes, content_type, original_name, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := s.db.Exec(query,
 		record.AssetID,
 		record.SHA256,
 		record.SizeBytes,
 		record.ContentType,
+		record.OriginalName,
 		record.JobID,
 		record.TaskID,
 		record.LeaseID,
@@ -479,6 +559,7 @@ func (s *AssetStore) scanAsset(scanner interface{ Scan(...any) error }) (*AssetR
 		&record.SHA256,
 		&record.SizeBytes,
 		&record.ContentType,
+		&record.OriginalName,
 		&record.JobID,
 		&record.TaskID,
 		&record.LeaseID,

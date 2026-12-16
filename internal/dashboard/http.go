@@ -1,8 +1,12 @@
 package dashboard
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
@@ -1030,11 +1034,14 @@ func (h *Handler) handleAssetRoutes(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case path == "" && r.Method == http.MethodPost:
-		// POST /api/assets - upload asset
+		// POST /api/assets - upload asset (worker output)
 		h.handleAssetUpload(w, r)
 	case path == "" && r.Method == http.MethodGet:
 		// GET /api/assets - list assets (with query params)
 		h.handleAssetList(w, r)
+	case path == "ingest" && r.Method == http.MethodPost:
+		// POST /api/assets/ingest - Host input asset ingestion
+		h.handleAssetIngest(w, r)
 	case strings.HasPrefix(path, "download/") && r.Method == http.MethodGet:
 		// GET /api/assets/download/{asset_id} - download asset
 		assetID := strings.TrimPrefix(path, "download/")
@@ -1060,6 +1067,18 @@ func (h *Handler) handleAssetRoutes(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 	if h.coord.AssetStore() == nil {
 		writeError(w, http.StatusServiceUnavailable, "Asset store not initialized")
+		return
+	}
+
+	// Validate auth token
+	auth := r.Header.Get("Authorization")
+	if !strings.HasPrefix(auth, "Bearer ") {
+		writeError(w, http.StatusUnauthorized, "Missing or invalid Authorization header")
+		return
+	}
+	providedToken := strings.TrimPrefix(auth, "Bearer ")
+	if providedToken != h.coord.Config().AuthToken {
+		writeError(w, http.StatusUnauthorized, "Invalid authentication token")
 		return
 	}
 
@@ -1101,20 +1120,25 @@ func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 		contentType = "application/octet-stream"
 	}
 
-	// Get worker ID from session or auth header
-	workerID := ""
-	if session := security.SessionFromContext(r.Context()); session != nil {
-		workerID = session.UserID // Using user ID as worker ID for now
+	// Get worker ID from lease
+	lease, ok := h.coord.LeaseManager().GetLease(leaseID)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "Lease not found: "+leaseID)
+		return
 	}
-	if workerID == "" {
-		// Try to get from auth header
-		auth := r.Header.Get("Authorization")
-		if strings.HasPrefix(auth, "Bearer ") {
-			workerID = strings.TrimPrefix(auth, "Bearer ")
-		}
+	workerID := lease.WorkerID
+
+	// Verify lease belongs to this task
+	if lease.TaskID != taskID {
+		writeError(w, http.StatusBadRequest, "Lease does not belong to task: "+taskID)
+		return
 	}
-	if workerID == "" {
-		workerID = "unknown"
+
+	if contentType == "" {
+		contentType = header.Header.Get("Content-Type")
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
 	}
 
 	record, err := h.coord.AssetStore().UploadAsset(r.Context(), workerID, taskID, leaseID, name, expectedSHA256, contentType, expectedSize, file)
@@ -1132,6 +1156,116 @@ func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleAssetIngest handles Host input asset ingestion.
+// Expected multipart/form-data with fields:
+// - file (required)
+// - name (optional, defaults to filename)
+// - content_type (optional)
+// This endpoint is for Host-side input asset ingestion before workload submission.
+// It requires session authentication (Host user).
+func (h *Handler) handleAssetIngest(w http.ResponseWriter, r *http.Request) {
+	if h.coord.AssetStore() == nil {
+		writeError(w, http.StatusServiceUnavailable, "Asset store not initialized")
+		return
+	}
+
+	// Require session authentication for Host ingestion
+	if h.sessionMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "Session manager not available")
+		return
+	}
+	session, err := h.sessionMgr.GetSessionFromRequest(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
+
+	// Parse multipart form with 100MB max memory
+	err = r.ParseMultipartForm(100 << 20)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Failed to parse multipart form: "+err.Error())
+		return
+	}
+
+	name := r.FormValue("name")
+	if name == "" {
+		name = "input_asset"
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Missing file: "+err.Error())
+		return
+	}
+	defer file.Close()
+
+	contentType := r.FormValue("content_type")
+	if contentType == "" {
+		contentType = header.Header.Get("Content-Type")
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	if name == "input_asset" && header.Filename != "" {
+		name = header.Filename
+	}
+
+	// Ingest as a Host asset (no task/lease required)
+	// Use user ID as worker ID for tracking
+	workerID := session.UserID
+
+	// Create a temporary task ID for ingestion tracking
+	ingestTaskID := fmt.Sprintf("ingest-%d-%s", time.Now().UnixMilli(), randomString(8))
+	ingestLeaseID := fmt.Sprintf("lease-%d-%s", time.Now().UnixMilli(), randomString(8))
+
+	// Calculate SHA256 and size while reading
+	tmpFile, err := os.CreateTemp("", "ingest-*")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to create temp file: "+err.Error())
+		return
+	}
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
+
+	hasher := sha256.New()
+	multiWriter := io.MultiWriter(tmpFile, hasher)
+	n, err := io.Copy(multiWriter, file)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to read file: "+err.Error())
+		return
+	}
+	tmpFile.Close()
+
+	sha256Sum := hex.EncodeToString(hasher.Sum(nil))
+
+	// Register the asset in the asset store
+	record, err := h.coord.AssetStore().RegisterAsset(r.Context(), workerID, ingestTaskID, ingestLeaseID, name, sha256Sum, contentType, n, tmpPath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to register asset: "+err.Error())
+		return
+	}
+
+	// Move the temp file to the permanent storage location
+	if record.StoragePath != tmpPath {
+		if err := os.Rename(tmpPath, record.StoragePath); err != nil {
+			// If rename fails, copy
+			if err := copyFileLocal(tmpPath, record.StoragePath); err != nil {
+				writeError(w, http.StatusInternalServerError, "Failed to store asset: "+err.Error())
+				return
+			}
+		}
+	}
+
+	writeJSON(w, map[string]any{
+		"asset_id":      record.AssetID,
+		"sha256":        record.SHA256,
+		"size_bytes":    record.SizeBytes,
+		"content_type":  record.ContentType,
+		"original_name": record.OriginalName,
+		"status":        "ingested",
+	})
+}
+
 // handleAssetDownload streams an asset file to the client.
 func (h *Handler) handleAssetDownload(w http.ResponseWriter, r *http.Request, assetID string) {
 	if h.coord.AssetStore() == nil {
@@ -1139,13 +1273,27 @@ func (h *Handler) handleAssetDownload(w http.ResponseWriter, r *http.Request, as
 		return
 	}
 
-	// Require authentication for downloads
+	// Support both browser session and worker Bearer token authentication
+	authenticated := false
 	if h.sessionMgr != nil {
-		_, err := h.sessionMgr.GetSessionFromRequest(r)
-		if err != nil {
-			writeError(w, http.StatusUnauthorized, "Authentication required")
-			return
+		if _, err := h.sessionMgr.GetSessionFromRequest(r); err == nil {
+			authenticated = true
 		}
+	}
+	if !authenticated {
+		// Try worker Bearer token authentication
+		auth := r.Header.Get("Authorization")
+		if strings.HasPrefix(auth, "Bearer ") {
+			providedToken := strings.TrimPrefix(auth, "Bearer ")
+			if providedToken == h.coord.Config().AuthToken {
+				authenticated = true
+			}
+		}
+	}
+
+	if !authenticated {
+		writeError(w, http.StatusUnauthorized, "Authentication required")
+		return
 	}
 
 	if err := h.coord.AssetStore().DownloadAsset(w, assetID); err != nil {
@@ -1160,14 +1308,27 @@ func (h *Handler) handleAssetList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Require authentication
+	// Support both browser session and worker Bearer token authentication
+	authenticated := false
 	if h.sessionMgr != nil {
-		session, err := h.sessionMgr.GetSessionFromRequest(r)
-		if err != nil {
-			writeError(w, http.StatusUnauthorized, "Authentication required")
-			return
+		if _, err := h.sessionMgr.GetSessionFromRequest(r); err == nil {
+			authenticated = true
 		}
-		_ = session
+	}
+	if !authenticated {
+		// Try worker Bearer token authentication
+		auth := r.Header.Get("Authorization")
+		if strings.HasPrefix(auth, "Bearer ") {
+			providedToken := strings.TrimPrefix(auth, "Bearer ")
+			if providedToken == h.coord.Config().AuthToken {
+				authenticated = true
+			}
+		}
+	}
+
+	if !authenticated {
+		writeError(w, http.StatusUnauthorized, "Authentication required")
+		return
 	}
 
 	jobID := r.URL.Query().Get("job_id")
@@ -1197,6 +1358,7 @@ func (h *Handler) handleAssetList(w http.ResponseWriter, r *http.Request) {
 			"sha256":           a.SHA256,
 			"size_bytes":       a.SizeBytes,
 			"content_type":     a.ContentType,
+			"original_name":    a.OriginalName,
 			"job_id":           a.JobID,
 			"task_id":          a.TaskID,
 			"worker_id":        a.WorkerID,
@@ -1228,4 +1390,35 @@ func (h *Handler) handleAssetVerify(w http.ResponseWriter, r *http.Request, asse
 		"asset_id": assetID,
 		"valid":    true,
 	})
+}
+
+// randomString generates a random string of length n
+func randomString(n int) string {
+	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = letters[rand.Int64()%int64(len(letters))]
+	}
+	return string(b)
+}
+
+// copyFileLocal copies a file from src to dst
+func copyFileLocal(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+
+	_, err = io.Copy(out, in)
+	if err != nil {
+		return err
+	}
+	return out.Close()
 }
