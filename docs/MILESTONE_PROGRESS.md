@@ -1,6 +1,6 @@
 ﻿# NEXUS Milestone Progress Tracking
 
-**Last Updated**: December 14, 2026  \n**Current Milestone**: M18 - System-wide Automatic, Manual & Hybrid Distribution [COMPLETE]  \n**Next Milestone**: M19 - Native Application Integrations
+**Last Updated**: December 15, 2026  \n**Current Milestone**: M19 - Native Application Integrations and Hybrid Runtime Foundation [IN DEVELOPMENT]  \n**Next Milestone**: M20 - Rust Execution Worker and Runtime Integration
 
 ---
 
@@ -26,7 +26,7 @@
 | M16 | Application & Process Discovery | [DONE] | 2026-12-13 | Process discovery, classification, adapter matching, workload intelligence, desktop integration |
 | **M17** | **Workload Intelligence & Offloading Compatibility** | **[DONE]** | **2026-12-14** | **Compatibility engine, worker capability reporting, decomposition engine, benefit estimator, scheduler integration, adapter SDK extensions, frontend UI** |
 | **M18** | **System-wide Automatic, Manual & Hybrid Distribution** | **[DONE]** | **2026-12-14** | **Distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, control centre** |
-| M19 | Native Application Integrations | [PLANNED] | - | Blender, FFmpeg, Python, IDE adapters |
+| **M19** | **Native Application Integrations and Hybrid Runtime Foundation** | **[IN DEVELOPMENT]** | **2026-12-15** | **Runtime capability advertisement, Portable TaskSpec/Adapter contracts, Runtime-aware scheduler, Language-independent execution interface (Tasks 19.1-19.4 complete); Blender, FFmpeg, Python, IDE adapters pending (Tasks 19.5-19.9)** |
 | M20 | Distributed Image/3D Rendering | [PLANNED] | - | Blender tile/frame/sample rendering |
 | M21 | Distributed Video Rendering | [PLANNED] | - | FFmpeg frame distribution, assembly, encoding |
 | M22 | Distributed AI Workloads | [PLANNED] | - | Independent inference, model management, feasibility |
@@ -529,41 +529,90 @@ wails build -platform windows -clean
 
 ---
 
-## M19: Native Application Integrations - PLANNED
+## M19: Native Application Integrations and Hybrid Runtime Foundation - IN DEVELOPMENT
 
-### Phase A: Rendering Infrastructure
-- Renderer detection (Blender)
-- Blender executable configuration & version detection
-- Render configuration validation
-- Scene asset management
-- Render task generation
-- Worker compatibility checks
-- Render output collection & validation
-- Final artifact storage
+### Completed Tasks (19.1-19.4):
 
-### Phase B: Asset Distribution
-- Project asset manifest with SHA-256 hashes
-- Asset integrity verification
-- Worker asset distribution & caching
-- Content-addressed storage for reuse
+**Task 19.1: Runtime Capability Advertisement** ✅ COMPLETE
+- Runtime capability protobuf definitions (`api/nexus/v1/cluster.proto`)
+- Worker registration and heartbeat with runtime capabilities
+- Coordinator worker registry stores runtime capabilities
+- Go worker advertises "go" runtime with supported task types
 
-### Phase C: Distributed Rendering
-- **Strategy 1**: Frame-based (different workers render different frames)
-- **Strategy 2**: Tile-based (single image divided into regions)
-- **Strategy 3**: Sample-based (advanced, investigate later)
+**Task 19.2: Portable TaskSpec and Adapter Contracts** ✅ COMPLETE
+- Portable TaskSpec protobuf definitions (`api/nexus/v1/workload.proto`)
+- Go types in `pkg/adapter/workload.go` with validation
+- PortableTaskSpec, PortableWorkloadPlan, ExecutionRequirements, RuntimePreferences
+- Protobuf conversion functions (ToProto/FromProto)
+- Validation functions (ValidatePortableTaskSpec, ValidatePortableWorkloadPlan)
 
-### Phase D: Result Processing
-- Render output validation
-- Image tile assembly
-- PNG output initially, higher-quality formats later
-- Retry handling & job persistence
+**Task 19.3: Runtime-Aware Scheduler Integration** ✅ COMPLETE
+- Runtime compatibility engine (`internal/coordinator/runtime_compatibility.go`)
+- Task-level compatibility evaluation against worker runtime capabilities
+- Mandatory compatibility enforcement (not gated by EnableResourceScoring)
+- Fail-closed for malformed specs, unsupported schema versions, unverifiable requirements
+- `getCompatibleTaskTypesForWorker()` filters task types by runtime capabilities
 
-### Phase E: Dashboard
-- New workload category: "3D and Image Rendering"
-- Project selection, asset upload, render settings
-- Compatible worker display
-- Render progress monitoring
-- Final image preview & retrieval
+**Task 19.4: Language-Independent Execution Interface** ✅ COMPLETE
+- Execution interface (`internal/execution/executor.go`) with TaskExecutor interface
+- Go executor implementation (`internal/execution/go_executor.go`) wrapping compute.Registry
+- LeaseTaskResponse extended with PortableTaskSpec field
+- Worker agent uses ExecutorRegistry and TaskExecutor interface
+- Task-level runtime compatibility evaluation during leasing
+- GoExecutor wraps compute.Registry, handles checkpointing/cancellation
+- Backward compatibility: legacy Go tasks without PortableTaskSpec continue working
+
+### Pending Tasks (19.5-19.9):
+
+**Task 19.5: Blender Adapter** 🟡 PENDING
+- Blender executable discovery and version detection
+- Scene/project input validation and asset dependency handling
+- Rendering configuration and frame-range decomposition
+- Worker compatibility (GPU, VRAM, CUDA/OptiX support)
+
+**Task 19.6: FFmpeg Adapter** 🟡 PENDING
+- FFmpeg executable discovery and capability detection
+- Input validation and supported processing plans
+- Frame distribution and output collection/validation
+- Safe decomposition with codec/container/stream validation
+
+**Task 19.7: Python AI Adapter** 🟡 PENDING
+- Python interpreter discovery and dependency validation
+- Supported AI workload operations (inference, batch processing)
+- Model asset management via InputDependency/AssetCache
+- GPU compatibility and runtime environment checks
+
+**Task 19.8: Desktop Runtime Information and UI Integration** 🟡 PENDING
+- Distribution Control Centre runtime information display
+- Worker runtime capabilities display
+- Task execution runtime selection display
+- Runtime compatibility visualization
+
+**Task 19.9: Integration Tests and Benchmarks** 🟡 PENDING
+- Runtime capability registration and advertisement tests
+- Portable TaskSpec serialization/deserialization tests
+- Runtime compatibility evaluation tests
+- Go executor vs legacy handler compatibility tests
+- Worker runtime capability advertisement tests
+- Benchmark: equivalent Go implementations for comparison
+
+---
+
+### Honest Limitations:
+
+- Tasks 19.5-19.9 (native application adapters) remain pending
+- Actual Rust worker implementation scheduled for M20
+- Python/C++ runtime support planned for M23
+- Actual offload execution depends on adapters; M19 provides policy/scheduling foundation
+
+### Verification:
+
+- Frontend TypeScript compilation: PASS
+- Vite production build: PASS
+- Go build: PASS
+- Go tests: PASS (unit + integration)
+- Go vet: PASS
+- Wails production build: PASS
 
 ---
 

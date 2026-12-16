@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.0] - 2026-12-15
+
+### Added - Milestone 19: Language-Independent Execution Interface (Task 19.4)
+
+- **Execution Interface** (`internal/execution/executor.go`): New TaskExecutor interface with Execute, Cancel, SupportedTaskTypes, RuntimeID, RuntimeVersion methods
+- **Go Executor** (`internal/execution/go_executor.go`): Wraps compute.Registry, implements TaskExecutor interface, handles checkpointing, cancellation, and legacy Go task handlers
+- **Protocol Buffers** (`api/nexus/v1/cluster.proto`): Extended LeaseTaskResponse with PortableTaskSpec field (field 14) for language-independent task execution
+- **Worker Agent** (`internal/worker/agent.go`): Replaced compute.Registry with execution.ExecutorRegistry, uses execution.TaskExecutor interface, handles PortableTaskSpec from LeaseTaskResponse
+- **Protocol Buffers Regenerated**: `api/nexus/v1/cluster.pb.go`, `cluster_grpc.pb.go`
+- **Task Execution**: Uses execution.ExecutionRequest/TaskExecutionResult with portable task spec support
+- **GoExecutor**: Wraps compute.Registry, implements TaskExecutor interface, handles checkpointing, cancellation, legacy Go task handlers
+- **Backward Compatibility**: Legacy Go tasks without PortableTaskSpec continue working; existing compute.TaskHandler and CheckpointableTaskHandler work unchanged
+
+### Fixed - Milestone 19 Task 19.4
+
+- **Runtime Compatibility Enforcement**: Made mandatory (no longer gated by EnableResourceScoring)
+- **Task-Level Compatibility**: PortableTaskSpec evaluated against worker RuntimeCapabilities during leasing
+- **Fail-Closed Behavior**: Malformed PortableTaskSpec JSON, unsupported schema versions, unverifiable mandatory requirements now reject tasks
+- **Task Metadata Persistence**: Added metadata_json column to tasks table for PortableTaskSpec persistence across restarts
+- **Task-Level Compatibility During Leasing**: Evaluated against worker runtime capabilities atomically during leasing
+- **Backward Compatibility**: Legacy tasks without PortableTaskSpec work unchanged; workers without RuntimeCapabilities assumed compatible
+
+### Added - Milestone 19 Task 19.3 Audit Fixes
+
+- **Runtime Compatibility Enforcement**: Now mandatory regardless of EnableResourceScoring setting
+- **Task-Level PortableTaskSpec Compatibility**: Evaluated against worker runtime capabilities during leasing
+- **Fail-Closed Behavior**: Malformed PortableTaskSpec JSON, unsupported schema versions, unverifiable mandatory requirements now reject tasks
+- **Task Metadata Persistence**: Added metadata_json column to tasks table for PortableTaskSpec persistence across restarts
+- **Task-Level Compatibility During Leasing**: Evaluated against worker runtime capabilities atomically during dequeue
+- **Backward Compatibility**: Legacy Go tasks without PortableTaskSpec continue working; workers without RuntimeCapabilities assumed compatible
+
+### Documentation - Milestone 19 Task 19.4
+
+- Updated `README.md` - M19 marked In Development with Tasks 19.1-19.4 complete
+- Updated `docs/ROADMAP.md` - M19 marked In Development, M1-M4 sections added, upcoming milestones updated
+- Updated `docs/MILESTONE_PROGRESS.md` - M19 section with completed/pending tasks
+- Updated `docs/ROADMAP.md` - M1-M4 sections added before M5, M19 status updated
+
 ## [0.18.0] - 2026-12-14
 
 ### Added - Milestone 18: System-wide Distribution Modes & Rebalancing

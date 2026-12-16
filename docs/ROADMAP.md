@@ -4,29 +4,130 @@
 
 | Milestone | Objective | Status |
 |---|---|---|
-| M5 | Cluster stability and dashboard reliability | âœ… Complete |
-| M6 | Multi-worker cluster readiness and validation | ðŸŸ¡ Partial (physical validation pending) |
-| M7 | Benchmarking and performance measurement | âœ… Complete |
-| M8 | Distributed Mandelbrot workload | âœ… Complete |
-| M9 | Advanced scheduling and resource-aware matching | âœ… Complete |
-| M10 | Fault tolerance and checkpoint recovery | âœ… Complete |
-| M11 | Real host/worker and cluster management | âœ… Complete |
-| M12 | Universal workload runtime and application adapter SDK | âœ… Complete |
-| M13 | Security, permissions and execution isolation | âœ… Complete |
-| M14 | Desktop application | âœ… Complete |
-| M15 | Physical LAN validation & cluster reliability | âœ… Complete |
-| M16 | Application & Process Discovery | âœ… Complete |
-| M17 | Workload intelligence and offloading compatibility | âœ… Complete |
-| M18 | System-wide Automatic, Manual & Hybrid Distribution | âœ… Complete |
-| M19 | Native application integrations | ðŸŸ¡ Planned |
-| M20 | Distributed video rendering | ðŸŸ¡ Planned |
-| M21 | Distributed AI workloads | ðŸŸ¡ Planned |
+| M1 | Core Infrastructure: gRPC, SQLite, basic scheduler | ✅ Complete |
+| M2 | Worker Agent: Heartbeats, task execution, retries | ✅ Complete |
+| M3 | Monte Carlo Pi: Full implementation with checkpointing | ✅ Complete |
+| M4 | Dashboard API: HTTP + WebSocket API | ✅ Complete |
+| M5 | Cluster stability and dashboard reliability | ✅ Complete |
+| M6 | Multi-worker cluster readiness and validation | 🟡 Partial (physical validation pending) |
+| M7 | Benchmarking and performance measurement | ✅ Complete |
+| M8 | Distributed Mandelbrot workload | ✅ Complete |
+| M9 | Advanced scheduling and resource-aware matching | ✅ Complete |
+| M10 | Fault tolerance and checkpoint recovery | ✅ Complete |
+| M11 | Real host/worker and cluster management | ✅ Complete |
+| M12 | Universal workload runtime and application adapter SDK | ✅ Complete |
+| M13 | Security, permissions and execution isolation | ✅ Complete |
+| M14 | Desktop application | ✅ Complete |
+| M15 | Physical LAN validation & cluster reliability | 🟡 Partial (physical validation pending) |
+| M16 | Application & Process Discovery | ✅ Complete |
+| M17 | Workload intelligence and offloading compatibility | ✅ Complete |
+| M18 | System-wide Automatic, Manual & Hybrid Distribution | ✅ Complete |
+| M19 | Native application integrations | 🟡 In Development |
+| M20 | Rust Execution Worker and Runtime Integration | 🟡 Planned |
+| M21 | Rust Compute Adapters and Go/Rust Benchmarking | 🟡 Planned |
+| M22 | Intelligent Hybrid Runtime Scheduling | 🟡 Planned |
+| M23 | Additional Runtime Support (Python, C++) | 🟡 Planned |
 
 ---
 
 ## Milestone Details
 
-### M5: Cluster Stability and Dashboard Reliability âœ… COMPLETE
+### M1: Core Infrastructure ✅ COMPLETE
+
+**Objective:** Establish the foundational infrastructure for NEXUS distributed computing platform.
+
+**Delivered:**
+- gRPC communication framework with Protocol Buffers for worker-coordinator communication
+- SQLite database with pure Go driver (`modernc.org/sqlite`) for persistent storage
+- Basic scheduler with job queue and task dispatch
+- Worker registration and basic heartbeat mechanism
+- Task leasing and basic lease management
+
+**Architecture Decisions:**
+- Pure Go implementation with no CGO dependencies for cross-platform compatibility
+- Protocol Buffers for efficient binary serialization
+- Single SQLite connection with WAL mode for concurrency
+
+**Verification:**
+- Basic coordinator startup and worker registration
+- Task submission and completion through gRPC
+- SQLite persistence across restarts
+
+---
+
+### M2: Worker Agent ✅ COMPLETE
+
+**Objective:** Implement the worker agent that connects to the coordinator and executes tasks.
+
+**Delivered:**
+- Worker registration with coordinator via gRPC
+- Heartbeat mechanism with configurable intervals
+- Task execution framework with retry logic
+- Lease-based task execution with automatic renewal
+- Graceful shutdown handling
+
+**Implementation:**
+- `internal/worker/agent.go`: Main worker agent logic
+- `internal/worker/task_runner.go`: Task execution wrapper
+- `internal/worker/heartbeat.go`: Heartbeat management
+- Configurable retry policies with exponential backoff
+
+**Verification:**
+- Worker registration and heartbeat exchange
+- Task lease, execution, and result submission
+- Graceful shutdown with lease cleanup
+
+---
+
+### M3: Monte Carlo Pi ✅ COMPLETE
+
+**Objective:** Implement the first distributed workload - Monte Carlo Pi estimation with checkpointing.
+
+**Delivered:**
+- Monte Carlo Pi computation with configurable sample count
+- Deterministic checkpointing with RNG state persistence
+- Checkpoint/restart capability for fault tolerance
+- Result aggregation from multiple workers
+- Benchmark integration
+
+**Implementation:**
+- `internal/compute/pi/pi.go`: Monte Carlo Pi handler
+- CheckpointableTaskHandler interface implementation
+- Deterministic RNG replay from seed
+- Task partitioning by sample count
+
+**Verification:**
+- Distributed Pi calculation across multiple workers
+- Checkpoint/restart correctness validation
+- Performance benchmarking at various scales
+
+---
+
+### M4: Dashboard API ✅ COMPLETE
+
+**Objective:** Provide HTTP API and WebSocket for cluster monitoring and management.
+
+**Delivered:**
+- HTTP REST API for job submission, monitoring, and management
+- WebSocket API for real-time cluster state updates
+- Job submission, cancellation, and status endpoints
+- Worker registration and status endpoints
+- Real-time activity feed via WebSocket
+
+**Implementation:**
+- HTTP server with gorilla/websocket
+- RESTful endpoints for jobs, tasks, workers
+- WebSocket broadcasting for real-time updates
+- JSON serialization for API responses
+
+**Verification:**
+- Dashboard integration testing
+- WebSocket connection stability
+- API endpoint validation
+
+---
+
+### M5: Cluster Stability and Dashboard Reliability ✅ COMPLETE
 
 **Verified Implementation:**
 - Core coordinator rewrite with proper lifecycle management

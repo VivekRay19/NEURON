@@ -667,25 +667,38 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - **Distribution Control Centre**: Six-section React page (Mode, Policies, Host Protection, Network Intelligence, Activity, Rebalancing) wired exclusively to real Wails APIs
 - **Documentation**: `docs/M18_SYSTEM_WIDE_DISTRIBUTION.md`, `docs/HOST_RESOURCE_PROTECTION.md`, `docs/NETWORK_AWARE_SCHEDULING.md`
 
-### Completed Milestones (M13-M18)
+### Completed Milestones (M1-M18)
 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
-| M13 | Security, Permissions & Execution Isolation | ✅ Complete |
-| M14 | Windows Desktop App (Wails) | ✅ Complete |
-| M15 | Physical LAN Validation & Cluster Reliability | ✅ Complete |
-| M16 | Application & Process Discovery | ✅ Complete |
-| M17 | Workload Intelligence & Offloading Compatibility | ✅ Complete |
-| M18 | System-wide Automatic, Manual & Hybrid Distribution | ✅ Complete |
+| M1 | Core Infrastructure: gRPC, SQLite, basic scheduler | ✅ Complete |
+| M2 | Worker Agent: Heartbeats, task execution, retries | ✅ Complete |
+| M3 | Monte Carlo Pi: Full implementation with checkpointing | ✅ Complete |
+| M4 | Dashboard API: HTTP + WebSocket API | ✅ Complete |
+| M5 | Stability & Recovery: Core coordinator rewrite, startup recovery, tests | ✅ Complete |
+| M6 | Dashboard & Guided Setup: Welcome, wizards, process mgmt, mDNS | 🟡 Partial (physical LAN validation pending) |
+| M7 | Benchmarks: Comprehensive benchmark suite | ✅ Complete |
+| M8 | Distributed Mandelbrot Workload: Tile-based rendering, PNG tile aggregation | ✅ Complete |
+| M9 | Advanced Scheduling: Fair-share, weighted priority, priority aging, resource-aware worker matching | ✅ Complete |
+| M10 | Fault Tolerance: Lease persistence, heartbeat renewal, task checkpointing, partition handling, coordinator restart recovery | ✅ Complete |
+| M11 | Real Host/Worker & Cluster Management: Real process manager, mDNS discovery, host worker identity, readiness checks | ✅ Complete |
+| M12 | Universal Workload Runtime & Adapter SDK: Public SDK, adapter registry, workload runtime, HTTP API, dashboard, example adapter | ✅ Complete |
+| M13 | Security, Permissions & Execution Isolation: TLS/mTLS, mTLS enrollment, dashboard auth/RBAC, adapter trust/permissions, execution isolation, audit logging | ✅ Complete |
+| M14 | Windows Desktop App (Wails): Wails v2.17.2, React 18, NSIS installer, embedded coordinator | ✅ Complete |
+| M15 | Physical LAN Validation & Cluster Reliability: Implementation complete, physical LAN validation pending | 🟡 Partial |
+| M16 | Application & Process Discovery: Process discovery, classification, adapter matching, workload intelligence, desktop integration | ✅ Complete |
+| M17 | Workload Intelligence & Offloading Compatibility: Compatibility engine, worker capability reporting, decomposition engine, benefit estimator, scheduler integration, adapter SDK extensions, frontend UI | ✅ Complete |
+| M18 | System-wide Automatic, Manual & Hybrid Distribution: Distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, control centre | ✅ Complete |
 
 ### Upcoming Milestones
 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
-| M19 | Native Application Integrations (Blender, FFmpeg, etc.) | 🟡 Planned |
-| M20 | Distributed Image/3D Rendering | 🟡 Planned |
-| M21 | Distributed Video Rendering | 🟡 Planned |
-| M22 | Distributed AI Workloads | 🟡 Planned |
+| M19 | Native Application Integrations and Hybrid Runtime Foundation | 🟡 In Development |
+| M20 | Rust Execution Worker and Runtime Integration | 🟡 Planned |
+| M21 | Rust Compute Adapters and Go/Rust Benchmarking | 🟡 Planned |
+| M22 | Intelligent Hybrid Runtime Scheduling | 🟡 Planned |
+| M23 | Additional Runtime Support (Python, C++) | 🟡 Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.
 
