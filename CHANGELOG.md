@@ -1,4 +1,38 @@
 # NEXUS Changelog
+    
+All notable changes to this project will be documented in this file.
+    
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.20.0] - 2026-12-16
+
+### Added - Milestone 19: Native Application Integrations (Tasks 19.5-19.9)
+
+- **Blender Adapter** (`examples/adapters/blender/`): Frame-based distributed rendering with scene file validation, frame range decomposition, render engine/device selection, and result aggregation
+- **FFmpeg Adapter** (`examples/adapters/ffmpeg/`): Video/audio transcoding, segment-based distributed processing, audio processing, media probing; hardware acceleration detection (NVENC, QSV, VAAPI, AMF, CUDA, VideoToolbox)
+- **Python AI Adapter** (`examples/adapters/python/`): General Python script execution, batch processing, AI inference, ML training, data processing; virtual environment support, requirements.txt, dependency fingerprinting, PyTorch/TensorFlow/ONNX/JAX/scikit-learn/numpy/pandas detection
+- **Desktop Runtime UI** (`desktop/frontend/src/pages/Runtimes.tsx`): Unified runtime management page with Blender/FFmpeg/Python cards, worker compatibility matrix, GPU info, workload submission modal with runtime-specific forms for all 10 workload types
+- **Integration Tests** (`tests/integration/m19_runtime_adapters_test.go`): Adapter planning/validation/aggregation/discovery, cross-runtime compatibility, error handling, HTTP API end-to-end
+- **Benchmark Tests** (`tests/benchmarks/m19_runtime_adapters_bench_test.go`): Adapter planning/validation/aggregation/discovery, concurrent execution, coordinator integration, resource validation
+- **Adapters Page Update**: Uses real backend data from GetAdapters binding instead of mock data
+- **Runtimes Navigation**: New sidebar item with CPU icon linking to Runtimes page
+
+### Fixed - Milestone 19 Tasks 19.5-19.9
+
+- Adapter manifests now include APIVersion field for validation
+- Python adapter handles both []any and []string for input_files
+- Tests/benchmarks skip gracefully when executables not found (CI-friendly)
+- Mock files created for benchmarks to test adapter logic without actual executables
+
+### Documentation - Milestone 19 Completion
+
+- Updated `README.md` - M19 marked complete
+- Updated `docs/ROADMAP.md` - M19 marked complete
+- Updated `docs/MILESTONE_PROGRESS.md` - M19 all tasks complete with detailed deliverables
+- Updated `docs/M19_HYBRID_RUNTIME_ARCHITECTURE.md` - Architecture updated for all 5 adapters
+
+## [0.19.0] - 2026-12-15
    
 All notable changes to this project will be documented in this file.
    

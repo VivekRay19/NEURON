@@ -26,7 +26,7 @@
 | M16 | Application & Process Discovery | [DONE] | 2026-12-13 | Process discovery, classification, adapter matching, workload intelligence, desktop integration |
 | **M17** | **Workload Intelligence & Offloading Compatibility** | **[DONE]** | **2026-12-14** | **Compatibility engine, worker capability reporting, decomposition engine, benefit estimator, scheduler integration, adapter SDK extensions, frontend UI** |
 | **M18** | **System-wide Automatic, Manual & Hybrid Distribution** | **[DONE]** | **2026-12-14** | **Distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, control centre** |
-| **M19** | **Native Application Integrations and Hybrid Runtime Foundation** | **[IN DEVELOPMENT]** | **2026-12-15** | **Runtime capability advertisement, Portable TaskSpec/Adapter contracts, Runtime-aware scheduler, Language-independent execution interface (Tasks 19.1-19.4 complete); Blender, FFmpeg, Python, IDE adapters pending (Tasks 19.5-19.9)** |
+| **M19** | **Native Application Integrations and Hybrid Runtime Foundation** | **[DONE]** | **2026-12-16** | **All Tasks 19.1-19.9 complete: Runtime capability advertisement, Portable TaskSpec/Adapter contracts, Runtime-aware scheduler, Language-independent execution interface, Blender adapter, FFmpeg adapter, Python AI adapter, Desktop runtime UI integration, Integration tests & benchmarks** |
 | M20 | Distributed Image/3D Rendering | [PLANNED] | - | Blender tile/frame/sample rendering |
 | M21 | Distributed Video Rendering | [PLANNED] | - | FFmpeg frame distribution, assembly, encoding |
 | M22 | Distributed AI Workloads | [PLANNED] | - | Independent inference, model management, feasibility |
@@ -562,39 +562,57 @@ wails build -platform windows -clean
 - GoExecutor wraps compute.Registry, handles checkpointing/cancellation
 - Backward compatibility: legacy Go tasks without PortableTaskSpec continue working
 
-### Pending Tasks (19.5-19.9):
+### Completed Tasks (19.5-19.9):
 
-**Task 19.5: Blender Adapter** 🟡 PENDING
-- Blender executable discovery and version detection
-- Scene/project input validation and asset dependency handling
-- Rendering configuration and frame-range decomposition
-- Worker compatibility (GPU, VRAM, CUDA/OptiX support)
+**Task 19.5: Blender Adapter** ✅ COMPLETE (2026-12-16)
+- Blender executable discovery and version detection across Windows, Linux, macOS
+- Scene file input validation and asset dependency handling (SHA256 verification)
+- Rendering configuration (engine, device type, resolution, output format) and frame-range decomposition
+- Worker compatibility (GPU, VRAM, CUDA/OptiX support detection)
+- Frame-based distributed rendering with one task per frame
+- Result aggregation with frame metadata and render time statistics
+- **Files**: `examples/adapters/blender/adapter.go`, `examples/adapters/blender/manifest.go`
 
-**Task 19.6: FFmpeg Adapter** 🟡 PENDING
-- FFmpeg executable discovery and capability detection
-- Input validation and supported processing plans
-- Frame distribution and output collection/validation
-- Safe decomposition with codec/container/stream validation
+**Task 19.6: FFmpeg Adapter** ✅ COMPLETE (2026-12-16)
+- FFmpeg/FFprobe executable discovery and capability detection (encoders, decoders, filters, hardware acceleration)
+- Input validation and supported processing plans (transcode, video segment, audio process, probe)
+- Frame/segment distribution and output collection/validation with concat demuxer
+- Safe decomposition with codec/container/stream validation and keyframe-aware boundaries
+- Hardware acceleration detection (NVENC, QSV, VAAPI, AMF, CUDA, VideoToolbox) with validation
+- **Files**: `examples/adapters/ffmpeg/adapter.go`, `examples/adapters/ffmpeg/manifest.go`
 
-**Task 19.7: Python AI Adapter** 🟡 PENDING
-- Python interpreter discovery and dependency validation
-- Supported AI workload operations (inference, batch processing)
-- Model asset management via InputDependency/AssetCache
-- GPU compatibility and runtime environment checks
+**Task 19.7: Python AI Adapter** ✅ COMPLETE (2026-12-16)
+- Python interpreter discovery and version validation across Windows, Linux, macOS
+- Supported AI workload operations: python_script, python_batch, python_ai_inference, python_ml_train, python_data_processing
+- Virtual environment support with requirements.txt, dependency fingerprinting, environment reuse
+- Model asset management via InputDependency/AssetCache with SHA256 verification
+- GPU compatibility and runtime environment checks (PyTorch, TensorFlow, ONNX Runtime, JAX, transformers, scikit-learn, numpy, pandas)
+- **Files**: `examples/adapters/python/adapter.go`, `examples/adapters/python/manifest.go`
 
-**Task 19.8: Desktop Runtime Information and UI Integration** 🟡 PENDING
-- Distribution Control Centre runtime information display
-- Worker runtime capabilities display
-- Task execution runtime selection display
-- Runtime compatibility visualization
+**Task 19.8: Desktop Runtime Information and UI Integration** ✅ COMPLETE (2026-12-16)
+- New "Runtimes" page in Wails app with unified runtime management
+- Runtime availability cards showing version, capabilities, status for Blender, FFmpeg, Python
+- Worker compatibility matrix showing supported runtimes per worker with GPU information
+- Workload submission modal with runtime-specific configuration forms for all 10 workload types
+- Updated Adapters page to use real backend data from GetAdapters binding
+- Added Runtimes navigation item in sidebar with CPU icon
+- **Files**: `desktop/frontend/src/pages/Runtimes.tsx`, `desktop/frontend/src/App.tsx`, `desktop/frontend/src/components/Layout.tsx`, `desktop/frontend/src/pages/Adapters.tsx`
 
-**Task 19.9: Integration Tests and Benchmarks** 🟡 PENDING
-- Runtime capability registration and advertisement tests
-- Portable TaskSpec serialization/deserialization tests
-- Runtime compatibility evaluation tests
-- Go executor vs legacy handler compatibility tests
-- Worker runtime capability advertisement tests
-- Benchmark: equivalent Go implementations for comparison
+**Task 19.9: Integration Tests and Benchmarks** ✅ COMPLETE (2026-12-16)
+- Comprehensive integration tests for all M19 runtime adapters (Blender, FFmpeg, Python)
+- Tests cover adapter planning, validation, aggregation, discovery, cross-runtime compatibility, error handling, and HTTP API end-to-end
+- Benchmark tests for adapter planning, validation, aggregation, discovery, concurrent execution, coordinator integration
+- Skip helpers for tests/benchmarks when executables not found (graceful degradation in CI)
+- Mock files created for benchmarks to test adapter logic without actual executables
+- **Files**: `tests/integration/m19_runtime_adapters_test.go`, `tests/benchmarks/m19_runtime_adapters_bench_test.go`
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- All benchmarks pass: `go test ./tests/benchmarks/... -bench=. -benchmem -count=1` PASS (skips where executables not found)
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Wails production build: PASS
+- All M19 adapters registered and functional in adapter registry
 
 ---
 
