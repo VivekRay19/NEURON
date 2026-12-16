@@ -59,14 +59,14 @@ func (a *FFmpegAdapter) Discover(ctx context.Context, scope adapter.ApplicationS
 	}
 
 	ffprobePath, _ := FindFFprobeExecutable()
-	version, _ := getFFmpegVersion(ffmpegPath)
-	ffprobeVersion, _ := getFFprobeVersion(ffprobePath)
+	version, _ := GetFFmpegVersion(ffmpegPath)
+	ffprobeVersion, _ := GetFFprobeVersion(ffprobePath)
 
 	// Get available encoders/decoders/filters
-	encoders, _ := getAvailableEncoders(ffmpegPath)
-	decoders, _ := getAvailableDecoders(ffmpegPath)
-	filters, _ := getAvailableFilters(ffmpegPath)
-	hwAccel, _ := getHardwareAcceleration(ffmpegPath)
+	encoders, _ := GetAvailableEncoders(ffmpegPath)
+	decoders, _ := GetAvailableDecoders(ffmpegPath)
+	filters, _ := GetAvailableFilters(ffmpegPath)
+	hwAccel, _ := GetHardwareAcceleration(ffmpegPath)
 
 	return []adapter.DiscoveredWorkload{
 		{
@@ -1335,7 +1335,8 @@ func findInPath(name string) (string, error) {
 	return "", fmt.Errorf("%s not found in PATH", name)
 }
 
-func getFFmpegVersion(ffmpegPath string) (string, error) {
+// GetFFmpegVersion returns the FFmpeg version string.
+func GetFFmpegVersion(ffmpegPath string) (string, error) {
 	cmd := exec.Command(ffmpegPath, "-version")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1360,7 +1361,8 @@ func getFFmpegVersion(ffmpegPath string) (string, error) {
 	return "unknown", nil
 }
 
-func getFFprobeVersion(ffprobePath string) (string, error) {
+// GetFFprobeVersion returns the FFprobe version string.
+func GetFFprobeVersion(ffprobePath string) (string, error) {
 	cmd := exec.Command(ffprobePath, "-version")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1383,7 +1385,8 @@ func getFFprobeVersion(ffprobePath string) (string, error) {
 	return "unknown", nil
 }
 
-func getAvailableEncoders(ffmpegPath string) ([]string, error) {
+// GetAvailableEncoders returns available FFmpeg encoders.
+func GetAvailableEncoders(ffmpegPath string) ([]string, error) {
 	cmd := exec.Command(ffmpegPath, "-encoders")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1395,7 +1398,7 @@ func getAvailableEncoders(ffmpegPath string) ([]string, error) {
 	// Parse encoder list (lines starting with " V" or " A" for video/audio)
 	lines := strings.Split(outputStr, "\n")
 	for _, line := range lines {
-		line = strings.TrimSpace(line)
+		// Don't trim leading spaces - encoder lines start with " V..." or " A..."
 		if strings.HasPrefix(line, " V") || strings.HasPrefix(line, " A") {
 			parts := strings.Fields(line)
 			if len(parts) >= 2 {
@@ -1406,7 +1409,8 @@ func getAvailableEncoders(ffmpegPath string) ([]string, error) {
 	return encoders, nil
 }
 
-func getAvailableDecoders(ffmpegPath string) ([]string, error) {
+// GetAvailableDecoders returns available FFmpeg decoders.
+func GetAvailableDecoders(ffmpegPath string) ([]string, error) {
 	cmd := exec.Command(ffmpegPath, "-decoders")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1417,7 +1421,7 @@ func getAvailableDecoders(ffmpegPath string) ([]string, error) {
 	var decoders []string
 	lines := strings.Split(outputStr, "\n")
 	for _, line := range lines {
-		line = strings.TrimSpace(line)
+		// Don't trim leading spaces - decoder lines start with " V..." or " A..."
 		if strings.HasPrefix(line, " V") || strings.HasPrefix(line, " A") {
 			parts := strings.Fields(line)
 			if len(parts) >= 2 {
@@ -1428,7 +1432,8 @@ func getAvailableDecoders(ffmpegPath string) ([]string, error) {
 	return decoders, nil
 }
 
-func getAvailableFilters(ffmpegPath string) ([]string, error) {
+// GetAvailableFilters returns available FFmpeg filters.
+func GetAvailableFilters(ffmpegPath string) ([]string, error) {
 	cmd := exec.Command(ffmpegPath, "-filters")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1439,9 +1444,9 @@ func getAvailableFilters(ffmpegPath string) ([]string, error) {
 	var filters []string
 	lines := strings.Split(outputStr, "\n")
 	for _, line := range lines {
-		line = strings.TrimSpace(line)
+		// Filter lines start with " ..." (two spaces) in the full output
+		// Don't trim - check for the prefix first
 		if strings.HasPrefix(line, "  ") && len(line) > 2 {
-			// Filter lines typically start with two spaces
 			parts := strings.Fields(line)
 			if len(parts) >= 1 {
 				filters = append(filters, parts[0])
@@ -1451,7 +1456,8 @@ func getAvailableFilters(ffmpegPath string) ([]string, error) {
 	return filters, nil
 }
 
-func getHardwareAcceleration(ffmpegPath string) ([]string, error) {
+// GetHardwareAcceleration returns available FFmpeg hardware acceleration methods.
+func GetHardwareAcceleration(ffmpegPath string) ([]string, error) {
 	cmd := exec.Command(ffmpegPath, "-hwaccels")
 	output, err := cmd.CombinedOutput()
 	if err != nil {

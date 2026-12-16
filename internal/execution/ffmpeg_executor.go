@@ -62,6 +62,8 @@ func (e *FFmpegExecutor) SupportedTaskTypes() []string {
 
 // Execute runs an FFmpeg task and returns the result.
 func (e *FFmpegExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var result *TaskExecutionResult
 	var err error
 
@@ -80,7 +82,7 @@ func (e *FFmpegExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*T
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusUnsupported,
 			Error:           fmt.Sprintf("unsupported task type: %s", req.TaskType),
-			ExecutionTimeMs: 0,
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
@@ -89,14 +91,17 @@ func (e *FFmpegExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*T
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           err.Error(),
-			ExecutionTimeMs: 0,
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
+	result.ExecutionTimeMs = time.Since(startTime).Milliseconds()
 	return result, nil
 }
 
 func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var payload FFmpegTranscodePayload
 	if err := json.Unmarshal(req.Payload, &payload); err != nil {
 		return &TaskExecutionResult{
@@ -113,7 +118,7 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
@@ -124,7 +129,7 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("ffmpeg executable not found: %v", err),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
@@ -136,7 +141,7 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 				TaskID:          req.TaskID,
 				Status:          ExecutionStatusFailed,
 				Error:           fmt.Sprintf("failed to create output directory: %v", err),
-				ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+				ExecutionTimeMs: 0,
 			}, nil
 		}
 	}
@@ -183,7 +188,7 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 	// Execute FFmpeg
 	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
 	stdout, stderr, err := runCommandWithOutput(cmd)
-	executionTimeMs := time.Since(time.Now()).Milliseconds()
+	executionTimeMs := time.Since(startTime).Milliseconds()
 
 	if err != nil {
 		return &TaskExecutionResult{
@@ -224,12 +229,14 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 		TaskID:            req.TaskID,
 		Status:            ExecutionStatusSuccess,
 		Result:            resultBytes,
-		ExecutionTimeMs:   time.Since(time.Now()).Milliseconds(),
+		ExecutionTimeMs:   executionTimeMs,
 		OutputArtifacts:   map[string]string{"output_file": payload.OutputFile},
 	}, nil
 }
 
 func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var payload FFmpegSegmentPayload
 	if err := json.Unmarshal(req.Payload, &payload); err != nil {
 		return &TaskExecutionResult{
@@ -246,7 +253,7 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
@@ -257,7 +264,7 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("ffmpeg executable not found: %v", err),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
@@ -267,7 +274,7 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("failed to create output directory: %v", err),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
@@ -305,7 +312,7 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 	// Execute FFmpeg
 	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
 	stdout, stderr, err := runCommandWithOutput(cmd)
-	executionTimeMs := time.Since(time.Now()).Milliseconds()
+	executionTimeMs := time.Since(startTime).Milliseconds()
 
 	if err != nil {
 		return &TaskExecutionResult{
@@ -348,6 +355,8 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 }
 
 func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var payload FFmpegAudioPayload
 	if err := json.Unmarshal(req.Payload, &payload); err != nil {
 		return &TaskExecutionResult{
@@ -364,7 +373,7 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
@@ -375,7 +384,7 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("ffmpeg executable not found: %v", err),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
@@ -387,7 +396,7 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 				TaskID:          req.TaskID,
 				Status:          ExecutionStatusFailed,
 				Error:           fmt.Sprintf("failed to create output directory: %v", err),
-				ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+				ExecutionTimeMs: 0,
 			}, nil
 		}
 	}
@@ -420,7 +429,7 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 	// Execute FFmpeg
 	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
 	stdout, stderr, err := runCommandWithOutput(cmd)
-	executionTimeMs := time.Since(time.Now()).Milliseconds()
+	executionTimeMs := time.Since(startTime).Milliseconds()
 
 	if err != nil {
 		return &TaskExecutionResult{
@@ -464,6 +473,8 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 }
 
 func (e *FFmpegExecutor) executeProbe(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var payload FFmpegProbePayload
 	if err := json.Unmarshal(req.Payload, &payload); err != nil {
 		return &TaskExecutionResult{
@@ -480,7 +491,7 @@ func (e *FFmpegExecutor) executeProbe(ctx context.Context, req *ExecutionRequest
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
@@ -491,14 +502,14 @@ func (e *FFmpegExecutor) executeProbe(ctx context.Context, req *ExecutionRequest
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("ffprobe executable not found: %v", err),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: 0,
 		}, nil
 	}
 
 	// Run ffprobe
 	cmd := exec.CommandContext(ctx, ffprobePath, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", payload.InputFile)
 	stdout, stderr, err := runCommandWithOutput(cmd)
-	executionTimeMs := time.Since(time.Now()).Milliseconds()
+	executionTimeMs := time.Since(startTime).Milliseconds()
 
 	if err != nil {
 		return &TaskExecutionResult{

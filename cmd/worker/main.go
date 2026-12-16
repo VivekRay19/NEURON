@@ -27,7 +27,7 @@ func main() {
 	reconnectInitialDelay := flag.Int("reconnect-initial-delay", 1, "Initial reconnect delay in seconds")
 	reconnectMaxDelay := flag.Int("reconnect-max-delay", 30, "Maximum reconnect delay in seconds")
 	reconnectMultiplier := flag.Float64("reconnect-multiplier", 2.0, "Reconnect delay multiplier")
-	taskTypes := flag.String("task-type", "monte_carlo_pi", "Supported task types (comma-separated)")
+	taskTypes := flag.String("task-type", "", "Supported task types (comma-separated, empty for auto-discovery)")
 
 	flag.Parse()
 
@@ -59,10 +59,11 @@ func main() {
 	// must be started with -task-type=batch-text-analysis-task to lease these.
 	registry.Register(batchtext.NewBatchTextAnalysisTaskHandler())
 
-	// Verify all supported types are registered - fail fast if any are missing
+	// Verify all supported types are registered - warn if not in compute registry
+	// (executors handle additional task types via the execution registry)
 	for _, t := range supportedTypes {
 		if _, ok := registry.Get(compute.TaskType(t)); !ok {
-			log.Fatal().Str("task_type", t).Msg("Task type not registered, worker cannot start with unsupported capabilities")
+			log.Warn().Str("task_type", t).Msg("Task type not in compute registry; executor will handle at runtime")
 		}
 	}
 

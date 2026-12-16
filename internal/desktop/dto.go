@@ -36,18 +36,52 @@ type ClusterStatusDTO struct {
 
 // WorkerDTO represents a worker for the frontend
 type WorkerDTO struct {
-	WorkerID            string  `json:"worker_id"`
-	Hostname            string  `json:"hostname"`
-	CPUCores            int     `json:"cpu_cores"`
-	MaxConcurrentTasks  int32   `json:"max_concurrent_tasks"`
-	Status              string  `json:"status"`
-	LastHeartbeat       int64   `json:"last_heartbeat"`
-	AvailableSlots      int32   `json:"available_slots"`
-	ActiveTasks         int32   `json:"active_tasks"`
-	CPUUtilization      float64 `json:"cpu_utilization"`
-	MemoryUtilization   float64 `json:"memory_utilization"`
-	RegisteredAt        int64   `json:"registered_at"`
-	IsHostWorker        bool    `json:"is_host_worker"`
+	WorkerID                string               `json:"worker_id"`
+	Hostname                string               `json:"hostname"`
+	CPUCores                int                  `json:"cpu_cores"`
+	MaxConcurrentTasks      int32                `json:"max_concurrent_tasks"`
+	Status                  string               `json:"status"`
+	LastHeartbeat           int64                `json:"last_heartbeat"`
+	AvailableSlots          int32                `json:"available_slots"`
+	ActiveTasks             int32                `json:"active_tasks"`
+	CPUUtilization          float64              `json:"cpu_utilization"`
+	MemoryUtilization       float64              `json:"memory_utilization"`
+	RegisteredAt            int64                `json:"registered_at"`
+	TotalMemoryBytes        int64                `json:"total_memory_bytes"`
+	AvailableMemoryBytes    int64                `json:"available_memory_bytes"`
+	TotalDiskBytes          int64                `json:"total_disk_bytes"`
+	AvailableDiskBytes      int64                `json:"available_disk_bytes"`
+	OS                      string               `json:"os"`
+	Arch                    string               `json:"arch"`
+	GPUs                    []GPUInfoDTO         `json:"gpus"`
+	SupportedWorkloadTypes  []string             `json:"supported_workload_types"`
+	RuntimeCapabilities     []RuntimeCapabilityDTO `json:"runtime_capabilities"`
+}
+
+// GPUInfoDTO represents GPU information
+type GPUInfoDTO struct {
+	DeviceID          int     `json:"device_id"`
+	Name              string  `json:"name"`
+	VRAMMB            int64   `json:"vram_mb"`
+	ComputeCapability string  `json:"compute_capability"`
+	DriverVersion     string  `json:"driver_version"`
+	CUDAVersion       string  `json:"cuda_version"`
+	UtilizationPct    float64 `json:"utilization_pct"`
+}
+
+// RuntimeCapabilityDTO represents runtime capability information
+type RuntimeCapabilityDTO struct {
+	RuntimeID           string            `json:"runtime_id"`
+	Version             string            `json:"version"`
+	ExecutablePath      string            `json:"executable_path"`
+	SupportedDevices    []string          `json:"supported_devices"`
+	SupportedWorkloads  []string          `json:"supported_workloads"`
+	MinCPUCores         int               `json:"min_cpu_cores"`
+	MinMemoryBytes      int64             `json:"min_memory_bytes"`
+	MinDiskBytes        int64             `json:"min_disk_bytes"`
+	GPURequired         bool              `json:"gpu_required"`
+	MinGPUVRAMMB        int64             `json:"min_gpu_vram_mb"`
+	Properties          map[string]string `json:"properties"`
 }
 
 // Job types
@@ -391,6 +425,19 @@ type SubmitJobConfig struct {
 	ShareWeight          int                       `json:"share_weight,omitempty"`
 	ExecutionConstraints *ExecutionConstraintsDTO  `json:"execution_constraints,omitempty"`
 	Metadata             map[string]string         `json:"metadata,omitempty"`
+	AdditionalConfig     map[string]any            `json:"additional_config,omitempty"`
+}
+
+// SubmitWorkloadRequest represents a workload submission request through the adapter runtime
+type SubmitWorkloadRequest struct {
+	WorkloadID            string                 `json:"workload_id,omitempty"`
+	AdapterID             string                 `json:"adapter_id,omitempty"`
+	WorkloadType          string                 `json:"workload_type"`
+	Priority              int                    `json:"priority,omitempty"`
+	ShareWeight           int                    `json:"share_weight,omitempty"`
+	Config                map[string]any         `json:"config,omitempty"`
+	ExecutionConstraints  *ExecutionConstraintsDTO `json:"execution_constraints,omitempty"`
+	Metadata              map[string]string      `json:"metadata,omitempty"`
 }
 
 // SubmitJobResponse represents a job submission response
@@ -765,17 +812,6 @@ type WorkerCapabilitiesDTO struct {
 	CurrentLoad     float64  `json:"current_load"`
 	SupportedWorkloadTypes []string `json:"supported_workload_types"`
 	LastUpdated     string   `json:"last_updated"`
-}
-
-// GPUInfoDTO represents GPU information
-type GPUInfoDTO struct {
-	DeviceID       int    `json:"device_id"`
-	Name           string `json:"name"`
-	VRAMMB         int64  `json:"vram_mb"`
-	ComputeCapability string `json:"compute_capability"`
-	DriverVersion  string `json:"driver_version"`
-	CUDAVersion    string `json:"cuda_version"`
-	UtilizationPct float64 `json:"utilization_pct"`
 }
 
 // DecompositionPlanDTO alias for frontend

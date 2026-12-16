@@ -150,6 +150,9 @@ func (h *Heartbeat) sendHeartbeat(ctx context.Context) {
 		}
 	}
 
+	// Discover GPUs for heartbeat
+	gpus := discoverGPUs()
+
 	// Send heartbeat
 	client, err := h.agent.getClient()
 	if err != nil {
@@ -165,6 +168,9 @@ func (h *Heartbeat) sendHeartbeat(ctx context.Context) {
 		CpuUtilization:         getCPUUtilization(),
 		MemoryUtilization:      getMemoryUtilization(),
 		Timestamp:              time.Now().UnixMilli(),
+		AvailableMemoryBytes:   getAvailableMemoryBytes(),
+		AvailableDiskBytes:     getAvailableDiskBytes(),
+		Gpus:                   gpus,
 		RuntimeCapabilities:    runtimeCaps,
 	})
 

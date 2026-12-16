@@ -518,19 +518,85 @@ func (s *Server) GetWorkers() []map[string]any {
 			activeTaskIDs = append(activeTaskIDs, id)
 		}
 		sort.Strings(activeTaskIDs)
+		
+		// Convert GPUs to serializable format
+		gpus := make([]map[string]any, 0, len(w.GPUs))
+		for _, gpu := range w.GPUs {
+			gpus = append(gpus, map[string]any{
+				"device_id":            gpu.GetDeviceId(),
+				"name":                 gpu.GetName(),
+				"vram_mb":              gpu.GetVramBytes() / (1024 * 1024),
+				"compute_capability":   gpu.GetComputeCapability(),
+				"driver_version":       gpu.GetDriverVersion(),
+				"cuda_version":         gpu.GetCudaVersion(),
+			})
+		}
+		
+		// Convert runtime capabilities
+		runtimeCaps := make([]map[string]any, 0, len(w.RuntimeCapabilities))
+		for _, rc := range w.RuntimeCapabilities {
+			resources := rc.GetResources()
+			var minCpuCores int32
+			var minMemoryBytes int64
+			var minDiskBytes int64
+			var gpuRequired bool
+			var minGpuVramMb int64
+			if resources != nil {
+				minCpuCores = resources.GetCpuCores()
+				minMemoryBytes = resources.GetMemoryBytes()
+				minDiskBytes = resources.GetDiskBytes()
+				gpuRequired = len(resources.GetGpus()) > 0
+				for _, rgpu := range resources.GetGpus() {
+					vramMb := rgpu.GetVramBytes() / (1024 * 1024)
+					if vramMb > minGpuVramMb {
+						minGpuVramMb = vramMb
+					}
+				}
+			}
+			
+			// Convert metadata to properties map
+			properties := make(map[string]string)
+			for _, md := range rc.GetMetadata() {
+				properties[md.GetKey()] = md.GetValue()
+			}
+			
+			runtimeCaps = append(runtimeCaps, map[string]any{
+				"runtime_id":          rc.GetRuntimeId(),
+				"version":             rc.GetRuntimeVersion(),
+				"supported_task_types": rc.GetSupportedTaskTypes(),
+				"supported_os":        rc.GetSupportedOs(),
+				"supported_arch":      rc.GetSupportedArch(),
+				"min_cpu_cores":       minCpuCores,
+				"min_memory_bytes":    minMemoryBytes,
+				"min_disk_bytes":      minDiskBytes,
+				"gpu_required":        gpuRequired,
+				"min_gpu_vram_mb":     minGpuVramMb,
+				"properties":          properties,
+			})
+		}
+		
 		result = append(result, map[string]any{
-			"worker_id":            w.ID,
-			"hostname":             w.Hostname,
-			"cpu_cores":            w.CPUCores,
-			"max_concurrent_tasks": w.MaxConcurrentTasks,
-			"status":               w.Status,
-			"last_heartbeat":       w.LastHeartbeat.UnixMilli(),
-			"available_slots":      w.AvailableSlots(),
-			"active_tasks":         len(w.ActiveTaskIDs),
-			"active_task_ids":      activeTaskIDs,
-			"cpu_utilization":      w.CPUUtilization,
-			"memory_utilization":   w.MemoryUtilization,
-			"registered_at":        w.RegisteredAt.UnixMilli(),
+			"worker_id":                w.ID,
+			"hostname":                 w.Hostname,
+			"cpu_cores":                w.CPUCores,
+			"max_concurrent_tasks":     w.MaxConcurrentTasks,
+			"status":                   w.Status,
+			"last_heartbeat":           w.LastHeartbeat.UnixMilli(),
+			"available_slots":          w.AvailableSlots(),
+			"active_tasks":             len(w.ActiveTaskIDs),
+			"active_task_ids":          activeTaskIDs,
+			"cpu_utilization":          w.CPUUtilization,
+			"memory_utilization":       w.MemoryUtilization,
+			"registered_at":            w.RegisteredAt.UnixMilli(),
+			"total_memory_bytes":       w.TotalMemoryBytes,
+			"available_memory_bytes":   w.AvailableMemoryBytes,
+			"total_disk_bytes":         w.TotalDiskBytes,
+			"available_disk_bytes":     w.AvailableDiskBytes,
+			"os":                       w.OS,
+			"arch":                     w.Arch,
+			"gpus":                     gpus,
+			"supported_workload_types": w.SupportedWorkloadTypes,
+			"runtime_capabilities":     runtimeCaps,
 		})
 		w.mu.RUnlock()
 	}

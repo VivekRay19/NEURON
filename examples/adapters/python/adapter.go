@@ -59,22 +59,22 @@ func (a *PythonAdapter) Discover(ctx context.Context, scope adapter.ApplicationS
 		return []adapter.DiscoveredWorkload{}, nil
 	}
 
-	version, err := getPythonVersion(pythonPath)
+	version, err := GetPythonVersion(pythonPath)
 	if err != nil {
 		version = "unknown"
 	}
 
-	impl, _ := getPythonImplementation(pythonPath)
-	arch, _ := getPythonArch(pythonPath)
+	impl, _ := GetPythonImplementation(pythonPath)
+	arch, _ := GetPythonArch(pythonPath)
 
 	// Get installed packages
-	packages, _ := getInstalledPackages(pythonPath)
+	packages, _ := GetInstalledPackages(pythonPath)
 
 	// Detect AI/ML frameworks
-	frameworks := detectFrameworks(pythonPath, packages)
+	frameworks := DetectFrameworks(pythonPath, packages)
 
 	// Detect hardware capabilities
-	hwCaps := detectHardwareCapabilities(pythonPath, frameworks)
+	hwCaps := DetectHardwareCapabilities(pythonPath, frameworks)
 
 	workloads := []adapter.DiscoveredWorkload{
 		{
@@ -1538,7 +1538,8 @@ func findInPath(name string) (string, error) {
 	return "", fmt.Errorf("%s not found in PATH", name)
 }
 
-func getPythonVersion(pythonPath string) (string, error) {
+// GetPythonVersion returns the Python version string.
+func GetPythonVersion(pythonPath string) (string, error) {
 	cmd := exec.Command(pythonPath, "--version")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1563,7 +1564,8 @@ func getPythonVersion(pythonPath string) (string, error) {
 	return "unknown", nil
 }
 
-func getPythonImplementation(pythonPath string) (string, error) {
+// GetPythonImplementation returns the Python implementation name.
+func GetPythonImplementation(pythonPath string) (string, error) {
 	cmd := exec.Command(pythonPath, "-c", "import platform; print(platform.python_implementation())")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1572,7 +1574,8 @@ func getPythonImplementation(pythonPath string) (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-func getPythonArch(pythonPath string) (string, error) {
+// GetPythonArch returns the Python architecture.
+func GetPythonArch(pythonPath string) (string, error) {
 	cmd := exec.Command(pythonPath, "-c", "import platform; print(platform.machine())")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1581,7 +1584,8 @@ func getPythonArch(pythonPath string) (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-func getInstalledPackages(pythonPath string) (map[string]string, error) {
+// GetInstalledPackages returns installed Python packages.
+func GetInstalledPackages(pythonPath string) (map[string]string, error) {
 	cmd := exec.Command(pythonPath, "-m", "pip", "list", "--format=json")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -1603,7 +1607,8 @@ func getInstalledPackages(pythonPath string) (map[string]string, error) {
 	return result, nil
 }
 
-func detectFrameworks(pythonPath string, packages map[string]string) map[string]string {
+// DetectFrameworks detects AI/ML frameworks from installed packages.
+func DetectFrameworks(pythonPath string, packages map[string]string) map[string]string {
 	frameworks := make(map[string]string)
 
 	// Check for PyTorch
@@ -1656,7 +1661,8 @@ func detectFrameworks(pythonPath string, packages map[string]string) map[string]
 	return frameworks
 }
 
-func detectHardwareCapabilities(pythonPath string, frameworks map[string]string) map[string]any {
+// DetectHardwareCapabilities detects hardware capabilities via Python frameworks.
+func DetectHardwareCapabilities(pythonPath string, frameworks map[string]string) map[string]any {
 	caps := map[string]any{
 		"cpu": true,
 		"gpu": false,

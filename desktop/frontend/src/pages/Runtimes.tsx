@@ -60,6 +60,26 @@ interface WorkerCompatibility {
     cudaVersion: string
     utilizationPct: number
   }>
+  totalMemoryBytes?: number
+  availableMemoryBytes?: number
+  totalDiskBytes?: number
+  availableDiskBytes?: number
+  os?: string
+  arch?: string
+  supportedWorkloadTypes?: string[]
+  runtimeCapabilities?: Array<{
+    runtimeId: string
+    version: string
+    executablePath: string
+    supportedDevices: string[]
+    supportedWorkloads: string[]
+    minCpuCores: number
+    minMemoryBytes: number
+    minDiskBytes: number
+    gpuRequired: boolean
+    minGpuVramMb: number
+    properties: Record<string, string>
+  }>
 }
 
 interface WorkloadFormData {
@@ -71,7 +91,7 @@ export function Runtimes() {
   const {
     GetAdapters,
     GetWorkers,
-    SubmitJob,
+    SubmitWorkload,
     setAdapters,
     setWorkers,
   } = useAppStore()
@@ -211,12 +231,83 @@ export function Runtimes() {
   // Transform workers to compatibility info
   const transformWorkersToCompatibility = (workersData: any[], runtimes: RuntimeInfo[]): WorkerCompatibility[] => {
     return workersData.map(worker => {
-      const supportedRuntimes = runtimes
-        .filter(rt => rt.available)
-        .map(rt => rt.id)
-
-      // Check compatibility based on capabilities
-      const compatible = true // Simplified - would check actual capabilities
+      const availableRuntimes = runtimes.filter(rt => rt.available)
+      
+      // Check compatibility for each available runtime based on worker capabilities
+      const supportedRuntimes: string[] = []
+      const incompatibleRuntimes: string[] = []
+      
+      for (const rt of availableRuntimes) {
+        let isCompatible = true
+        
+        // Check if worker supports the required workload types
+        const workerWorkloadTypes = worker.supportedWorkloadTypes || []
+        const requiredCapabilities = rt.requiredCapabilities || []
+        const hasAllCapabilities = requiredCapabilities.every(cap => workerWorkloadTypes.includes(cap))
+        
+        if (!hasAllCapabilities) {
+          isCompatible = false
+        }
+        
+        // Check resource requirements
+        const requiredCpu = rt.resourceRequirements?.cpuCores || 1
+        const requiredMemory = rt.resourceRequirements?.memoryBytes || 0
+        const requiredDisk = rt.resourceRequirements?.diskBytes || 0
+        const requiredGpuCount = rt.resourceRequirements?.gpuCount || 0
+        
+        if (worker.cpuCores < requiredCpu) {
+          isCompatible = false
+        }
+        
+        if (worker.totalMemoryBytes && worker.availableMemoryBytes < requiredMemory) {
+          isCompatible = false
+        }
+        
+        if (worker.totalDiskBytes && worker.availableDiskBytes < requiredDisk) {
+          isCompatible = false
+        }
+        
+        // Check GPU requirements
+        if (requiredGpuCount > 0) {
+          const workerGpus = worker.gpuInfo || []
+          if (workerGpus.length < requiredGpuCount) {
+            isCompatible = false
+          }
+        }
+        
+        // Check runtime capabilities if available
+        const runtimeCaps = worker.runtimeCapabilities || []
+        const matchingCap = runtimeCaps.find((rc: { runtimeId: string }) => rc.runtimeId === rt.id)
+        if (matchingCap) {
+          if (matchingCap.minCpuCores > 0 && worker.cpuCores < matchingCap.minCpuCores) {
+            isCompatible = false
+          }
+          if (matchingCap.minMemoryBytes > 0 && worker.availableMemoryBytes && worker.availableMemoryBytes < matchingCap.minMemoryBytes) {
+            isCompatible = false
+          }
+          if (matchingCap.minDiskBytes > 0 && worker.availableDiskBytes && worker.availableDiskBytes < matchingCap.minDiskBytes) {
+            isCompatible = false
+          }
+          if (matchingCap.gpuRequired && (worker.gpuInfo || []).length === 0) {
+            isCompatible = false
+          }
+          if (matchingCap.minGpuVramMb > 0) {
+            const hasSufficientVram = (worker.gpuInfo || []).some((gpu: { vramMb: number }) => gpu.vramMb >= matchingCap.minGpuVramMb)
+            if (!hasSufficientVram) {
+              isCompatible = false
+            }
+          }
+        }
+        
+        if (isCompatible) {
+          supportedRuntimes.push(rt.id)
+        } else {
+          incompatibleRuntimes.push(rt.id)
+        }
+      }
+      
+      // Overall compatibility - compatible if at least one runtime is supported
+      const compatible = supportedRuntimes.length > 0
 
       return {
         workerId: worker.workerId,
@@ -228,6 +319,14 @@ export function Runtimes() {
         compatible,
         supportedRuntimes,
         gpuInfo: worker.gpuInfo || [],
+        totalMemoryBytes: worker.totalMemoryBytes,
+        availableMemoryBytes: worker.availableMemoryBytes,
+        totalDiskBytes: worker.totalDiskBytes,
+        availableDiskBytes: worker.availableDiskBytes,
+        os: worker.os,
+        arch: worker.arch,
+        supportedWorkloadTypes: worker.supportedWorkloadTypes,
+        runtimeCapabilities: worker.runtimeCapabilities,
       }
     })
   }
@@ -248,16 +347,15 @@ export function Runtimes() {
     setSubmitError(null)
 
     try {
-      await SubmitJob(
-        workloadForm.workloadType,
-        {
-          priority: 5,
-          shareWeight: 5,
-          executionConstraints: workloadForm.config.executionConstraints,
-          metadata: workloadForm.config.metadata,
-        },
-        1
-      )
+      const request = new (await import('../../wailsjs/go/models')).desktop.SubmitWorkloadRequest({
+        workload_type: workloadForm.workloadType,
+        priority: 5,
+        share_weight: 5,
+        config: workloadForm.config,
+        execution_constraints: workloadForm.config.executionConstraints,
+        metadata: workloadForm.config.metadata,
+      })
+      await SubmitWorkload(request)
       
       setShowSubmitModal(false)
       setSubmitError(null)

@@ -115,6 +115,8 @@ export function StopHostWorker():Promise<void>;
 
 export function SubmitJob(arg1:string,arg2:desktop.SubmitJobConfig,arg3:number):Promise<string>;
 
+export function SubmitWorkload(arg1:desktop.SubmitWorkloadRequest):Promise<string>;
+
 export function UpdateDistributionPolicy(arg1:desktop.DistributionPolicyDTO):Promise<void>;
 
 export function UpdateHostResourceProtection(arg1:desktop.HostResourceProtectionDTO):Promise<void>;

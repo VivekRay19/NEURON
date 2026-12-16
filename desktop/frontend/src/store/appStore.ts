@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import * as wails from '../../wailsjs/go/desktop/App'
+import { desktop } from '../../wailsjs/go/models'
 
 // Discovery types
 export interface DiscoveredProcess {
@@ -175,7 +176,35 @@ export interface Worker {
   cpuUtilization: number
   memoryUtilization: number
   registeredAt: number
-  isHostWorker: boolean
+  totalMemoryBytes?: number
+  availableMemoryBytes?: number
+  totalDiskBytes?: number
+  availableDiskBytes?: number
+  os?: string
+  arch?: string
+  gpus?: Array<{
+    deviceId: number
+    name: string
+    vramMb: number
+    computeCapability: string
+    driverVersion: string
+    cudaVersion: string
+    utilizationPct: number
+  }>
+  supportedWorkloadTypes?: string[]
+  runtimeCapabilities?: Array<{
+    runtimeId: string
+    version: string
+    executablePath: string
+    supportedDevices: string[]
+    supportedWorkloads: string[]
+    minCpuCores: number
+    minMemoryBytes: number
+    minDiskBytes: number
+    gpuRequired: boolean
+    minGpuVramMb: number
+    properties: Record<string, string>
+  }>
 }
 
 export interface Job {
@@ -408,6 +437,7 @@ interface AppStore extends AppState {
   GetJob: (jobID: string) => Promise<any> // Returns JobDTO | boolean
   GetJobTasks: (jobID: string) => Promise<any[]>
   SubmitJob: (jobType: string, config: any, taskBatchSize: number) => Promise<string>
+  SubmitWorkload: (request: desktop.SubmitWorkloadRequest) => Promise<string>
   CancelJob: (jobID: string) => Promise<void>
   GetAdapters: () => Promise<any[]>
   GetSecurityStatus: () => Promise<any>
@@ -610,6 +640,7 @@ export const useAppStore = create<AppStore>()(
       GetJob: (jobID: string) => wails.GetJob(jobID),
       GetJobTasks: (jobID: string) => wails.GetJobTasks(jobID),
       SubmitJob: (jobType: string, config: any, taskBatchSize: number) => wails.SubmitJob(jobType, config, taskBatchSize),
+      SubmitWorkload: (request: desktop.SubmitWorkloadRequest) => wails.SubmitWorkload(request),
       CancelJob: (jobID: string) => wails.CancelJob(jobID),
       GetAdapters: () => wails.GetAdapters(),
       GetSecurityStatus: () => wails.GetSecurityStatus(),

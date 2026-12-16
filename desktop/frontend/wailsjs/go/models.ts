@@ -1774,6 +1774,38 @@ export namespace desktop {
 	
 	
 	
+	export class RuntimeCapabilityDTO {
+	    runtime_id: string;
+	    version: string;
+	    executable_path: string;
+	    supported_devices: string[];
+	    supported_workloads: string[];
+	    min_cpu_cores: number;
+	    min_memory_bytes: number;
+	    min_disk_bytes: number;
+	    gpu_required: boolean;
+	    min_gpu_vram_mb: number;
+	    properties: Record<string, string>;
+	
+	    static createFrom(source: any = {}) {
+	        return new RuntimeCapabilityDTO(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.runtime_id = source["runtime_id"];
+	        this.version = source["version"];
+	        this.executable_path = source["executable_path"];
+	        this.supported_devices = source["supported_devices"];
+	        this.supported_workloads = source["supported_workloads"];
+	        this.min_cpu_cores = source["min_cpu_cores"];
+	        this.min_memory_bytes = source["min_memory_bytes"];
+	        this.min_disk_bytes = source["min_disk_bytes"];
+	        this.gpu_required = source["gpu_required"];
+	        this.min_gpu_vram_mb = source["min_gpu_vram_mb"];
+	        this.properties = source["properties"];
+	    }
+	}
 	
 	export class SecurityAdapterInfoDTO {
 	    id: string;
@@ -1883,6 +1915,7 @@ export namespace desktop {
 	    share_weight?: number;
 	    execution_constraints?: ExecutionConstraintsDTO;
 	    metadata?: Record<string, string>;
+	    additional_config?: Record<string, any>;
 	
 	    static createFrom(source: any = {}) {
 	        return new SubmitJobConfig(source);
@@ -1892,6 +1925,51 @@ export namespace desktop {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.priority = source["priority"];
 	        this.share_weight = source["share_weight"];
+	        this.execution_constraints = this.convertValues(source["execution_constraints"], ExecutionConstraintsDTO);
+	        this.metadata = source["metadata"];
+	        this.additional_config = source["additional_config"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class SubmitWorkloadRequest {
+	    workload_id?: string;
+	    adapter_id?: string;
+	    workload_type: string;
+	    priority?: number;
+	    share_weight?: number;
+	    config?: Record<string, any>;
+	    execution_constraints?: ExecutionConstraintsDTO;
+	    metadata?: Record<string, string>;
+	
+	    static createFrom(source: any = {}) {
+	        return new SubmitWorkloadRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.workload_id = source["workload_id"];
+	        this.adapter_id = source["adapter_id"];
+	        this.workload_type = source["workload_type"];
+	        this.priority = source["priority"];
+	        this.share_weight = source["share_weight"];
+	        this.config = source["config"];
 	        this.execution_constraints = this.convertValues(source["execution_constraints"], ExecutionConstraintsDTO);
 	        this.metadata = source["metadata"];
 	    }
@@ -2035,7 +2113,15 @@ export namespace desktop {
 	    cpu_utilization: number;
 	    memory_utilization: number;
 	    registered_at: number;
-	    is_host_worker: boolean;
+	    total_memory_bytes: number;
+	    available_memory_bytes: number;
+	    total_disk_bytes: number;
+	    available_disk_bytes: number;
+	    os: string;
+	    arch: string;
+	    gpus: GPUInfoDTO[];
+	    supported_workload_types: string[];
+	    runtime_capabilities: RuntimeCapabilityDTO[];
 	
 	    static createFrom(source: any = {}) {
 	        return new WorkerDTO(source);
@@ -2054,8 +2140,34 @@ export namespace desktop {
 	        this.cpu_utilization = source["cpu_utilization"];
 	        this.memory_utilization = source["memory_utilization"];
 	        this.registered_at = source["registered_at"];
-	        this.is_host_worker = source["is_host_worker"];
+	        this.total_memory_bytes = source["total_memory_bytes"];
+	        this.available_memory_bytes = source["available_memory_bytes"];
+	        this.total_disk_bytes = source["total_disk_bytes"];
+	        this.available_disk_bytes = source["available_disk_bytes"];
+	        this.os = source["os"];
+	        this.arch = source["arch"];
+	        this.gpus = this.convertValues(source["gpus"], GPUInfoDTO);
+	        this.supported_workload_types = source["supported_workload_types"];
+	        this.runtime_capabilities = this.convertValues(source["runtime_capabilities"], RuntimeCapabilityDTO);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	
 	

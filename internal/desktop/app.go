@@ -351,6 +351,10 @@ func (a *App) SubmitJob(jobType string, config SubmitJobConfig, taskBatchSize in
 	return a.service.SubmitJob(jobType, config, taskBatchSize)
 }
 
+func (a *App) SubmitWorkload(request SubmitWorkloadRequest) (string, error) {
+	return a.service.SubmitWorkload(request)
+}
+
 func (a *App) CancelJob(jobID string) error {
 	return a.service.CancelJob(jobID)
 }

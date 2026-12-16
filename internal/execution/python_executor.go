@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,6 +62,8 @@ func (e *PythonExecutor) SupportedTaskTypes() []string {
 
 // Execute runs a Python task and returns the result.
 func (e *PythonExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var result *TaskExecutionResult
 	var err error
 
@@ -81,7 +84,7 @@ func (e *PythonExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*T
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusUnsupported,
 			Error:           fmt.Sprintf("unsupported task type: %s", req.TaskType),
-			ExecutionTimeMs: 0,
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
@@ -90,17 +93,19 @@ func (e *PythonExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*T
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           err.Error(),
-			ExecutionTimeMs: 0,
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
+	result.ExecutionTimeMs = time.Since(startTime).Milliseconds()
 	return result, nil
 }
 
 func (e *PythonExecutor) executeScript(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var payload PythonScriptPayload
 	var err error
-	var pythonPath string
 	if err := json.Unmarshal(req.Payload, &payload); err != nil {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
@@ -121,6 +126,7 @@ func (e *PythonExecutor) executeScript(ctx context.Context, req *ExecutionReques
 	}
 
 	// Resolve Python executable
+	var pythonPath string
 	pythonPath, err = pythonadapter.FindPythonExecutable()
 	if err != nil {
 		return &TaskExecutionResult{
@@ -135,11 +141,8 @@ func (e *PythonExecutor) executeScript(ctx context.Context, req *ExecutionReques
 	args := []string{payload.ScriptFile}
 	args = append(args, payload.Args...)
 
-	// Set up environment
-	env := os.Environ()
-	for k, v := range payload.Env {
-		env = append(env, fmt.Sprintf("%s=%s", k, v))
-	}
+	// Set up controlled environment - only allowlist safe variables
+	env := getControlledPythonEnv(payload.Env)
 
 	// Execute Python script
 	cmd := exec.CommandContext(ctx, pythonPath, args...)
@@ -147,7 +150,7 @@ func (e *PythonExecutor) executeScript(ctx context.Context, req *ExecutionReques
 	cmd.Dir = filepath.Dir(payload.ScriptFile)
 
 	stdout, stderr, err := runCommandWithOutput(cmd)
-	executionTimeMs := time.Since(time.Now()).Milliseconds()
+	executionTimeMs := time.Since(startTime).Milliseconds()
 
 	if err != nil {
 		return &TaskExecutionResult{
@@ -188,6 +191,8 @@ func (e *PythonExecutor) executeBatch(ctx context.Context, req *ExecutionRequest
 }
 
 func (e *PythonExecutor) executeAIInference(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var payload PythonAIInferencePayload
 	var err error
 	if err := json.Unmarshal(req.Payload, &payload); err != nil {
@@ -195,7 +200,7 @@ func (e *PythonExecutor) executeAIInference(ctx context.Context, req *ExecutionR
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("failed to parse payload: %v", err),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
@@ -205,7 +210,7 @@ func (e *PythonExecutor) executeAIInference(ctx context.Context, req *ExecutionR
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("model file not found: %s", payload.ModelFile),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 	if _, err := os.Stat(payload.InputFile); err != nil {
@@ -213,12 +218,13 @@ func (e *PythonExecutor) executeAIInference(ctx context.Context, req *ExecutionR
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
 	// Resolve Python executable
-	pythonPath, err := pythonadapter.FindPythonExecutable()
+	var pythonPath string
+	pythonPath, err = pythonadapter.FindPythonExecutable()
 	if err != nil {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
@@ -303,21 +309,10 @@ except Exception as e:
 	}
 	scriptFile.Close()
 
-	// Resolve Python executable
-	pythonPath, err = pythonadapter.FindPythonExecutable()
-	if err != nil {
-		return &TaskExecutionResult{
-			TaskID:          req.TaskID,
-			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("python executable not found: %v", err),
-			ExecutionTimeMs: 0,
-		}, nil
-	}
-
 	// Execute inference script
 	cmd := exec.CommandContext(ctx, pythonPath, scriptFile.Name())
 	stdout, stderr, err := runCommandWithOutput(cmd)
-	executionTimeMs := time.Since(time.Now()).Milliseconds()
+	executionTimeMs := time.Since(startTime).Milliseconds()
 
 	if err != nil {
 		return &TaskExecutionResult{
@@ -352,6 +347,8 @@ except Exception as e:
 }
 
 func (e *PythonExecutor) executeMLTrain(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
 	var payload PythonMLTrainPayload
 	var err error
 	if err := json.Unmarshal(req.Payload, &payload); err != nil {
@@ -359,7 +356,7 @@ func (e *PythonExecutor) executeMLTrain(ctx context.Context, req *ExecutionReque
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("failed to parse payload: %v", err),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
@@ -369,7 +366,7 @@ func (e *PythonExecutor) executeMLTrain(ctx context.Context, req *ExecutionReque
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("script file not found: %s", payload.ScriptFile),
-			ExecutionTimeMs: time.Since(time.Now()).Milliseconds(),
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
@@ -380,7 +377,7 @@ func (e *PythonExecutor) executeMLTrain(ctx context.Context, req *ExecutionReque
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("python executable not found: %v", err),
-			ExecutionTimeMs: 0,
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
 		}, nil
 	}
 
@@ -408,7 +405,7 @@ func (e *PythonExecutor) executeMLTrain(ctx context.Context, req *ExecutionReque
 	cmd.Dir = filepath.Dir(payload.ScriptFile)
 
 	stdout, stderr, err := runCommandWithOutput(cmd)
-	executionTimeMs := time.Since(time.Now()).Milliseconds()
+	executionTimeMs := time.Since(startTime).Milliseconds()
 
 	if err != nil {
 		return &TaskExecutionResult{
@@ -519,4 +516,58 @@ type PythonMLTrainResult struct {
 	Framework       string             `json:"framework"`
 	Device          string             `json:"device"`
 	Error           string             `json:"error,omitempty"`
+}
+
+// getControlledPythonEnv returns a restricted environment for Python execution.
+// Only allowlisted environment variables are passed through, plus any explicitly
+// provided by the payload. This prevents leaking sensitive host environment variables.
+func getControlledPythonEnv(userEnv map[string]string) []string {
+	// Allowlisted environment variables that are safe to pass through
+	allowlist := map[string]bool{
+		"PATH":         true,
+		"HOME":         true,
+		"USER":         true,
+		"USERNAME":     true,
+		"TEMP":         true,
+		"TMP":          true,
+		"TMPDIR":       true,
+		"PYTHONPATH":   true,
+		"PYTHONHOME":   true,
+		"VIRTUAL_ENV":  true,
+		"CONDA_PREFIX": true,
+		"CONDA_DEFAULT_ENV": true,
+		"LANG":         true,
+		"LC_ALL":       true,
+		"LC_CTYPE":     true,
+	}
+
+	env := []string{}
+	// Add allowlisted variables from host environment
+	for _, e := range os.Environ() {
+		parts := strings.SplitN(e, "=", 2)
+		if len(parts) == 2 && allowlist[parts[0]] {
+			env = append(env, e)
+		}
+	}
+
+	// Add user-provided environment variables (these override allowlisted ones)
+	for k, v := range userEnv {
+		env = append(env, fmt.Sprintf("%s=%s", k, v))
+	}
+
+	// Ensure PATH is always present
+	hasPath := false
+	for _, e := range env {
+		if strings.HasPrefix(e, "PATH=") {
+			hasPath = true
+			break
+		}
+	}
+	if !hasPath {
+		if path := os.Getenv("PATH"); path != "" {
+			env = append(env, "PATH="+path)
+		}
+	}
+
+	return env
 }

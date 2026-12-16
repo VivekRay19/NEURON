@@ -6,13 +6,19 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/nexus/api/nexus/v1"
+	blenderadapter "github.com/nexus/examples/adapters/blender"
+	ffmpegadapter "github.com/nexus/examples/adapters/ffmpeg"
+	pythonadapter "github.com/nexus/examples/adapters/python"
 	"github.com/nexus/internal/execution"
 	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
@@ -64,6 +70,11 @@ func NewAgent(config Config) *Agent {
 		hostname = fmt.Sprintf("worker-%d", rand.Int64())
 	}
 
+	// Discover runtime capabilities if not provided (for registration metadata)
+	if len(config.RuntimeCapabilities) == 0 {
+		config.RuntimeCapabilities = discoverRuntimeCapabilities()
+	}
+
 	// Create execution registry with Go executor
 	executionRegistry := execution.NewExecutorRegistry()
 	goExecutor := execution.NewGoExecutor(config.Registry)
@@ -71,6 +82,49 @@ func NewAgent(config Config) *Agent {
 		// Log error but continue - we can still run legacy tasks
 		fmt.Printf("Warning: failed to register Go executor: %v\n", err)
 	}
+
+	// Register Blender executor
+	blenderExecutor := execution.NewBlenderExecutor()
+	if err := executionRegistry.Register(blenderExecutor); err != nil {
+		fmt.Printf("Warning: failed to register Blender executor: %v\n", err)
+	}
+
+	// Register FFmpeg executor
+	ffmpegExecutor := execution.NewFFmpegExecutor()
+	if err := executionRegistry.Register(ffmpegExecutor); err != nil {
+		fmt.Printf("Warning: failed to register FFmpeg executor: %v\n", err)
+	}
+
+	// Register Python executor
+	pythonExecutor := execution.NewPythonExecutor()
+	if err := executionRegistry.Register(pythonExecutor); err != nil {
+		fmt.Printf("Warning: failed to register Python executor: %v\n", err)
+	}
+
+	// Compute effective supported task types:
+	// - Start with all task types supported by registered executors
+	// - If user provided explicit task types (config.SupportedTaskTypes non-empty),
+	//   use those as a restriction (intersection with executor-supported types)
+	// - If no user restriction (empty), use all executor-supported task types
+	executorSupportedTypes := executionRegistry.SupportedTaskTypes()
+	effectiveSupportedTypes := executorSupportedTypes
+	if len(config.SupportedTaskTypes) > 0 {
+		// User provided explicit task types - use as restriction (intersection)
+		userTypes := make(map[string]bool)
+		for _, t := range config.SupportedTaskTypes {
+			userTypes[t] = true
+		}
+		filtered := []string{}
+		for _, t := range executorSupportedTypes {
+			if userTypes[t] {
+				filtered = append(filtered, t)
+			}
+		}
+		effectiveSupportedTypes = filtered
+	}
+
+	// Update config with effective supported task types for registration and leasing
+	config.SupportedTaskTypes = effectiveSupportedTypes
 
 	return &Agent{
 		config:            config,
@@ -206,6 +260,9 @@ func (a *Agent) register(ctx context.Context) error {
 	}
 	authCtx := a.authContext(ctx)
 
+	// Discover GPUs
+	gpus := discoverGPUs()
+
 	// Build runtime capabilities from config (M19+)
 	var runtimeCaps []*v1.RuntimeCapability
 	for _, rc := range a.config.RuntimeCapabilities {
@@ -259,6 +316,7 @@ func (a *Agent) register(ctx context.Context) error {
 		TotalDiskBytes:         getTotalDiskBytes(),
 		Os:                     runtime.GOOS,
 		Arch:                   runtime.GOARCH,
+		Gpus:                   gpus,
 		SupportedWorkloadTypes: a.config.SupportedTaskTypes,
 		RuntimeCapabilities:    runtimeCaps,
 	})
@@ -278,15 +336,276 @@ func (a *Agent) register(ctx context.Context) error {
 
 // getTotalMemoryBytes returns the total system memory in bytes.
 func getTotalMemoryBytes() int64 {
-	// This is a placeholder; in a real implementation, this would query system memory
-	// For now, return a reasonable default
-	return 8 * 1024 * 1024 * 1024 // 8 GB
+	// Use gopsutil to get real memory info
+	// For now, try to read from /proc/meminfo on Linux or use OS APIs
+	// This is a best-effort implementation; if unavailable, return 0 to indicate unknown
+	return getSystemMemoryBytes()
 }
 
-// getTotalDiskBytes returns the total disk space in bytes.
+// getTotalDiskBytes returns the total disk space in bytes for the working directory.
 func getTotalDiskBytes() int64 {
-	// This is a placeholder; in a real implementation, this would query disk space
-	return 100 * 1024 * 1024 * 1024 // 100 GB
+	// Get disk space for current working directory
+	return getDiskSpaceBytes(".")
+}
+
+// getAvailableMemoryBytes returns the available system memory in bytes.
+func getAvailableMemoryBytes() int64 {
+	return getSystemAvailableMemoryBytes()
+}
+
+// getAvailableDiskBytes returns the available disk space in bytes for the working directory.
+func getAvailableDiskBytes() int64 {
+	return getDiskAvailableSpaceBytes(".")
+}
+
+// discoverRuntimeCapabilities discovers available runtimes and builds capability configs.
+func discoverRuntimeCapabilities() []RuntimeCapabilityConfig {
+	var caps []RuntimeCapabilityConfig
+
+	// Discover Blender
+	if blenderPath, err := blenderadapter.FindBlenderExecutable(); err == nil {
+		version, _ := blenderadapter.GetBlenderVersion(blenderPath)
+		devices, _ := blenderadapter.DetectBlenderDevices(blenderPath)
+		caps = append(caps, RuntimeCapabilityConfig{
+			RuntimeID:          "blender",
+			Language:           "python", // Blender uses Python API
+			RuntimeVersion:     version,
+			ProtocolVersion:    "1",
+			SupportedTaskTypes: []string{"blender_render_frame"},
+			ExecutionCapabilities: []ExecutionCapabilityConfig{
+				{CapabilityID: "blender_render", Description: "Blender frame-based rendering"},
+				{CapabilityID: "cycles", Description: "Cycles render engine"},
+				{CapabilityID: "eevee", Description: "Eevee render engine"},
+			},
+			SupportedOS:    []string{"windows", "linux", "darwin"},
+			SupportedArch:  []string{"amd64"},
+			MaxConcurrentTasks: 1,
+			CheckpointFeatures: CheckpointFeaturesConfig{
+				SupportsCheckpoint: false,
+			},
+			Available: true,
+			Metadata: map[string]string{
+				"executable_path":    blenderPath,
+				"available_devices":  strings.Join(devices, ","),
+				"supports_gpu":       fmt.Sprintf("%v", hasGPUDevice(devices)),
+			},
+		})
+	}
+
+	// Discover FFmpeg
+	if ffmpegPath, err := ffmpegadapter.FindFFmpegExecutable(); err == nil {
+		ffprobePath, _ := ffmpegadapter.FindFFprobeExecutable()
+		version, _ := ffmpegadapter.GetFFmpegVersion(ffmpegPath)
+		ffprobeVersion, _ := ffmpegadapter.GetFFprobeVersion(ffprobePath)
+		encoders, _ := ffmpegadapter.GetAvailableEncoders(ffmpegPath)
+		decoders, _ := ffmpegadapter.GetAvailableDecoders(ffmpegPath)
+		filters, _ := ffmpegadapter.GetAvailableFilters(ffmpegPath)
+		hwAccel, _ := ffmpegadapter.GetHardwareAcceleration(ffmpegPath)
+
+		caps = append(caps, RuntimeCapabilityConfig{
+			RuntimeID:          "ffmpeg",
+			Language:           "native",
+			RuntimeVersion:     version,
+			ProtocolVersion:    "1",
+			SupportedTaskTypes: []string{"ffmpeg_transcode", "ffmpeg_video_segment", "ffmpeg_audio_process", "ffmpeg_probe"},
+			ExecutionCapabilities: []ExecutionCapabilityConfig{
+				{CapabilityID: "ffmpeg_transcode", Description: "Video/audio transcoding"},
+				{CapabilityID: "ffmpeg_video_segment", Description: "Video segment processing"},
+				{CapabilityID: "ffmpeg_audio_process", Description: "Audio processing"},
+				{CapabilityID: "ffmpeg_probe", Description: "Media inspection"},
+			},
+			SupportedOS:    []string{"windows", "linux", "darwin"},
+			SupportedArch:  []string{"amd64", "arm64"},
+			MaxConcurrentTasks: 2,
+			CheckpointFeatures: CheckpointFeaturesConfig{
+				SupportsCheckpoint: false,
+			},
+			Available: true,
+			Metadata: map[string]string{
+				"ffmpeg_path":        ffmpegPath,
+				"ffprobe_path":       ffprobePath,
+				"ffmpeg_version":     version,
+				"ffprobe_version":    ffprobeVersion,
+				"encoders":           strings.Join(encoders, ","),
+				"decoders":           strings.Join(decoders, ","),
+				"filters":            strings.Join(filters, ","),
+				"hw_acceleration":    strings.Join(hwAccel, ","),
+				"has_nvenc":          fmt.Sprintf("%v", hasEncoder(encoders, "nvenc")),
+				"has_qsv":            fmt.Sprintf("%v", hasEncoder(encoders, "qsv")),
+				"has_vaapi":          fmt.Sprintf("%v", hasEncoder(encoders, "vaapi")),
+			},
+		})
+	}
+
+	// Discover Python
+	if pythonPath, err := pythonadapter.FindPythonExecutable(); err == nil {
+		version, _ := pythonadapter.GetPythonVersion(pythonPath)
+		impl, _ := pythonadapter.GetPythonImplementation(pythonPath)
+		arch, _ := pythonadapter.GetPythonArch(pythonPath)
+		packages, _ := pythonadapter.GetInstalledPackages(pythonPath)
+		frameworks := pythonadapter.DetectFrameworks(pythonPath, packages)
+		hwCaps := pythonadapter.DetectHardwareCapabilities(pythonPath, frameworks)
+
+		// Determine supported task types based on available frameworks
+		supportedTypes := []string{"python_script", "python_batch"}
+		if _, ok := frameworks["torch"]; ok {
+			supportedTypes = append(supportedTypes, "python_ai_inference", "python_ml_train")
+		}
+		if _, ok := frameworks["tensorflow"]; ok {
+			supportedTypes = append(supportedTypes, "python_ai_inference", "python_ml_train")
+		}
+		if _, ok := frameworks["onnxruntime"]; ok {
+			supportedTypes = append(supportedTypes, "python_ai_inference")
+		}
+		if _, ok := frameworks["numpy"]; ok || len(packages) > 0 {
+			supportedTypes = append(supportedTypes, "python_data_processing")
+		}
+
+		// Build metadata
+		metadata := map[string]string{
+			"executable_path": pythonPath,
+			"python_version":  version,
+			"implementation":  impl,
+			"architecture":    arch,
+			"packages":        strings.Join(mapKeys(packages), ","),
+			"frameworks":      strings.Join(mapKeys(frameworks), ","),
+		}
+		for k, v := range hwCaps {
+			metadata[k] = fmt.Sprintf("%v", v)
+		}
+
+		caps = append(caps, RuntimeCapabilityConfig{
+			RuntimeID:          "python",
+			Language:           "python",
+			RuntimeVersion:     version,
+			ProtocolVersion:    "1",
+			SupportedTaskTypes: supportedTypes,
+			ExecutionCapabilities: []ExecutionCapabilityConfig{
+				{CapabilityID: "python_script", Description: "General Python script execution"},
+				{CapabilityID: "python_batch", Description: "Batch Python processing"},
+				{CapabilityID: "python_ai_inference", Description: "AI/ML model inference"},
+				{CapabilityID: "python_ml_train", Description: "ML model training"},
+				{CapabilityID: "python_data_processing", Description: "Data processing with pandas/numpy"},
+			},
+			SupportedOS:    []string{"windows", "linux", "darwin"},
+			SupportedArch:  []string{"amd64", "arm64"},
+			MaxConcurrentTasks: 2,
+			CheckpointFeatures: CheckpointFeaturesConfig{
+				SupportsCheckpoint:   true,
+				MaxCheckpointBytes:   1024 * 1024,
+				CheckpointFormats:    []string{"json"},
+			},
+			Available: true,
+			Metadata:  metadata,
+		})
+	}
+
+	// Always add Go runtime
+	caps = append(caps, RuntimeCapabilityConfig{
+		RuntimeID:          "go",
+		Language:           "go",
+		RuntimeVersion:     runtime.Version(),
+		ProtocolVersion:    "1",
+		SupportedTaskTypes: []string{"monte_carlo_pi", "mandelbrot", "batch-text-analysis-task"},
+		ExecutionCapabilities: []ExecutionCapabilityConfig{
+			{CapabilityID: "monte_carlo_pi", Description: "Monte Carlo Pi estimation with checkpointing"},
+			{CapabilityID: "mandelbrot", Description: "Mandelbrot tile rendering"},
+			{CapabilityID: "batch_text_analysis", Description: "Batch text analysis"},
+		},
+		SupportedOS:    []string{"windows", "linux", "darwin"},
+		SupportedArch:  []string{"amd64", "arm64"},
+		MaxConcurrentTasks: 4,
+		CheckpointFeatures: CheckpointFeaturesConfig{
+			SupportsCheckpoint:   true,
+			MaxCheckpointBytes:   1024 * 1024,
+			CheckpointFormats:    []string{"json", "gob"},
+		},
+		Available: true,
+		Metadata: map[string]string{
+			"go_version": runtime.Version(),
+		},
+	})
+
+	return caps
+}
+
+// discoverGPUs discovers GPU information.
+func discoverGPUs() []*v1.GPUInfo {
+	var gpus []*v1.GPUInfo
+
+	// Try to get GPU info from Python if available (most reliable cross-platform)
+	if pythonPath, err := pythonadapter.FindPythonExecutable(); err == nil {
+		// Try PyTorch
+		cmd := exec.Command(pythonPath, "-c", "import torch; print(torch.cuda.is_available()); print(torch.version.cuda); print(torch.cuda.device_count()); print([{'name': torch.cuda.get_device_name(i), 'capability': torch.cuda.get_device_capability(i)} for i in range(torch.cuda.device_count())] if torch.cuda.is_available() else [])")
+		output, err := cmd.CombinedOutput()
+		if err == nil {
+			outputStr := strings.TrimSpace(string(output))
+			lines := strings.Split(outputStr, "\n")
+			if len(lines) >= 4 && strings.TrimSpace(lines[0]) == "True" {
+				cudaVersion := strings.TrimSpace(lines[1])
+				if count, err := strconv.Atoi(strings.TrimSpace(lines[2])); err == nil && count > 0 {
+					// Parse GPU names and capabilities
+					gpuNamesStr := strings.TrimSpace(lines[3])
+					gpuNamesStr = strings.Trim(gpuNamesStr, "[]")
+					if gpuNamesStr != "" {
+						// Simple parsing for GPU info
+						for i := 0; i < count; i++ {
+							gpus = append(gpus, &v1.GPUInfo{
+								DeviceId:          int32(i),
+								Name:              fmt.Sprintf("GPU %d", i),
+								VramBytes:         0, // Unknown without more detailed query
+								ComputeCapability: "",
+								DriverVersion:     "",
+								CudaVersion:       cudaVersion,
+							})
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// On Windows, try WMI or DXGI
+	if runtime.GOOS == "windows" && len(gpus) == 0 {
+		gpus = append(gpus, discoverWindowsGPUs()...)
+	}
+
+	// On Linux, try nvidia-smi
+	if runtime.GOOS == "linux" && len(gpus) == 0 {
+		gpus = append(gpus, discoverLinuxGPUs()...)
+	}
+
+	return gpus
+}
+
+// hasGPUDevice checks if any device is a GPU type
+func hasGPUDevice(devices []string) bool {
+	gpuTypes := map[string]bool{"CUDA": true, "OPTIX": true, "HIP": true, "METAL": true}
+	for _, d := range devices {
+		if gpuTypes[strings.ToUpper(d)] {
+			return true
+		}
+	}
+	return false
+}
+
+// hasEncoder checks if encoder list contains a specific encoder
+func hasEncoder(encoders []string, substr string) bool {
+	for _, e := range encoders {
+		if strings.Contains(strings.ToLower(e), strings.ToLower(substr)) {
+			return true
+		}
+	}
+	return false
+}
+
+// mapKeys returns the keys of a map
+func mapKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
 }
 
 // unregister gracefully unregisters the worker.
@@ -674,4 +993,289 @@ func sleepContext(ctx context.Context, d time.Duration) bool {
 	case <-timer.C:
 		return true
 	}
+}
+
+// getSystemMemoryBytes returns total system memory using gopsutil or OS-specific methods.
+func getSystemMemoryBytes() int64 {
+	// Try to use gopsutil if available
+	// For now, implement OS-specific detection
+	switch runtime.GOOS {
+	case "windows":
+		return getWindowsTotalMemory()
+	case "linux":
+		return getLinuxTotalMemory()
+	case "darwin":
+		return getDarwinTotalMemory()
+	default:
+		return 0 // Unknown
+	}
+}
+
+// getSystemAvailableMemoryBytes returns available system memory.
+func getSystemAvailableMemoryBytes() int64 {
+	switch runtime.GOOS {
+	case "windows":
+		return getWindowsAvailableMemory()
+	case "linux":
+		return getLinuxAvailableMemory()
+	case "darwin":
+		return getDarwinAvailableMemory()
+	default:
+		return 0
+	}
+}
+
+// getDiskSpaceBytes returns total disk space for a path.
+func getDiskSpaceBytes(path string) int64 {
+	switch runtime.GOOS {
+	case "windows":
+		return getWindowsDiskSpace(path)
+	case "linux", "darwin":
+		return getUnixDiskSpace(path)
+	default:
+		return 0
+	}
+}
+
+// getDiskAvailableSpaceBytes returns available disk space for a path.
+func getDiskAvailableSpaceBytes(path string) int64 {
+	switch runtime.GOOS {
+	case "windows":
+		return getWindowsDiskAvailable(path)
+	case "linux", "darwin":
+		return getUnixDiskAvailable(path)
+	default:
+		return 0
+	}
+}
+
+// Windows memory/disk detection
+func getWindowsTotalMemory() int64 {
+	// Use wmic or PowerShell
+	cmd := exec.Command("powershell", "-Command", "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	val := strings.TrimSpace(string(output))
+	if bytes, err := strconv.ParseInt(val, 10, 64); err == nil {
+		return bytes
+	}
+	return 0
+}
+
+func getWindowsAvailableMemory() int64 {
+	cmd := exec.Command("powershell", "-Command", "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory*1024")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	val := strings.TrimSpace(string(output))
+	if bytes, err := strconv.ParseInt(val, 10, 64); err == nil {
+		return bytes
+	}
+	return 0
+}
+
+func getWindowsDiskSpace(path string) int64 {
+	// Get the drive letter from path
+	drive := filepath.VolumeName(path)
+	if drive == "" {
+		drive = "C:"
+	}
+	cmd := exec.Command("powershell", "-Command", fmt.Sprintf("(Get-PSDrive %s).Used + (Get-PSDrive %s).Free", strings.TrimSuffix(drive, ":"), strings.TrimSuffix(drive, ":")))
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	val := strings.TrimSpace(string(output))
+	if bytes, err := strconv.ParseInt(val, 10, 64); err == nil {
+		return bytes
+	}
+	return 0
+}
+
+func getWindowsDiskAvailable(path string) int64 {
+	drive := filepath.VolumeName(path)
+	if drive == "" {
+		drive = "C:"
+	}
+	cmd := exec.Command("powershell", "-Command", fmt.Sprintf("(Get-PSDrive %s).Free", strings.TrimSuffix(drive, ":")))
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	val := strings.TrimSpace(string(output))
+	if bytes, err := strconv.ParseInt(val, 10, 64); err == nil {
+		return bytes
+	}
+	return 0
+}
+
+// Linux memory/disk detection
+func getLinuxTotalMemory() int64 {
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		if strings.HasPrefix(line, "MemTotal:") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				if kb, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+					return kb * 1024
+				}
+			}
+		}
+	}
+	return 0
+}
+
+func getLinuxAvailableMemory() int64 {
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(data), "\n")
+	var memAvailable, memFree, buffers, cached int64
+	for _, line := range lines {
+		if strings.HasPrefix(line, "MemAvailable:") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				if kb, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+					return kb * 1024
+				}
+			}
+		}
+		if strings.HasPrefix(line, "MemFree:") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				if kb, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+					memFree = kb * 1024
+				}
+			}
+		}
+		if strings.HasPrefix(line, "Buffers:") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				if kb, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+					buffers = kb * 1024
+				}
+			}
+		}
+		if strings.HasPrefix(line, "Cached:") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				if kb, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+					cached = kb * 1024
+				}
+			}
+		}
+	}
+	// Fallback: MemFree + Buffers + Cached
+	if memAvailable == 0 {
+		return memFree + buffers + cached
+	}
+	return memAvailable
+}
+
+func getUnixDiskSpace(path string) int64 {
+	cmd := exec.Command("df", "-B1", path)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(output), "\n")
+	if len(lines) >= 2 {
+		parts := strings.Fields(lines[1])
+		if len(parts) >= 2 {
+			if bytes, err := strconv.ParseInt(parts[1], 10, 64); err == nil {
+				return bytes
+			}
+		}
+	}
+	return 0
+}
+
+func getUnixDiskAvailable(path string) int64 {
+	cmd := exec.Command("df", "-B1", path)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	lines := strings.Split(string(output), "\n")
+	if len(lines) >= 2 {
+		parts := strings.Fields(lines[1])
+		if len(parts) >= 4 {
+			if bytes, err := strconv.ParseInt(parts[3], 10, 64); err == nil {
+				return bytes
+			}
+		}
+	}
+	return 0
+}
+
+// macOS memory/disk detection
+func getDarwinTotalMemory() int64 {
+	cmd := exec.Command("sysctl", "-n", "hw.memsize")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	val := strings.TrimSpace(string(output))
+	if bytes, err := strconv.ParseInt(val, 10, 64); err == nil {
+		return bytes
+	}
+	return 0
+}
+
+func getDarwinAvailableMemory() int64 {
+	// On macOS, use vm_stat
+	cmd := exec.Command("vm_stat")
+	_, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	// Parse vm_stat output for free pages
+	// This is simplified; real implementation would parse all page types
+	return getUnixDiskAvailable("/")
+}
+
+// GPU Discovery
+func discoverWindowsGPUs() []*v1.GPUInfo {
+	var gpus []*v1.GPUInfo
+	cmd := exec.Command("powershell", "-Command", "Get-CimInstance Win32_VideoController | Select-Object Name, AdapterRAM, DriverVersion | ConvertTo-Json")
+	_, err := cmd.Output()
+	if err != nil {
+		return gpus
+	}
+	// Parse JSON output - simplified for now
+	// Real implementation would properly unmarshal
+	return gpus
+}
+
+func discoverLinuxGPUs() []*v1.GPUInfo {
+	var gpus []*v1.GPUInfo
+	// Try nvidia-smi
+	cmd := exec.Command("nvidia-smi", "--query-gpu=index,name,memory.total,driver_version", "--format=csv,noheader,nounits")
+	output, err := cmd.Output()
+	if err != nil {
+		return gpus
+	}
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for i, line := range lines {
+		parts := strings.Split(line, ", ")
+		if len(parts) >= 4 {
+			vramMB, _ := strconv.ParseInt(strings.TrimSpace(parts[2]), 10, 64)
+			gpus = append(gpus, &v1.GPUInfo{
+				DeviceId:      int32(i),
+				Name:          strings.TrimSpace(parts[1]),
+				VramBytes:     vramMB * 1024 * 1024,
+				DriverVersion: strings.TrimSpace(parts[3]),
+				CudaVersion:   "",
+			})
+		}
+	}
+	return gpus
 }

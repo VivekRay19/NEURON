@@ -58,13 +58,13 @@ func (a *BlenderAdapter) Discover(ctx context.Context, scope adapter.Application
 		return []adapter.DiscoveredWorkload{}, nil
 	}
 
-	version, err := getBlenderVersion(blenderPath)
+	version, err := GetBlenderVersion(blenderPath)
 	if err != nil {
 		version = "unknown"
 	}
 
 	// Detect available devices
-	devices, _ := detectBlenderDevices(blenderPath)
+	devices, _ := DetectBlenderDevices(blenderPath)
 
 	return []adapter.DiscoveredWorkload{
 		{
@@ -470,7 +470,8 @@ func findInPath(name string) (string, error) {
 	return "", fmt.Errorf("%s not found in PATH", name)
 }
 
-func getBlenderVersion(blenderPath string) (string, error) {
+// GetBlenderVersion returns the Blender version string.
+func GetBlenderVersion(blenderPath string) (string, error) {
 	// Run `blender --version` and parse the output
 	// Blender outputs version info to stderr
 	cmd := exec.Command(blenderPath, "--version")
@@ -499,7 +500,8 @@ func getBlenderVersion(blenderPath string) (string, error) {
 }
 
 // detectBlenderDevices attempts to detect available rendering devices
-func detectBlenderDevices(blenderPath string) ([]string, error) {
+// DetectBlenderDevices returns available rendering devices.
+func DetectBlenderDevices(blenderPath string) ([]string, error) {
 	// Run a Python script to detect available devices
 	// This is a simplified detection - in production, you'd use Blender's Python API
 	devices := []string{"CPU"}

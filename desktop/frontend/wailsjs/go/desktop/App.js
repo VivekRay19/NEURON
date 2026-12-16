@@ -226,6 +226,10 @@ export function SubmitJob(arg1, arg2, arg3) {
   return window['go']['desktop']['App']['SubmitJob'](arg1, arg2, arg3);
 }
 
+export function SubmitWorkload(arg1) {
+  return window['go']['desktop']['App']['SubmitWorkload'](arg1);
+}
+
 export function UpdateDistributionPolicy(arg1) {
   return window['go']['desktop']['App']['UpdateDistributionPolicy'](arg1);
 }

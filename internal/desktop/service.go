@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"runtime"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"github.com/nexus/internal/process"
 	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
+	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
 )
 
@@ -360,7 +362,7 @@ func (s *Service) GetJobTasks(jobID string) []TaskDTO {
 	return toTaskDTOs(tasks)
 }
 
-// SubmitJob submits a new job
+// SubmitJob submits a new job (legacy Go compute workloads)
 func (s *Service) SubmitJob(jobType string, config SubmitJobConfig, taskBatchSize int) (string, error) {
 	// Convert typed config to map for coordinator
 	configMap := map[string]any{
@@ -369,7 +371,51 @@ func (s *Service) SubmitJob(jobType string, config SubmitJobConfig, taskBatchSiz
 		"execution_constraints": config.ExecutionConstraints,
 		"metadata":              config.Metadata,
 	}
+
+	// Include any additional workload-specific configuration
+	if config.AdditionalConfig != nil {
+		for k, v := range config.AdditionalConfig {
+			configMap[k] = v
+		}
+	}
+
 	return s.coord.CreateJob(jobType, configMap, taskBatchSize)
+}
+
+// SubmitWorkload submits a workload through the adapter runtime
+func (s *Service) SubmitWorkload(request SubmitWorkloadRequest) (string, error) {
+	if s.coord == nil || s.coord.WorkloadRuntime() == nil {
+		return "", fmt.Errorf("workload runtime not available")
+	}
+
+	wr := s.coord.WorkloadRuntime()
+
+	// Convert to adapter WorkloadRequest
+	var execConstraints adapter.ExecutionConstraints
+	if request.ExecutionConstraints != nil {
+		execConstraints = adapter.ExecutionConstraints{
+			AllowedWorkers: request.ExecutionConstraints.AllowedWorkers,
+			RequiredTags:   request.ExecutionConstraints.RequiredTags,
+		}
+	}
+
+	adapterReq := adapter.WorkloadRequest{
+		WorkloadID:           request.WorkloadID,
+		AdapterID:            request.AdapterID,
+		WorkloadType:         request.WorkloadType,
+		Priority:             request.Priority,
+		ShareWeight:          request.ShareWeight,
+		Config:               request.Config,
+		ExecutionConstraints: execConstraints,
+		Metadata:             request.Metadata,
+		CreatedAt:            time.Now(),
+	}
+
+	if adapterReq.WorkloadID == "" {
+		adapterReq.WorkloadID = fmt.Sprintf("wl-%d-%s", time.Now().UnixMilli(), randomString(8))
+	}
+
+	return wr.SubmitWorkload(context.Background(), adapterReq)
 }
 
 // CancelJob cancels a job
@@ -756,19 +802,107 @@ func toClusterStatusDTO(status string, workers []map[string]any, jobs []map[stri
 func toWorkerDTOs(workers []map[string]any) []WorkerDTO {
 	result := make([]WorkerDTO, 0, len(workers))
 	for _, w := range workers {
+		// Parse GPUs
+		var gpus []GPUInfoDTO
+		if gpusRaw, ok := w["gpus"].([]any); ok {
+			for _, gpuRaw := range gpusRaw {
+				if gpuMap, ok := gpuRaw.(map[string]any); ok {
+					gpus = append(gpus, GPUInfoDTO{
+						DeviceID:          getInt(gpuMap, "device_id"),
+						Name:              getString(gpuMap, "name"),
+						VRAMMB:            getInt64(gpuMap, "vram_mb"),
+						ComputeCapability: getString(gpuMap, "compute_capability"),
+						DriverVersion:     getString(gpuMap, "driver_version"),
+						CUDAVersion:       getString(gpuMap, "cuda_version"),
+						UtilizationPct:    getFloat64(gpuMap, "utilization_pct"),
+					})
+				}
+			}
+		}
+		
+		// Parse runtime capabilities
+		var runtimeCaps []RuntimeCapabilityDTO
+		if capsRaw, ok := w["runtime_capabilities"].([]any); ok {
+			for _, capRaw := range capsRaw {
+				if capMap, ok := capRaw.(map[string]any); ok {
+					// Parse supported devices
+					var supportedDevices []string
+					if sdRaw, ok := capMap["supported_devices"].([]any); ok {
+						for _, d := range sdRaw {
+							if ds, ok := d.(string); ok {
+								supportedDevices = append(supportedDevices, ds)
+							}
+						}
+					}
+					
+					// Parse supported workloads
+					var supportedWorkloads []string
+					if swRaw, ok := capMap["supported_workloads"].([]any); ok {
+						for _, s := range swRaw {
+							if ss, ok := s.(string); ok {
+								supportedWorkloads = append(supportedWorkloads, ss)
+							}
+						}
+					}
+					
+					// Parse properties
+					properties := make(map[string]string)
+					if propsRaw, ok := capMap["properties"].(map[string]any); ok {
+						for k, v := range propsRaw {
+							if vs, ok := v.(string); ok {
+								properties[k] = vs
+							}
+						}
+					}
+					
+					runtimeCaps = append(runtimeCaps, RuntimeCapabilityDTO{
+						RuntimeID:          getString(capMap, "runtime_id"),
+						Version:            getString(capMap, "version"),
+						ExecutablePath:     getString(capMap, "executable_path"),
+						SupportedDevices:   supportedDevices,
+						SupportedWorkloads: supportedWorkloads,
+						MinCPUCores:        getInt(capMap, "min_cpu_cores"),
+						MinMemoryBytes:     getInt64(capMap, "min_memory_bytes"),
+						MinDiskBytes:       getInt64(capMap, "min_disk_bytes"),
+						GPURequired:        getBool(capMap, "gpu_required"),
+						MinGPUVRAMMB:       getInt64(capMap, "min_gpu_vram_mb"),
+						Properties:         properties,
+					})
+				}
+			}
+		}
+		
+		// Parse supported workload types
+		var supportedWorkloadTypes []string
+		if swtRaw, ok := w["supported_workload_types"].([]any); ok {
+			for _, s := range swtRaw {
+				if ss, ok := s.(string); ok {
+					supportedWorkloadTypes = append(supportedWorkloadTypes, ss)
+				}
+			}
+		}
+		
 		dto := WorkerDTO{
-			WorkerID:           getString(w, "worker_id"),
-			Hostname:           getString(w, "hostname"),
-			CPUCores:           getInt(w, "cpu_cores"),
-			MaxConcurrentTasks: getInt32(w, "max_concurrent_tasks"),
-			Status:             getString(w, "status"),
-			LastHeartbeat:      getInt64(w, "last_heartbeat"),
-			AvailableSlots:     getInt32(w, "available_slots"),
-			ActiveTasks:        getInt32(w, "active_tasks"),
-			CPUUtilization:     getFloat64(w, "cpu_utilization"),
-			MemoryUtilization:  getFloat64(w, "memory_utilization"),
-			RegisteredAt:       getInt64(w, "registered_at"),
-			IsHostWorker:       getBool(w, "is_host_worker"),
+			WorkerID:                getString(w, "worker_id"),
+			Hostname:                getString(w, "hostname"),
+			CPUCores:                getInt(w, "cpu_cores"),
+			MaxConcurrentTasks:      getInt32(w, "max_concurrent_tasks"),
+			Status:                  getString(w, "status"),
+			LastHeartbeat:           getInt64(w, "last_heartbeat"),
+			AvailableSlots:          getInt32(w, "available_slots"),
+			ActiveTasks:             getInt32(w, "active_tasks"),
+			CPUUtilization:          getFloat64(w, "cpu_utilization"),
+			MemoryUtilization:       getFloat64(w, "memory_utilization"),
+			RegisteredAt:            getInt64(w, "registered_at"),
+			TotalMemoryBytes:        getInt64(w, "total_memory_bytes"),
+			AvailableMemoryBytes:    getInt64(w, "available_memory_bytes"),
+			TotalDiskBytes:          getInt64(w, "total_disk_bytes"),
+			AvailableDiskBytes:      getInt64(w, "available_disk_bytes"),
+			OS:                      getString(w, "os"),
+			Arch:                    getString(w, "arch"),
+			GPUs:                    gpus,
+			SupportedWorkloadTypes:  supportedWorkloadTypes,
+			RuntimeCapabilities:     runtimeCaps,
 		}
 		result = append(result, dto)
 	}
@@ -1009,4 +1143,14 @@ func toVersionInfoDTO() VersionInfoDTO {
 		Version:  "0.16.0",
 		Platform: "windows/amd64",
 	}
+}
+
+// randomString generates a random string of length n
+func randomString(n int) string {
+	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = letters[rand.Int64()%int64(len(letters))]
+	}
+	return string(b)
 }
