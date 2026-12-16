@@ -901,6 +901,92 @@ func (x *OutputArtifact) GetRequired() bool {
 	return false
 }
 
+// OutputArtifactReference references an uploaded output artifact.
+// Used in SubmitResultRequest to link task results to stored assets.
+type OutputArtifactReference struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	AssetId          string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`                            // Unique asset identifier (content-addressed or UUID)
+	Name             string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`                                                 // Human-readable artifact name
+	Sha256           string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`                                             // Actual content hash of uploaded file
+	SizeBytes        int64                  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`                     // Actual size in bytes
+	ContentType      string                 `protobuf:"bytes,5,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`                // MIME type (e.g., "image/png", "video/mp4")
+	StorageReference string                 `protobuf:"bytes,6,opt,name=storage_reference,json=storageReference,proto3" json:"storage_reference,omitempty"` // Storage location reference (path, URL, object key)
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *OutputArtifactReference) Reset() {
+	*x = OutputArtifactReference{}
+	mi := &file_workload_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OutputArtifactReference) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OutputArtifactReference) ProtoMessage() {}
+
+func (x *OutputArtifactReference) ProtoReflect() protoreflect.Message {
+	mi := &file_workload_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OutputArtifactReference.ProtoReflect.Descriptor instead.
+func (*OutputArtifactReference) Descriptor() ([]byte, []int) {
+	return file_workload_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *OutputArtifactReference) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
+}
+
+func (x *OutputArtifactReference) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *OutputArtifactReference) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *OutputArtifactReference) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *OutputArtifactReference) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
+}
+
+func (x *OutputArtifactReference) GetStorageReference() string {
+	if x != nil {
+		return x.StorageReference
+	}
+	return ""
+}
+
 // ExecutionRequirements are hard constraints that must be satisfied for execution.
 type ExecutionRequirements struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -934,7 +1020,7 @@ type ExecutionRequirements struct {
 
 func (x *ExecutionRequirements) Reset() {
 	*x = ExecutionRequirements{}
-	mi := &file_workload_proto_msgTypes[5]
+	mi := &file_workload_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1032,7 @@ func (x *ExecutionRequirements) String() string {
 func (*ExecutionRequirements) ProtoMessage() {}
 
 func (x *ExecutionRequirements) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[5]
+	mi := &file_workload_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1045,7 @@ func (x *ExecutionRequirements) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionRequirements.ProtoReflect.Descriptor instead.
 func (*ExecutionRequirements) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{5}
+	return file_workload_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ExecutionRequirements) GetRequiredCapabilities() []string {
@@ -1059,7 +1145,7 @@ type RuntimeDependency struct {
 
 func (x *RuntimeDependency) Reset() {
 	*x = RuntimeDependency{}
-	mi := &file_workload_proto_msgTypes[6]
+	mi := &file_workload_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1071,7 +1157,7 @@ func (x *RuntimeDependency) String() string {
 func (*RuntimeDependency) ProtoMessage() {}
 
 func (x *RuntimeDependency) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[6]
+	mi := &file_workload_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1084,7 +1170,7 @@ func (x *RuntimeDependency) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeDependency.ProtoReflect.Descriptor instead.
 func (*RuntimeDependency) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{6}
+	return file_workload_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RuntimeDependency) GetName() string {
@@ -1129,7 +1215,7 @@ type LibraryDependency struct {
 
 func (x *LibraryDependency) Reset() {
 	*x = LibraryDependency{}
-	mi := &file_workload_proto_msgTypes[7]
+	mi := &file_workload_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1141,7 +1227,7 @@ func (x *LibraryDependency) String() string {
 func (*LibraryDependency) ProtoMessage() {}
 
 func (x *LibraryDependency) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[7]
+	mi := &file_workload_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1154,7 +1240,7 @@ func (x *LibraryDependency) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryDependency.ProtoReflect.Descriptor instead.
 func (*LibraryDependency) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{7}
+	return file_workload_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *LibraryDependency) GetName() string {
@@ -1217,7 +1303,7 @@ type RuntimePreferences struct {
 
 func (x *RuntimePreferences) Reset() {
 	*x = RuntimePreferences{}
-	mi := &file_workload_proto_msgTypes[8]
+	mi := &file_workload_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1229,7 +1315,7 @@ func (x *RuntimePreferences) String() string {
 func (*RuntimePreferences) ProtoMessage() {}
 
 func (x *RuntimePreferences) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[8]
+	mi := &file_workload_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1242,7 +1328,7 @@ func (x *RuntimePreferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimePreferences.ProtoReflect.Descriptor instead.
 func (*RuntimePreferences) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{8}
+	return file_workload_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RuntimePreferences) GetPreferredLanguages() []string {
@@ -1330,7 +1416,7 @@ type ResourceRequirements struct {
 
 func (x *ResourceRequirements) Reset() {
 	*x = ResourceRequirements{}
-	mi := &file_workload_proto_msgTypes[9]
+	mi := &file_workload_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1342,7 +1428,7 @@ func (x *ResourceRequirements) String() string {
 func (*ResourceRequirements) ProtoMessage() {}
 
 func (x *ResourceRequirements) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[9]
+	mi := &file_workload_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1355,7 +1441,7 @@ func (x *ResourceRequirements) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceRequirements.ProtoReflect.Descriptor instead.
 func (*ResourceRequirements) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{9}
+	return file_workload_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ResourceRequirements) GetMinCpuCores() float64 {
@@ -1464,7 +1550,7 @@ type GPURequirements struct {
 
 func (x *GPURequirements) Reset() {
 	*x = GPURequirements{}
-	mi := &file_workload_proto_msgTypes[10]
+	mi := &file_workload_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1476,7 +1562,7 @@ func (x *GPURequirements) String() string {
 func (*GPURequirements) ProtoMessage() {}
 
 func (x *GPURequirements) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[10]
+	mi := &file_workload_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1489,7 +1575,7 @@ func (x *GPURequirements) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPURequirements.ProtoReflect.Descriptor instead.
 func (*GPURequirements) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{10}
+	return file_workload_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GPURequirements) GetRequired() bool {
@@ -1559,7 +1645,7 @@ type PartitioningSpec struct {
 
 func (x *PartitioningSpec) Reset() {
 	*x = PartitioningSpec{}
-	mi := &file_workload_proto_msgTypes[11]
+	mi := &file_workload_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1571,7 +1657,7 @@ func (x *PartitioningSpec) String() string {
 func (*PartitioningSpec) ProtoMessage() {}
 
 func (x *PartitioningSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[11]
+	mi := &file_workload_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1584,7 +1670,7 @@ func (x *PartitioningSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PartitioningSpec.ProtoReflect.Descriptor instead.
 func (*PartitioningSpec) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{11}
+	return file_workload_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PartitioningSpec) GetScheme() PartitioningScheme {
@@ -1670,7 +1756,7 @@ type CheckpointRetrySpec struct {
 
 func (x *CheckpointRetrySpec) Reset() {
 	*x = CheckpointRetrySpec{}
-	mi := &file_workload_proto_msgTypes[12]
+	mi := &file_workload_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1682,7 +1768,7 @@ func (x *CheckpointRetrySpec) String() string {
 func (*CheckpointRetrySpec) ProtoMessage() {}
 
 func (x *CheckpointRetrySpec) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[12]
+	mi := &file_workload_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1695,7 +1781,7 @@ func (x *CheckpointRetrySpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckpointRetrySpec.ProtoReflect.Descriptor instead.
 func (*CheckpointRetrySpec) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{12}
+	return file_workload_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CheckpointRetrySpec) GetCheckpointable() bool {
@@ -1786,7 +1872,7 @@ type SecurityRequirements struct {
 
 func (x *SecurityRequirements) Reset() {
 	*x = SecurityRequirements{}
-	mi := &file_workload_proto_msgTypes[13]
+	mi := &file_workload_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1798,7 +1884,7 @@ func (x *SecurityRequirements) String() string {
 func (*SecurityRequirements) ProtoMessage() {}
 
 func (x *SecurityRequirements) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[13]
+	mi := &file_workload_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1811,7 +1897,7 @@ func (x *SecurityRequirements) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityRequirements.ProtoReflect.Descriptor instead.
 func (*SecurityRequirements) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{13}
+	return file_workload_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SecurityRequirements) GetRequiredTrust() TrustLevel {
@@ -1887,7 +1973,7 @@ type Metadata struct {
 
 func (x *Metadata) Reset() {
 	*x = Metadata{}
-	mi := &file_workload_proto_msgTypes[14]
+	mi := &file_workload_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +1985,7 @@ func (x *Metadata) String() string {
 func (*Metadata) ProtoMessage() {}
 
 func (x *Metadata) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[14]
+	mi := &file_workload_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1912,7 +1998,7 @@ func (x *Metadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Metadata.ProtoReflect.Descriptor instead.
 func (*Metadata) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{14}
+	return file_workload_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Metadata) GetAnnotations() map[string]string {
@@ -1948,7 +2034,7 @@ type PortableWorkloadPlan struct {
 
 func (x *PortableWorkloadPlan) Reset() {
 	*x = PortableWorkloadPlan{}
-	mi := &file_workload_proto_msgTypes[15]
+	mi := &file_workload_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1960,7 +2046,7 @@ func (x *PortableWorkloadPlan) String() string {
 func (*PortableWorkloadPlan) ProtoMessage() {}
 
 func (x *PortableWorkloadPlan) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[15]
+	mi := &file_workload_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1973,7 +2059,7 @@ func (x *PortableWorkloadPlan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortableWorkloadPlan.ProtoReflect.Descriptor instead.
 func (*PortableWorkloadPlan) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{15}
+	return file_workload_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PortableWorkloadPlan) GetWorkloadId() string {
@@ -2096,7 +2182,7 @@ type ExecutionHints struct {
 
 func (x *ExecutionHints) Reset() {
 	*x = ExecutionHints{}
-	mi := &file_workload_proto_msgTypes[16]
+	mi := &file_workload_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2108,7 +2194,7 @@ func (x *ExecutionHints) String() string {
 func (*ExecutionHints) ProtoMessage() {}
 
 func (x *ExecutionHints) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[16]
+	mi := &file_workload_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2121,7 +2207,7 @@ func (x *ExecutionHints) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionHints.ProtoReflect.Descriptor instead.
 func (*ExecutionHints) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{16}
+	return file_workload_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ExecutionHints) GetPreferredRuntimePerTask() map[string]string {
@@ -2159,7 +2245,7 @@ type JobConfig struct {
 
 func (x *JobConfig) Reset() {
 	*x = JobConfig{}
-	mi := &file_workload_proto_msgTypes[17]
+	mi := &file_workload_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2171,7 +2257,7 @@ func (x *JobConfig) String() string {
 func (*JobConfig) ProtoMessage() {}
 
 func (x *JobConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[17]
+	mi := &file_workload_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2184,7 +2270,7 @@ func (x *JobConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JobConfig.ProtoReflect.Descriptor instead.
 func (*JobConfig) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{17}
+	return file_workload_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *JobConfig) GetJobType() string {
@@ -2238,7 +2324,7 @@ type InputDependency struct {
 
 func (x *InputDependency) Reset() {
 	*x = InputDependency{}
-	mi := &file_workload_proto_msgTypes[18]
+	mi := &file_workload_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2250,7 +2336,7 @@ func (x *InputDependency) String() string {
 func (*InputDependency) ProtoMessage() {}
 
 func (x *InputDependency) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[18]
+	mi := &file_workload_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2263,7 +2349,7 @@ func (x *InputDependency) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InputDependency.ProtoReflect.Descriptor instead.
 func (*InputDependency) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{18}
+	return file_workload_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *InputDependency) GetName() string {
@@ -2327,7 +2413,7 @@ type ResultExpectations struct {
 
 func (x *ResultExpectations) Reset() {
 	*x = ResultExpectations{}
-	mi := &file_workload_proto_msgTypes[19]
+	mi := &file_workload_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2339,7 +2425,7 @@ func (x *ResultExpectations) String() string {
 func (*ResultExpectations) ProtoMessage() {}
 
 func (x *ResultExpectations) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[19]
+	mi := &file_workload_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2352,7 +2438,7 @@ func (x *ResultExpectations) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultExpectations.ProtoReflect.Descriptor instead.
 func (*ResultExpectations) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{19}
+	return file_workload_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ResultExpectations) GetExpectedTaskCount() int32 {
@@ -2388,7 +2474,7 @@ type AggregationOutput struct {
 
 func (x *AggregationOutput) Reset() {
 	*x = AggregationOutput{}
-	mi := &file_workload_proto_msgTypes[20]
+	mi := &file_workload_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2400,7 +2486,7 @@ func (x *AggregationOutput) String() string {
 func (*AggregationOutput) ProtoMessage() {}
 
 func (x *AggregationOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[20]
+	mi := &file_workload_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2413,7 +2499,7 @@ func (x *AggregationOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AggregationOutput.ProtoReflect.Descriptor instead.
 func (*AggregationOutput) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{20}
+	return file_workload_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AggregationOutput) GetType() string {
@@ -2451,7 +2537,7 @@ type CompatibilityRequirements struct {
 
 func (x *CompatibilityRequirements) Reset() {
 	*x = CompatibilityRequirements{}
-	mi := &file_workload_proto_msgTypes[21]
+	mi := &file_workload_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2463,7 +2549,7 @@ func (x *CompatibilityRequirements) String() string {
 func (*CompatibilityRequirements) ProtoMessage() {}
 
 func (x *CompatibilityRequirements) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[21]
+	mi := &file_workload_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2476,7 +2562,7 @@ func (x *CompatibilityRequirements) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompatibilityRequirements.ProtoReflect.Descriptor instead.
 func (*CompatibilityRequirements) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{21}
+	return file_workload_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CompatibilityRequirements) GetRequiredTaskTypes() []string {
@@ -2527,7 +2613,7 @@ type CheckpointPolicy struct {
 
 func (x *CheckpointPolicy) Reset() {
 	*x = CheckpointPolicy{}
-	mi := &file_workload_proto_msgTypes[22]
+	mi := &file_workload_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2539,7 +2625,7 @@ func (x *CheckpointPolicy) String() string {
 func (*CheckpointPolicy) ProtoMessage() {}
 
 func (x *CheckpointPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[22]
+	mi := &file_workload_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2552,7 +2638,7 @@ func (x *CheckpointPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckpointPolicy.ProtoReflect.Descriptor instead.
 func (*CheckpointPolicy) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{22}
+	return file_workload_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CheckpointPolicy) GetEnabled() bool {
@@ -2596,7 +2682,7 @@ type ExecutionConstraints struct {
 
 func (x *ExecutionConstraints) Reset() {
 	*x = ExecutionConstraints{}
-	mi := &file_workload_proto_msgTypes[23]
+	mi := &file_workload_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2608,7 +2694,7 @@ func (x *ExecutionConstraints) String() string {
 func (*ExecutionConstraints) ProtoMessage() {}
 
 func (x *ExecutionConstraints) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[23]
+	mi := &file_workload_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2621,7 +2707,7 @@ func (x *ExecutionConstraints) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionConstraints.ProtoReflect.Descriptor instead.
 func (*ExecutionConstraints) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{23}
+	return file_workload_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ExecutionConstraints) GetMaxConcurrentTasks() int32 {
@@ -2665,7 +2751,7 @@ type ValidationResult struct {
 
 func (x *ValidationResult) Reset() {
 	*x = ValidationResult{}
-	mi := &file_workload_proto_msgTypes[24]
+	mi := &file_workload_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2677,7 +2763,7 @@ func (x *ValidationResult) String() string {
 func (*ValidationResult) ProtoMessage() {}
 
 func (x *ValidationResult) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[24]
+	mi := &file_workload_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2690,7 +2776,7 @@ func (x *ValidationResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationResult.ProtoReflect.Descriptor instead.
 func (*ValidationResult) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{24}
+	return file_workload_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ValidationResult) GetValid() bool {
@@ -2733,7 +2819,7 @@ type ValidationError struct {
 
 func (x *ValidationError) Reset() {
 	*x = ValidationError{}
-	mi := &file_workload_proto_msgTypes[25]
+	mi := &file_workload_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2745,7 +2831,7 @@ func (x *ValidationError) String() string {
 func (*ValidationError) ProtoMessage() {}
 
 func (x *ValidationError) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[25]
+	mi := &file_workload_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2758,7 +2844,7 @@ func (x *ValidationError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationError.ProtoReflect.Descriptor instead.
 func (*ValidationError) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{25}
+	return file_workload_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ValidationError) GetField() string {
@@ -2800,7 +2886,7 @@ type ValidationWarning struct {
 
 func (x *ValidationWarning) Reset() {
 	*x = ValidationWarning{}
-	mi := &file_workload_proto_msgTypes[26]
+	mi := &file_workload_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2812,7 +2898,7 @@ func (x *ValidationWarning) String() string {
 func (*ValidationWarning) ProtoMessage() {}
 
 func (x *ValidationWarning) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[26]
+	mi := &file_workload_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2825,7 +2911,7 @@ func (x *ValidationWarning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationWarning.ProtoReflect.Descriptor instead.
 func (*ValidationWarning) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{26}
+	return file_workload_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ValidationWarning) GetField() string {
@@ -2863,7 +2949,7 @@ type ValidationSummary struct {
 
 func (x *ValidationSummary) Reset() {
 	*x = ValidationSummary{}
-	mi := &file_workload_proto_msgTypes[27]
+	mi := &file_workload_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2875,7 +2961,7 @@ func (x *ValidationSummary) String() string {
 func (*ValidationSummary) ProtoMessage() {}
 
 func (x *ValidationSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_workload_proto_msgTypes[27]
+	mi := &file_workload_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2888,7 +2974,7 @@ func (x *ValidationSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationSummary.ProtoReflect.Descriptor instead.
 func (*ValidationSummary) Descriptor() ([]byte, []int) {
-	return file_workload_proto_rawDescGZIP(), []int{27}
+	return file_workload_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ValidationSummary) GetRequiredFieldsChecked() int32 {
@@ -2987,7 +3073,15 @@ const file_workload_proto_rawDesc = "" +
 	"\x06format\x18\x02 \x01(\tR\x06format\x12\x16\n" +
 	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x120\n" +
 	"\x14estimated_size_bytes\x18\x04 \x01(\x03R\x12estimatedSizeBytes\x12\x1a\n" +
-	"\brequired\x18\x05 \x01(\bR\brequired\"\x9f\x05\n" +
+	"\brequired\x18\x05 \x01(\bR\brequired\"\xcf\x01\n" +
+	"\x17OutputArtifactReference\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\tR\aassetId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x04 \x01(\x03R\tsizeBytes\x12!\n" +
+	"\fcontent_type\x18\x05 \x01(\tR\vcontentType\x12+\n" +
+	"\x11storage_reference\x18\x06 \x01(\tR\x10storageReference\"\x9f\x05\n" +
 	"\x15ExecutionRequirements\x123\n" +
 	"\x15required_capabilities\x18\x01 \x03(\tR\x14requiredCapabilities\x12!\n" +
 	"\fsupported_os\x18\x02 \x03(\tR\vsupportedOs\x12%\n" +
@@ -3239,7 +3333,7 @@ func file_workload_proto_rawDescGZIP() []byte {
 }
 
 var file_workload_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_workload_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_workload_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_workload_proto_goTypes = []any{
 	(PartitioningScheme)(0),           // 0: nexus.v1.PartitioningScheme
 	(CancellationBehavior)(0),         // 1: nexus.v1.CancellationBehavior
@@ -3253,84 +3347,85 @@ var file_workload_proto_goTypes = []any{
 	(*InputArtifact)(nil),             // 9: nexus.v1.InputArtifact
 	(*OutputContract)(nil),            // 10: nexus.v1.OutputContract
 	(*OutputArtifact)(nil),            // 11: nexus.v1.OutputArtifact
-	(*ExecutionRequirements)(nil),     // 12: nexus.v1.ExecutionRequirements
-	(*RuntimeDependency)(nil),         // 13: nexus.v1.RuntimeDependency
-	(*LibraryDependency)(nil),         // 14: nexus.v1.LibraryDependency
-	(*RuntimePreferences)(nil),        // 15: nexus.v1.RuntimePreferences
-	(*ResourceRequirements)(nil),      // 16: nexus.v1.ResourceRequirements
-	(*GPURequirements)(nil),           // 17: nexus.v1.GPURequirements
-	(*PartitioningSpec)(nil),          // 18: nexus.v1.PartitioningSpec
-	(*CheckpointRetrySpec)(nil),       // 19: nexus.v1.CheckpointRetrySpec
-	(*SecurityRequirements)(nil),      // 20: nexus.v1.SecurityRequirements
-	(*Metadata)(nil),                  // 21: nexus.v1.Metadata
-	(*PortableWorkloadPlan)(nil),      // 22: nexus.v1.PortableWorkloadPlan
-	(*ExecutionHints)(nil),            // 23: nexus.v1.ExecutionHints
-	(*JobConfig)(nil),                 // 24: nexus.v1.JobConfig
-	(*InputDependency)(nil),           // 25: nexus.v1.InputDependency
-	(*ResultExpectations)(nil),        // 26: nexus.v1.ResultExpectations
-	(*AggregationOutput)(nil),         // 27: nexus.v1.AggregationOutput
-	(*CompatibilityRequirements)(nil), // 28: nexus.v1.CompatibilityRequirements
-	(*CheckpointPolicy)(nil),          // 29: nexus.v1.CheckpointPolicy
-	(*ExecutionConstraints)(nil),      // 30: nexus.v1.ExecutionConstraints
-	(*ValidationResult)(nil),          // 31: nexus.v1.ValidationResult
-	(*ValidationError)(nil),           // 32: nexus.v1.ValidationError
-	(*ValidationWarning)(nil),         // 33: nexus.v1.ValidationWarning
-	(*ValidationSummary)(nil),         // 34: nexus.v1.ValidationSummary
-	nil,                               // 35: nexus.v1.InputContract.SchemaEntry
-	nil,                               // 36: nexus.v1.OutputContract.SchemaEntry
-	nil,                               // 37: nexus.v1.PartitioningSpec.MetadataEntry
-	nil,                               // 38: nexus.v1.Metadata.AnnotationsEntry
-	nil,                               // 39: nexus.v1.ExecutionHints.PreferredRuntimePerTaskEntry
-	nil,                               // 40: nexus.v1.JobConfig.ConfigEntry
-	nil,                               // 41: nexus.v1.AggregationOutput.ConfigEntry
-	(*timestamppb.Timestamp)(nil),     // 42: google.protobuf.Timestamp
+	(*OutputArtifactReference)(nil),   // 12: nexus.v1.OutputArtifactReference
+	(*ExecutionRequirements)(nil),     // 13: nexus.v1.ExecutionRequirements
+	(*RuntimeDependency)(nil),         // 14: nexus.v1.RuntimeDependency
+	(*LibraryDependency)(nil),         // 15: nexus.v1.LibraryDependency
+	(*RuntimePreferences)(nil),        // 16: nexus.v1.RuntimePreferences
+	(*ResourceRequirements)(nil),      // 17: nexus.v1.ResourceRequirements
+	(*GPURequirements)(nil),           // 18: nexus.v1.GPURequirements
+	(*PartitioningSpec)(nil),          // 19: nexus.v1.PartitioningSpec
+	(*CheckpointRetrySpec)(nil),       // 20: nexus.v1.CheckpointRetrySpec
+	(*SecurityRequirements)(nil),      // 21: nexus.v1.SecurityRequirements
+	(*Metadata)(nil),                  // 22: nexus.v1.Metadata
+	(*PortableWorkloadPlan)(nil),      // 23: nexus.v1.PortableWorkloadPlan
+	(*ExecutionHints)(nil),            // 24: nexus.v1.ExecutionHints
+	(*JobConfig)(nil),                 // 25: nexus.v1.JobConfig
+	(*InputDependency)(nil),           // 26: nexus.v1.InputDependency
+	(*ResultExpectations)(nil),        // 27: nexus.v1.ResultExpectations
+	(*AggregationOutput)(nil),         // 28: nexus.v1.AggregationOutput
+	(*CompatibilityRequirements)(nil), // 29: nexus.v1.CompatibilityRequirements
+	(*CheckpointPolicy)(nil),          // 30: nexus.v1.CheckpointPolicy
+	(*ExecutionConstraints)(nil),      // 31: nexus.v1.ExecutionConstraints
+	(*ValidationResult)(nil),          // 32: nexus.v1.ValidationResult
+	(*ValidationError)(nil),           // 33: nexus.v1.ValidationError
+	(*ValidationWarning)(nil),         // 34: nexus.v1.ValidationWarning
+	(*ValidationSummary)(nil),         // 35: nexus.v1.ValidationSummary
+	nil,                               // 36: nexus.v1.InputContract.SchemaEntry
+	nil,                               // 37: nexus.v1.OutputContract.SchemaEntry
+	nil,                               // 38: nexus.v1.PartitioningSpec.MetadataEntry
+	nil,                               // 39: nexus.v1.Metadata.AnnotationsEntry
+	nil,                               // 40: nexus.v1.ExecutionHints.PreferredRuntimePerTaskEntry
+	nil,                               // 41: nexus.v1.JobConfig.ConfigEntry
+	nil,                               // 42: nexus.v1.AggregationOutput.ConfigEntry
+	(*timestamppb.Timestamp)(nil),     // 43: google.protobuf.Timestamp
 }
 var file_workload_proto_depIdxs = []int32{
 	8,  // 0: nexus.v1.PortableTaskSpec.input:type_name -> nexus.v1.InputContract
 	10, // 1: nexus.v1.PortableTaskSpec.output:type_name -> nexus.v1.OutputContract
-	12, // 2: nexus.v1.PortableTaskSpec.execution_requirements:type_name -> nexus.v1.ExecutionRequirements
-	15, // 3: nexus.v1.PortableTaskSpec.runtime_preferences:type_name -> nexus.v1.RuntimePreferences
-	16, // 4: nexus.v1.PortableTaskSpec.resource_requirements:type_name -> nexus.v1.ResourceRequirements
-	18, // 5: nexus.v1.PortableTaskSpec.partitioning:type_name -> nexus.v1.PartitioningSpec
-	19, // 6: nexus.v1.PortableTaskSpec.checkpoint_retry:type_name -> nexus.v1.CheckpointRetrySpec
-	20, // 7: nexus.v1.PortableTaskSpec.security:type_name -> nexus.v1.SecurityRequirements
-	21, // 8: nexus.v1.PortableTaskSpec.metadata:type_name -> nexus.v1.Metadata
-	35, // 9: nexus.v1.InputContract.schema:type_name -> nexus.v1.InputContract.SchemaEntry
+	13, // 2: nexus.v1.PortableTaskSpec.execution_requirements:type_name -> nexus.v1.ExecutionRequirements
+	16, // 3: nexus.v1.PortableTaskSpec.runtime_preferences:type_name -> nexus.v1.RuntimePreferences
+	17, // 4: nexus.v1.PortableTaskSpec.resource_requirements:type_name -> nexus.v1.ResourceRequirements
+	19, // 5: nexus.v1.PortableTaskSpec.partitioning:type_name -> nexus.v1.PartitioningSpec
+	20, // 6: nexus.v1.PortableTaskSpec.checkpoint_retry:type_name -> nexus.v1.CheckpointRetrySpec
+	21, // 7: nexus.v1.PortableTaskSpec.security:type_name -> nexus.v1.SecurityRequirements
+	22, // 8: nexus.v1.PortableTaskSpec.metadata:type_name -> nexus.v1.Metadata
+	36, // 9: nexus.v1.InputContract.schema:type_name -> nexus.v1.InputContract.SchemaEntry
 	9,  // 10: nexus.v1.InputContract.artifacts:type_name -> nexus.v1.InputArtifact
-	36, // 11: nexus.v1.OutputContract.schema:type_name -> nexus.v1.OutputContract.SchemaEntry
+	37, // 11: nexus.v1.OutputContract.schema:type_name -> nexus.v1.OutputContract.SchemaEntry
 	11, // 12: nexus.v1.OutputContract.artifacts:type_name -> nexus.v1.OutputArtifact
-	17, // 13: nexus.v1.ExecutionRequirements.gpu:type_name -> nexus.v1.GPURequirements
-	13, // 14: nexus.v1.ExecutionRequirements.runtime_dependencies:type_name -> nexus.v1.RuntimeDependency
-	14, // 15: nexus.v1.ExecutionRequirements.library_dependencies:type_name -> nexus.v1.LibraryDependency
-	20, // 16: nexus.v1.ExecutionRequirements.security:type_name -> nexus.v1.SecurityRequirements
-	17, // 17: nexus.v1.ResourceRequirements.gpu:type_name -> nexus.v1.GPURequirements
+	18, // 13: nexus.v1.ExecutionRequirements.gpu:type_name -> nexus.v1.GPURequirements
+	14, // 14: nexus.v1.ExecutionRequirements.runtime_dependencies:type_name -> nexus.v1.RuntimeDependency
+	15, // 15: nexus.v1.ExecutionRequirements.library_dependencies:type_name -> nexus.v1.LibraryDependency
+	21, // 16: nexus.v1.ExecutionRequirements.security:type_name -> nexus.v1.SecurityRequirements
+	18, // 17: nexus.v1.ResourceRequirements.gpu:type_name -> nexus.v1.GPURequirements
 	0,  // 18: nexus.v1.PartitioningSpec.scheme:type_name -> nexus.v1.PartitioningScheme
-	37, // 19: nexus.v1.PartitioningSpec.metadata:type_name -> nexus.v1.PartitioningSpec.MetadataEntry
+	38, // 19: nexus.v1.PartitioningSpec.metadata:type_name -> nexus.v1.PartitioningSpec.MetadataEntry
 	1,  // 20: nexus.v1.CheckpointRetrySpec.cancellation:type_name -> nexus.v1.CancellationBehavior
 	2,  // 21: nexus.v1.CheckpointRetrySpec.idempotency:type_name -> nexus.v1.IdempotencyLevel
 	3,  // 22: nexus.v1.CheckpointRetrySpec.reassignment:type_name -> nexus.v1.ReassignmentSafety
 	4,  // 23: nexus.v1.SecurityRequirements.required_trust:type_name -> nexus.v1.TrustLevel
 	4,  // 24: nexus.v1.SecurityRequirements.required_adapter_trust:type_name -> nexus.v1.TrustLevel
 	5,  // 25: nexus.v1.SecurityRequirements.isolation:type_name -> nexus.v1.IsolationLevel
-	38, // 26: nexus.v1.Metadata.annotations:type_name -> nexus.v1.Metadata.AnnotationsEntry
-	24, // 27: nexus.v1.PortableWorkloadPlan.job_config:type_name -> nexus.v1.JobConfig
+	39, // 26: nexus.v1.Metadata.annotations:type_name -> nexus.v1.Metadata.AnnotationsEntry
+	25, // 27: nexus.v1.PortableWorkloadPlan.job_config:type_name -> nexus.v1.JobConfig
 	7,  // 28: nexus.v1.PortableWorkloadPlan.tasks:type_name -> nexus.v1.PortableTaskSpec
-	25, // 29: nexus.v1.PortableWorkloadPlan.input_dependencies:type_name -> nexus.v1.InputDependency
-	26, // 30: nexus.v1.PortableWorkloadPlan.result_expectations:type_name -> nexus.v1.ResultExpectations
-	28, // 31: nexus.v1.PortableWorkloadPlan.compatibility_requirements:type_name -> nexus.v1.CompatibilityRequirements
-	29, // 32: nexus.v1.PortableWorkloadPlan.checkpoint_policy:type_name -> nexus.v1.CheckpointPolicy
-	30, // 33: nexus.v1.PortableWorkloadPlan.execution_constraints:type_name -> nexus.v1.ExecutionConstraints
-	21, // 34: nexus.v1.PortableWorkloadPlan.metadata:type_name -> nexus.v1.Metadata
-	42, // 35: nexus.v1.PortableWorkloadPlan.created_at:type_name -> google.protobuf.Timestamp
-	23, // 36: nexus.v1.PortableWorkloadPlan.execution_hints:type_name -> nexus.v1.ExecutionHints
-	39, // 37: nexus.v1.ExecutionHints.preferred_runtime_per_task:type_name -> nexus.v1.ExecutionHints.PreferredRuntimePerTaskEntry
-	40, // 38: nexus.v1.JobConfig.config:type_name -> nexus.v1.JobConfig.ConfigEntry
-	27, // 39: nexus.v1.ResultExpectations.aggregation_output:type_name -> nexus.v1.AggregationOutput
-	41, // 40: nexus.v1.AggregationOutput.config:type_name -> nexus.v1.AggregationOutput.ConfigEntry
-	42, // 41: nexus.v1.ExecutionConstraints.deadline:type_name -> google.protobuf.Timestamp
-	32, // 42: nexus.v1.ValidationResult.errors:type_name -> nexus.v1.ValidationError
-	33, // 43: nexus.v1.ValidationResult.warnings:type_name -> nexus.v1.ValidationWarning
-	34, // 44: nexus.v1.ValidationResult.summary:type_name -> nexus.v1.ValidationSummary
+	26, // 29: nexus.v1.PortableWorkloadPlan.input_dependencies:type_name -> nexus.v1.InputDependency
+	27, // 30: nexus.v1.PortableWorkloadPlan.result_expectations:type_name -> nexus.v1.ResultExpectations
+	29, // 31: nexus.v1.PortableWorkloadPlan.compatibility_requirements:type_name -> nexus.v1.CompatibilityRequirements
+	30, // 32: nexus.v1.PortableWorkloadPlan.checkpoint_policy:type_name -> nexus.v1.CheckpointPolicy
+	31, // 33: nexus.v1.PortableWorkloadPlan.execution_constraints:type_name -> nexus.v1.ExecutionConstraints
+	22, // 34: nexus.v1.PortableWorkloadPlan.metadata:type_name -> nexus.v1.Metadata
+	43, // 35: nexus.v1.PortableWorkloadPlan.created_at:type_name -> google.protobuf.Timestamp
+	24, // 36: nexus.v1.PortableWorkloadPlan.execution_hints:type_name -> nexus.v1.ExecutionHints
+	40, // 37: nexus.v1.ExecutionHints.preferred_runtime_per_task:type_name -> nexus.v1.ExecutionHints.PreferredRuntimePerTaskEntry
+	41, // 38: nexus.v1.JobConfig.config:type_name -> nexus.v1.JobConfig.ConfigEntry
+	28, // 39: nexus.v1.ResultExpectations.aggregation_output:type_name -> nexus.v1.AggregationOutput
+	42, // 40: nexus.v1.AggregationOutput.config:type_name -> nexus.v1.AggregationOutput.ConfigEntry
+	43, // 41: nexus.v1.ExecutionConstraints.deadline:type_name -> google.protobuf.Timestamp
+	33, // 42: nexus.v1.ValidationResult.errors:type_name -> nexus.v1.ValidationError
+	34, // 43: nexus.v1.ValidationResult.warnings:type_name -> nexus.v1.ValidationWarning
+	35, // 44: nexus.v1.ValidationResult.summary:type_name -> nexus.v1.ValidationSummary
 	6,  // 45: nexus.v1.ValidationError.severity:type_name -> nexus.v1.ValidationSeverity
 	46, // [46:46] is the sub-list for method output_type
 	46, // [46:46] is the sub-list for method input_type
@@ -3350,7 +3445,7 @@ func file_workload_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workload_proto_rawDesc), len(file_workload_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   35,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

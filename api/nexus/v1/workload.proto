@@ -104,6 +104,17 @@ message OutputArtifact {
   bool required = 5;                   // Workload fails if artifact not produced
 }
 
+// OutputArtifactReference references an uploaded output artifact.
+// Used in SubmitResultRequest to link task results to stored assets.
+message OutputArtifactReference {
+  string asset_id = 1;                 // Unique asset identifier (content-addressed or UUID)
+  string name = 2;                     // Human-readable artifact name
+  string sha256 = 3;                   // Actual content hash of uploaded file
+  int64 size_bytes = 4;                // Actual size in bytes
+  string content_type = 5;             // MIME type (e.g., "image/png", "video/mp4")
+  string storage_reference = 6;        // Storage location reference (path, URL, object key)
+}
+
 // ExecutionRequirements are hard constraints that must be satisfied for execution.
 message ExecutionRequirements {
   // Required execution capabilities (e.g., "avx2", "cuda_11", "vulkan")

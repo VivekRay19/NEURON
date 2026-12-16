@@ -25,6 +25,9 @@ type Config struct {
 	WorkerSuspectThreshold time.Duration
 	WorkerOfflineThreshold time.Duration
 
+	// Data directory for assets, databases, etc.
+	DataDir string
+
 	// Scheduling configuration
 	SchedulingPolicy      SchedulingPolicy
 	PriorityAgingInterval time.Duration // How often to age waiting jobs
@@ -53,6 +56,7 @@ func DefaultConfig() Config {
 		MaxRetries:             3,
 		WorkerSuspectThreshold: 10 * time.Second,
 		WorkerOfflineThreshold: 15 * time.Second,
+		DataDir:                "./data",
 		SchedulingPolicy:       SchedulingPolicyPriorityFIFO,
 		PriorityAgingInterval:  30 * time.Second,
 		DefaultShareWeight:     1,

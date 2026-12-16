@@ -207,6 +207,8 @@ message SubmitResultRequest {
   string lease_id = 3;
   bytes result = 4;
   int64 execution_time_ms = 5;
+  // Output artifact references for produced assets (M19+)
+  repeated OutputArtifactReference output_artifacts = 6;
 }
 
 message SubmitResultResponse {

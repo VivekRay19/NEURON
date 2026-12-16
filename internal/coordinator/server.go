@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net"
+	"path/filepath"
 	"sort"
 	"sync"
 	"time"
@@ -42,6 +43,7 @@ type Server struct {
 
 	adapterRegistry *adapter.AdapterRegistry
 	workloadRuntime *adapter.WorkloadRuntime
+	assetStore      *AssetStore
 
 	// Security components (M13)
 	enrollmentManager *security.EnrollmentManager
@@ -199,6 +201,15 @@ func (s *Server) Start() error {
 	if err := s.aggregator.LoadJobs(); err != nil {
 		return fmt.Errorf("load jobs: %w", err)
 	}
+
+	// Initialize asset store
+	assetRoot := filepath.Join(s.config.DataDir, "assets")
+	var err error
+	s.assetStore, err = NewAssetStore(assetRoot, s.db.DB, 10<<30) // 10 GB
+	if err != nil {
+		return fmt.Errorf("init asset store: %w", err)
+	}
+	s.assetStore.SetServer(s)
 
 	// Repair counters and finalize jobs whose tasks finished before a crash.
 	s.aggregator.ReconcileJobs()
@@ -834,6 +845,11 @@ func (s *Server) GetCACertificatePEM() []byte {
 		return s.enrollmentManager.GetCACertificatePEM()
 	}
 	return nil
+}
+
+// AssetStore returns the asset store for managing task artifacts.
+func (s *Server) AssetStore() *AssetStore {
+	return s.assetStore
 }
 
 // VerifyWorkerIdentity verifies a worker's certificate matches its registered identity.

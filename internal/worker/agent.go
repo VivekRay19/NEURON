@@ -33,6 +33,8 @@ type Agent struct {
 	client            v1.NexusClusterClient
 	executionRegistry *execution.ExecutorRegistry
 	heartbeat         *Heartbeat
+	assetCache        *adapter.AssetCache
+	assetManager      *WorkerAssetManager
 	mu                sync.Mutex
 	reconnectMu       sync.Mutex
 	running           bool
@@ -143,9 +145,26 @@ func NewAgent(config Config) *Agent {
 	// Update config with effective supported task types for registration and leasing
 	config.SupportedTaskTypes = effectiveSupportedTypes
 
+	// Create asset cache for input artifact caching
+	cacheDir := filepath.Join(os.TempDir(), "nexus-asset-cache")
+	assetCache, err := adapter.NewAssetCache(cacheDir, adapter.WithMaxAssetSize(10<<30))
+	if err != nil {
+		fmt.Printf("Warning: failed to create asset cache: %v\n", err)
+	}
+
+	// Create asset manager for coordinator transfers
+	tlsConfig := &TLSConfig{
+		CertFile: config.TLSCertFile,
+		KeyFile:  config.TLSKeyFile,
+		CAFile:   config.TLSCAFile,
+	}
+	assetManager := NewWorkerAssetManager(config.CoordinatorAddr, config.AuthToken, tlsConfig, assetCache)
+
 	return &Agent{
 		config:            config,
 		executionRegistry: executionRegistry,
+		assetCache:        assetCache,
+		assetManager:      assetManager,
 		activeTasks:       make(map[string]*ActiveTask),
 		activeLeases:      make(map[string]*ActiveLease),
 		slotsAvailable:    int32(config.MaxConcurrentTasks),
@@ -846,6 +865,46 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 			if execReq.PortableTaskSpec.CheckpointRetry != nil {
 				execReq.MaxRetries = execReq.PortableTaskSpec.CheckpointRetry.MaxRetries
 			}
+
+			// Download input artifacts if specified in portable task spec
+			if a.assetManager != nil && execReq.PortableTaskSpec.Input != nil && len(execReq.PortableTaskSpec.Input.Artifacts) > 0 {
+				// Convert adapter.InputArtifact to v1.InputArtifact
+				protoArtifacts := make([]*v1.InputArtifact, len(execReq.PortableTaskSpec.Input.Artifacts))
+				for i, a := range execReq.PortableTaskSpec.Input.Artifacts {
+					protoArtifacts[i] = &v1.InputArtifact{
+						Name:        a.Name,
+						Sha256:      a.SHA256,
+						SizeBytes:   a.SizeBytes,
+						ContentType: a.ContentType,
+						Required:    a.Required,
+					}
+				}
+
+				inputArtifacts, err := a.assetManager.DownloadInputAssets(taskCtx, resp.TaskId, resp.JobId, protoArtifacts)
+				if err != nil {
+					log.Error().
+						Err(err).
+						Str("task_id", resp.TaskId).
+						Msg("Failed to download input artifacts")
+
+					client, clientErr := a.getClient()
+					if clientErr == nil {
+						_, _ = client.ReportTaskFailure(a.authContext(ctx), &v1.ReportTaskFailureRequest{
+							WorkerId:     a.config.WorkerID,
+							TaskId:       resp.TaskId,
+							LeaseId:      resp.LeaseId,
+							ErrorMessage: fmt.Sprintf("Failed to download input artifacts: %v", err),
+							Retryable:    false,
+						})
+					}
+					return
+				}
+				execReq.InputArtifacts = inputArtifacts
+				log.Info().
+					Str("task_id", resp.TaskId).
+					Int("artifact_count", len(inputArtifacts)).
+					Msg("Downloaded input artifacts")
+			}
 		}
 
 		// Execute the task
@@ -881,6 +940,35 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 			return
 		}
 
+		// Upload output artifacts if any
+		var outputArtifactRefs []*v1.OutputArtifactReference
+		if a.assetManager != nil && len(result.OutputArtifacts) > 0 {
+			artifactRefs, err := a.assetManager.UploadOutputArtifacts(taskCtx, resp.TaskId, resp.LeaseId, result.OutputArtifacts)
+			if err != nil {
+				log.Error().
+					Err(err).
+					Str("task_id", resp.TaskId).
+					Msg("Failed to upload output artifacts")
+
+				client, clientErr := a.getClient()
+				if clientErr == nil {
+					_, _ = client.ReportTaskFailure(a.authContext(ctx), &v1.ReportTaskFailureRequest{
+						WorkerId:     a.config.WorkerID,
+						TaskId:       resp.TaskId,
+						LeaseId:      resp.LeaseId,
+						ErrorMessage: fmt.Sprintf("Failed to upload output artifacts: %v", err),
+						Retryable:    true,
+					})
+				}
+				return
+			}
+			outputArtifactRefs = artifactRefs
+			log.Info().
+				Str("task_id", resp.TaskId).
+				Int("artifact_count", len(outputArtifactRefs)).
+				Msg("Uploaded output artifacts")
+		}
+
 		client, err := a.getClient()
 		if err != nil {
 			log.Error().Err(err).Str("task_id", resp.TaskId).Msg("No coordinator connection to submit result")
@@ -892,6 +980,7 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 			LeaseId:         resp.LeaseId,
 			Result:          result.Result,
 			ExecutionTimeMs: executionTime,
+			OutputArtifacts: outputArtifactRefs,
 		})
 		if err != nil {
 			log.Error().Err(err).Str("task_id", resp.TaskId).Msg("Failed to submit result")

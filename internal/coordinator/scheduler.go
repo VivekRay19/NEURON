@@ -747,6 +747,32 @@ func (s *Scheduler) SubmitResult(ctx context.Context, req *v1.SubmitResultReques
 		return &v1.SubmitResultResponse{Accepted: false, Message: "Task ID mismatch"}, nil
 	}
 
+	// Verify output artifacts if present
+	if s.server.assetStore != nil && len(req.OutputArtifacts) > 0 {
+		for _, artifactRef := range req.OutputArtifacts {
+			if artifactRef == nil {
+				continue
+			}
+			// Verify the artifact was uploaded and is valid
+			if err := s.server.assetStore.VerifyAsset(artifactRef.AssetId); err != nil {
+				log.Warn().
+					Str("task_id", req.TaskId).
+					Str("asset_id", artifactRef.AssetId).
+					Err(err).
+					Msg("Output artifact verification failed")
+				return &v1.SubmitResultResponse{
+					Accepted: false,
+					Message:  fmt.Sprintf("Output artifact verification failed: %v", err),
+				}, nil
+			}
+			log.Debug().
+				Str("task_id", req.TaskId).
+				Str("asset_id", artifactRef.AssetId).
+				Str("name", artifactRef.Name).
+				Msg("Output artifact verified")
+		}
+	}
+
 	_, err = s.server.taskQueue.CompleteTask(req.TaskId, req.LeaseId, req.Result, req.ExecutionTimeMs)
 	if err != nil {
 		if errors.Is(err, ErrTaskAlreadyCompleted) {

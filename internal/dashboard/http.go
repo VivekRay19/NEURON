@@ -219,6 +219,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.handleWorkloadRoutes(w, r)
 			return
 		}
+		// Asset API routes
+		if strings.HasPrefix(r.URL.Path, "/api/assets") {
+			h.handleAssetRoutes(w, r)
+			return
+		}
+
 		// Check for job-specific routes
 		if len(r.URL.Path) > len("/api/jobs/") && r.URL.Path[:len("/api/jobs/")] == "/api/jobs/" {
 			h.handleJobRoutes(w, r)
@@ -1003,4 +1009,212 @@ func (h *Handler) handleSessions(w http.ResponseWriter, r *http.Request) {
 		h.sessionMgr.DeleteSession(req.SessionID)
 		writeJSON(w, map[string]string{"status": "revoked"})
 	}
+}
+
+// handleAssetRoutes handles asset upload and download routes.
+func (h *Handler) handleAssetRoutes(w http.ResponseWriter, r *http.Request) {
+	// Extract path after /api/assets
+	path := strings.TrimPrefix(r.URL.Path, "/api/assets")
+	path = strings.TrimPrefix(path, "/")
+
+	switch {
+	case path == "" && r.Method == http.MethodPost:
+		// POST /api/assets - upload asset
+		h.handleAssetUpload(w, r)
+	case path == "" && r.Method == http.MethodGet:
+		// GET /api/assets - list assets (with query params)
+		h.handleAssetList(w, r)
+	case strings.HasPrefix(path, "download/") && r.Method == http.MethodGet:
+		// GET /api/assets/download/{asset_id} - download asset
+		assetID := strings.TrimPrefix(path, "download/")
+		h.handleAssetDownload(w, r, assetID)
+	case strings.HasPrefix(path, "verify/") && r.Method == http.MethodPost:
+		// POST /api/assets/verify/{asset_id} - verify asset integrity
+		assetID := strings.TrimPrefix(path, "verify/")
+		h.handleAssetVerify(w, r, assetID)
+	default:
+		writeError(w, http.StatusNotFound, "Asset route not found")
+	}
+}
+
+// handleAssetUpload handles asset upload from workers.
+// Expected multipart/form-data with fields:
+// - task_id (required)
+// - lease_id (required)
+// - name (required)
+// - sha256 (optional, expected checksum)
+// - content_type (optional)
+// - size (optional, expected size)
+// - file (the file content)
+func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
+	if h.coord.AssetStore() == nil {
+		writeError(w, http.StatusServiceUnavailable, "Asset store not initialized")
+		return
+	}
+
+	// Parse multipart form with 100MB max memory
+	err := r.ParseMultipartForm(100 << 20)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Failed to parse multipart form: "+err.Error())
+		return
+	}
+
+	taskID := r.FormValue("task_id")
+	leaseID := r.FormValue("lease_id")
+	name := r.FormValue("name")
+	expectedSHA256 := r.FormValue("sha256")
+	contentType := r.FormValue("content_type")
+	expectedSizeStr := r.FormValue("size")
+
+	if taskID == "" || leaseID == "" || name == "" {
+		writeError(w, http.StatusBadRequest, "Missing required fields: task_id, lease_id, name")
+		return
+	}
+
+	var expectedSize int64
+	if expectedSizeStr != "" {
+		fmt.Sscanf(expectedSizeStr, "%d", &expectedSize)
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Missing file: "+err.Error())
+		return
+	}
+	defer file.Close()
+
+	if contentType == "" {
+		contentType = header.Header.Get("Content-Type")
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+
+	// Get worker ID from session or auth header
+	workerID := ""
+	if session := security.SessionFromContext(r.Context()); session != nil {
+		workerID = session.UserID // Using user ID as worker ID for now
+	}
+	if workerID == "" {
+		// Try to get from auth header
+		auth := r.Header.Get("Authorization")
+		if strings.HasPrefix(auth, "Bearer ") {
+			workerID = strings.TrimPrefix(auth, "Bearer ")
+		}
+	}
+	if workerID == "" {
+		workerID = "unknown"
+	}
+
+	record, err := h.coord.AssetStore().UploadAsset(r.Context(), workerID, taskID, leaseID, name, expectedSHA256, contentType, expectedSize, file)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Upload failed: "+err.Error())
+		return
+	}
+
+	writeJSON(w, map[string]any{
+		"asset_id":     record.AssetID,
+		"sha256":       record.SHA256,
+		"size_bytes":   record.SizeBytes,
+		"content_type": record.ContentType,
+		"status":       "uploaded",
+	})
+}
+
+// handleAssetDownload streams an asset file to the client.
+func (h *Handler) handleAssetDownload(w http.ResponseWriter, r *http.Request, assetID string) {
+	if h.coord.AssetStore() == nil {
+		writeError(w, http.StatusServiceUnavailable, "Asset store not initialized")
+		return
+	}
+
+	// Require authentication for downloads
+	if h.sessionMgr != nil {
+		_, err := h.sessionMgr.GetSessionFromRequest(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "Authentication required")
+			return
+		}
+	}
+
+	if err := h.coord.AssetStore().DownloadAsset(w, assetID); err != nil {
+		log.Error().Err(err).Str("asset_id", assetID).Msg("Asset download failed")
+	}
+}
+
+// handleAssetList lists assets with optional filtering.
+func (h *Handler) handleAssetList(w http.ResponseWriter, r *http.Request) {
+	if h.coord.AssetStore() == nil {
+		writeError(w, http.StatusServiceUnavailable, "Asset store not initialized")
+		return
+	}
+
+	// Require authentication
+	if h.sessionMgr != nil {
+		session, err := h.sessionMgr.GetSessionFromRequest(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "Authentication required")
+			return
+		}
+		_ = session
+	}
+
+	jobID := r.URL.Query().Get("job_id")
+	taskID := r.URL.Query().Get("task_id")
+
+	var assets []*coordinator.AssetRecord
+	var err error
+
+	if taskID != "" {
+		assets, err = h.coord.AssetStore().GetTaskAssets(taskID)
+	} else if jobID != "" {
+		assets, err = h.coord.AssetStore().GetJobAssets(jobID)
+	} else {
+		writeError(w, http.StatusBadRequest, "job_id or task_id query parameter required")
+		return
+	}
+
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	result := make([]map[string]any, len(assets))
+	for i, a := range assets {
+		result[i] = map[string]any{
+			"asset_id":         a.AssetID,
+			"sha256":           a.SHA256,
+			"size_bytes":       a.SizeBytes,
+			"content_type":     a.ContentType,
+			"job_id":           a.JobID,
+			"task_id":          a.TaskID,
+			"worker_id":        a.WorkerID,
+			"created_at":       a.CreatedAt.UnixMilli(),
+			"upload_completed": a.UploadCompleted,
+		}
+	}
+	writeJSON(w, result)
+}
+
+// handleAssetVerify verifies an asset's integrity.
+func (h *Handler) handleAssetVerify(w http.ResponseWriter, r *http.Request, assetID string) {
+	if h.coord.AssetStore() == nil {
+		writeError(w, http.StatusServiceUnavailable, "Asset store not initialized")
+		return
+	}
+
+	err := h.coord.AssetStore().VerifyAsset(assetID)
+	if err != nil {
+		writeJSON(w, map[string]any{
+			"asset_id": assetID,
+			"valid":    false,
+			"error":    err.Error(),
+		})
+		return
+	}
+
+	writeJSON(w, map[string]any{
+		"asset_id": assetID,
+		"valid":    true,
+	})
 }
