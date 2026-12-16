@@ -17,6 +17,9 @@ import (
 
 	"github.com/nexus/api/nexus/v1"
 	batchtext "github.com/nexus/examples/adapters/batch-text-analysis"
+	blender "github.com/nexus/examples/adapters/blender"
+	ffmpeg "github.com/nexus/examples/adapters/ffmpeg"
+	python "github.com/nexus/examples/adapters/python"
 	"github.com/nexus/internal/coordinator"
 	"github.com/nexus/internal/dashboard"
 	"github.com/nexus/internal/discovery"
@@ -196,6 +199,17 @@ func main() {
 	// section and /api/adapters endpoints have a working integration.
 	if err := coord.RegisterAdapter(batchtext.NewAdapter()); err != nil {
 		log.Fatal().Err(err).Msg("Failed to register example adapter")
+	}
+
+	// Register built-in runtime adapters for production workloads
+	if err := coord.RegisterAdapter(blender.NewAdapter()); err != nil {
+		log.Fatal().Err(err).Msg("Failed to register Blender adapter")
+	}
+	if err := coord.RegisterAdapter(ffmpeg.NewAdapter()); err != nil {
+		log.Fatal().Err(err).Msg("Failed to register FFmpeg adapter")
+	}
+	if err := coord.RegisterAdapter(python.NewAdapter()); err != nil {
+		log.Fatal().Err(err).Msg("Failed to register Python adapter")
 	}
 
 	// Start coordinator

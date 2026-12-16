@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -48,7 +52,7 @@ func (a *BlenderAdapter) OptionalCapabilities() []adapter.AdapterCapability {
 // Discover discovers available Blender workloads (scene files).
 func (a *BlenderAdapter) Discover(ctx context.Context, scope adapter.ApplicationScope) ([]adapter.DiscoveredWorkload, error) {
 	// Look for Blender executable
-	blenderPath, err := findBlenderExecutable()
+	blenderPath, err := FindBlenderExecutable()
 	if err != nil {
 		// Blender not found, return empty discovery
 		return []adapter.DiscoveredWorkload{}, nil
@@ -58,6 +62,9 @@ func (a *BlenderAdapter) Discover(ctx context.Context, scope adapter.Application
 	if err != nil {
 		version = "unknown"
 	}
+
+	// Detect available devices
+	devices, _ := detectBlenderDevices(blenderPath)
 
 	return []adapter.DiscoveredWorkload{
 		{
@@ -78,6 +85,7 @@ func (a *BlenderAdapter) Discover(ctx context.Context, scope adapter.Application
 				"blender_version":      version,
 				"render_engine":        "CYCLES",
 				"device_type":          "CPU",
+				"available_devices":    devices,
 				"frame_start":          1,
 				"frame_end":            100,
 				"frame_step":           1,
@@ -88,9 +96,10 @@ func (a *BlenderAdapter) Discover(ctx context.Context, scope adapter.Application
 				"color_mode":           "RGBA",
 			},
 			Metadata: adapter.Metadata{
-				"description":     "Distributed Blender rendering using frame-based distribution",
-				"blender_path":    blenderPath,
-				"blender_version": version,
+				"description":      "Distributed Blender rendering using frame-based distribution",
+				"blender_path":     blenderPath,
+				"blender_version":  version,
+				"available_devices": strings.Join(devices, ","),
 			},
 		},
 	}, nil
@@ -105,7 +114,7 @@ func (a *BlenderAdapter) Plan(ctx context.Context, request adapter.WorkloadReque
 	// Extract configuration
 	blenderPath, _ := request.Config["blender_path"].(string)
 	if blenderPath == "" {
-		blenderPath, _ = findBlenderExecutable()
+		blenderPath, _ = FindBlenderExecutable()
 		if blenderPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("blender executable not found")
 		}
@@ -385,19 +394,49 @@ type BlenderAggregatedOutput struct {
 	Frames            []map[string]any   `json:"frames"`
 }
 
-// findBlenderExecutable attempts to find the Blender executable on the system.
-func findBlenderExecutable() (string, error) {
-	// Common installation paths on Windows
-	paths := []string{
-		`C:\Program Files\Blender Foundation\Blender\blender.exe`,
-		`C:\Program Files\Blender Foundation\Blender 4.0\blender.exe`,
-		`C:\Program Files\Blender Foundation\Blender 3.6\blender.exe`,
-		`C:\Program Files\Blender Foundation\Blender 3.5\blender.exe`,
-		`C:\Program Files\Blender Foundation\Blender 3.4\blender.exe`,
-		`C:\Program Files\Blender Foundation\Blender 3.3\blender.exe`,
-		`C:\Program Files\Blender Foundation\Blender 3.2\blender.exe`,
-		`C:\Program Files\Blender Foundation\Blender 3.1\blender.exe`,
-		`C:\Program Files\Blender Foundation\Blender 3.0\blender.exe`,
+// FindBlenderExecutable attempts to find the Blender executable on the system.
+func FindBlenderExecutable() (string, error) {
+	var paths []string
+
+	switch runtime.GOOS {
+	case "windows":
+		paths = []string{
+			`C:\Program Files\Blender Foundation\Blender\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 4.2\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 4.1\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 4.0\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 3.6\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 3.5\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 3.4\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 3.3\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 3.2\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 3.1\blender.exe`,
+			`C:\Program Files\Blender Foundation\Blender 3.0\blender.exe`,
+			`C:\Users\%USERNAME%\AppData\Local\Programs\Blender Foundation\Blender\blender.exe`,
+		}
+	case "darwin":
+		paths = []string{
+			"/Applications/Blender.app/Contents/MacOS/Blender",
+			"/Applications/Blender 4.2.app/Contents/MacOS/Blender",
+			"/Applications/Blender 4.1.app/Contents/MacOS/Blender",
+			"/Applications/Blender 4.0.app/Contents/MacOS/Blender",
+			"/Applications/Blender 3.6.app/Contents/MacOS/Blender",
+			"/usr/local/bin/blender",
+			"/opt/homebrew/bin/blender",
+		}
+	default: // Linux
+		paths = []string{
+			"/usr/bin/blender",
+			"/usr/local/bin/blender",
+			"/snap/bin/blender",
+			"/opt/blender/blender",
+			"/home/$USER/blender/blender",
+		}
+	}
+
+	// Expand environment variables in paths
+	for i, path := range paths {
+		paths[i] = os.ExpandEnv(path)
 	}
 
 	for _, path := range paths {
@@ -407,11 +446,14 @@ func findBlenderExecutable() (string, error) {
 	}
 
 	// Check PATH
-	if path, err := findInPath("blender.exe"); err == nil {
-		return path, nil
+	names := []string{"blender"}
+	if runtime.GOOS == "windows" {
+		names = append(names, "blender.exe")
 	}
-	if path, err := findInPath("blender"); err == nil {
-		return path, nil
+	for _, name := range names {
+		if path, err := findInPath(name); err == nil {
+			return path, nil
+		}
 	}
 
 	return "", fmt.Errorf("Blender executable not found")
@@ -429,8 +471,77 @@ func findInPath(name string) (string, error) {
 }
 
 func getBlenderVersion(blenderPath string) (string, error) {
-	// In a real implementation, this would run `blender --version` and parse the output
-	return "4.0.0", nil
+	// Run `blender --version` and parse the output
+	// Blender outputs version info to stderr
+	cmd := exec.Command(blenderPath, "--version")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		// Blender often exits with non-zero even on --version, so we just log it
+		// and try to parse the output anyway
+	}
+
+	outputStr := string(output)
+	// Parse version from output like "Blender 4.2.1 (hash) ..."
+	re := regexp.MustCompile(`Blender\s+(\d+\.\d+\.\d+)`)
+	matches := re.FindStringSubmatch(outputStr)
+	if len(matches) >= 2 {
+		return matches[1], nil
+	}
+
+	// Fallback: try alternative pattern
+	re2 := regexp.MustCompile(`Blender\s+(\d+\.\d+)`)
+	matches2 := re2.FindStringSubmatch(outputStr)
+	if len(matches2) >= 2 {
+		return matches2[1], nil
+	}
+
+	return "unknown", nil
+}
+
+// detectBlenderDevices attempts to detect available rendering devices
+func detectBlenderDevices(blenderPath string) ([]string, error) {
+	// Run a Python script to detect available devices
+	// This is a simplified detection - in production, you'd use Blender's Python API
+	devices := []string{"CPU"}
+
+	// Try to detect CUDA
+	cmd := exec.Command(blenderPath, "-b", "-P", "-", "--")
+	cmd.Stdin = strings.NewReader(`
+import bpy
+import sys
+
+devices = []
+try:
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    prefs.refresh_devices()
+    for device in prefs.devices:
+        if device.type == 'CUDA':
+            devices.append('CUDA')
+        elif device.type == 'OPTIX':
+            devices.append('OPTIX')
+        elif device.type == 'HIP':
+            devices.append('HIP')
+        elif device.type == 'METAL':
+            devices.append('METAL')
+except:
+    pass
+
+print(','.join(devices))
+`)
+	output, err := cmd.CombinedOutput()
+	if err == nil {
+		outputStr := strings.TrimSpace(string(output))
+		if outputStr != "" {
+			for _, d := range strings.Split(outputStr, ",") {
+				d = strings.TrimSpace(d)
+				if d != "" && d != "CPU" {
+					devices = append(devices, d)
+				}
+			}
+		}
+	}
+
+	return devices, nil
 }
 
 func toInt(value any, fallback int) int {

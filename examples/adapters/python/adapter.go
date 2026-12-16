@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -50,7 +53,7 @@ func (a *PythonAdapter) OptionalCapabilities() []adapter.AdapterCapability {
 // Discover discovers available Python runtimes and workloads.
 func (a *PythonAdapter) Discover(ctx context.Context, scope adapter.ApplicationScope) ([]adapter.DiscoveredWorkload, error) {
 	// Look for Python executable
-	pythonPath, err := findPythonExecutable()
+	pythonPath, err := FindPythonExecutable()
 	if err != nil {
 		// Python not found, return empty discovery
 		return []adapter.DiscoveredWorkload{}, nil
@@ -242,7 +245,7 @@ func (a *PythonAdapter) planScript(ctx context.Context, request adapter.Workload
 	// Extract configuration
 	pythonPath, _ := request.Config["python_path"].(string)
 	if pythonPath == "" {
-		pythonPath, _ = findPythonExecutable()
+		pythonPath, _ = FindPythonExecutable()
 		if pythonPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("python executable not found")
 		}
@@ -369,7 +372,7 @@ func (a *PythonAdapter) planScript(ctx context.Context, request adapter.Workload
 func (a *PythonAdapter) planBatch(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
 	pythonPath, _ := request.Config["python_path"].(string)
 	if pythonPath == "" {
-		pythonPath, _ = findPythonExecutable()
+		pythonPath, _ = FindPythonExecutable()
 		if pythonPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("python executable not found")
 		}
@@ -528,7 +531,7 @@ func (a *PythonAdapter) planBatch(ctx context.Context, request adapter.WorkloadR
 func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
 	pythonPath, _ := request.Config["python_path"].(string)
 	if pythonPath == "" {
-		pythonPath, _ = findPythonExecutable()
+		pythonPath, _ = FindPythonExecutable()
 		if pythonPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("python executable not found")
 		}
@@ -680,7 +683,7 @@ func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.Wor
 func (a *PythonAdapter) planMLTrain(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
 	pythonPath, _ := request.Config["python_path"].(string)
 	if pythonPath == "" {
-		pythonPath, _ = findPythonExecutable()
+		pythonPath, _ = FindPythonExecutable()
 		if pythonPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("python executable not found")
 		}
@@ -860,7 +863,7 @@ func (a *PythonAdapter) planMLTrain(ctx context.Context, request adapter.Workloa
 func (a *PythonAdapter) planDataProcessing(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
 	pythonPath, _ := request.Config["python_path"].(string)
 	if pythonPath == "" {
-		pythonPath, _ = findPythonExecutable()
+		pythonPath, _ = FindPythonExecutable()
 		if pythonPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("python executable not found")
 		}
@@ -1446,8 +1449,8 @@ type PythonMLTrainAggregatedOutput struct {
 
 // --- Utility Functions ---
 
-// findPythonExecutable attempts to find the Python executable on the system.
-func findPythonExecutable() (string, error) {
+// FindPythonExecutable attempts to find the Python executable on the system.
+func FindPythonExecutable() (string, error) {
 	var paths []string
 
 	switch runtime.GOOS {
@@ -1536,27 +1539,68 @@ func findInPath(name string) (string, error) {
 }
 
 func getPythonVersion(pythonPath string) (string, error) {
-	// In a real implementation, this would run `python --version` and parse the output
-	return "3.12.0", nil
+	cmd := exec.Command(pythonPath, "--version")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		// Python --version outputs to stderr and exits with 0
+	}
+
+	outputStr := string(output)
+	// Parse version from output like "Python 3.12.0"
+	re := regexp.MustCompile(`Python\s+(\d+\.\d+\.\d+)`)
+	matches := re.FindStringSubmatch(outputStr)
+	if len(matches) >= 2 {
+		return matches[1], nil
+	}
+
+	// Fallback: try alternative pattern
+	re2 := regexp.MustCompile(`Python\s+(\d+\.\d+)`)
+	matches2 := re2.FindStringSubmatch(outputStr)
+	if len(matches2) >= 2 {
+		return matches2[1], nil
+	}
+
+	return "unknown", nil
 }
 
 func getPythonImplementation(pythonPath string) (string, error) {
-	// In a real implementation, this would run `python -c "import platform; print(platform.python_implementation())"`
-	return "CPython", nil
+	cmd := exec.Command(pythonPath, "-c", "import platform; print(platform.python_implementation())")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return "unknown", err
+	}
+	return strings.TrimSpace(string(output)), nil
 }
 
 func getPythonArch(pythonPath string) (string, error) {
-	// In a real implementation, this would run `python -c "import platform; print(platform.machine())"`
-	return runtime.GOARCH, nil
+	cmd := exec.Command(pythonPath, "-c", "import platform; print(platform.machine())")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return runtime.GOARCH, err
+	}
+	return strings.TrimSpace(string(output)), nil
 }
 
 func getInstalledPackages(pythonPath string) (map[string]string, error) {
-	// In a real implementation, this would run `python -m pip list --format=json` and parse the output
-	return map[string]string{
-		"numpy":        "1.26.0",
-		"pandas":       "2.1.0",
-		"scikit-learn": "1.3.0",
-	}, nil
+	cmd := exec.Command(pythonPath, "-m", "pip", "list", "--format=json")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get installed packages: %w", err)
+	}
+
+	var packages []struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal([]byte(output), &packages); err != nil {
+		return nil, fmt.Errorf("failed to parse pip list output: %w", err)
+	}
+
+	result := make(map[string]string)
+	for _, pkg := range packages {
+		result[strings.ToLower(pkg.Name)] = pkg.Version
+	}
+	return result, nil
 }
 
 func detectFrameworks(pythonPath string, packages map[string]string) map[string]string {
@@ -1620,22 +1664,79 @@ func detectHardwareCapabilities(pythonPath string, frameworks map[string]string)
 
 	// Check for CUDA availability via PyTorch
 	if _, ok := frameworks["torch"]; ok {
-		// In a real implementation, this would run `python -c "import torch; print(torch.cuda.is_available())"`
-		caps["cuda_available"] = false // Placeholder
-		caps["cuda_version"] = ""      // Placeholder
-		caps["gpu_count"] = 0          // Placeholder
-		caps["gpu_names"] = []string{} // Placeholder
+		cmd := exec.Command(pythonPath, "-c", "import torch; print(torch.cuda.is_available()); print(torch.version.cuda); print(torch.cuda.device_count()); print([torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())] if torch.cuda.is_available() else [])")
+		output, err := cmd.CombinedOutput()
+		if err == nil {
+			outputStr := strings.TrimSpace(string(output))
+			lines := strings.Split(outputStr, "\n")
+			if len(lines) >= 1 {
+				caps["cuda_available"] = strings.TrimSpace(lines[0]) == "True"
+			}
+			if len(lines) >= 2 {
+				caps["cuda_version"] = strings.TrimSpace(lines[1])
+			}
+			if len(lines) >= 3 {
+				if count, err := strconv.Atoi(strings.TrimSpace(lines[2])); err == nil {
+					caps["gpu_count"] = count
+				}
+			}
+			if len(lines) >= 4 {
+				// Parse GPU names list
+				gpuNamesStr := strings.TrimSpace(lines[3])
+				gpuNamesStr = strings.Trim(gpuNamesStr, "[]")
+				if gpuNamesStr != "" {
+					names := strings.Split(gpuNamesStr, ",")
+					var gpuNames []string
+					for _, n := range names {
+						n = strings.TrimSpace(n)
+						n = strings.Trim(n, "'\"")
+						if n != "" {
+							gpuNames = append(gpuNames, n)
+						}
+					}
+					caps["gpu_names"] = gpuNames
+				}
+			}
+			caps["gpu"] = caps["cuda_available"] == true
+		}
 	}
 
 	// Check for TensorFlow GPU
 	if _, ok := frameworks["tensorflow"]; ok {
-		// In a real implementation, this would check TF GPU devices
-		caps["tf_gpu_available"] = false // Placeholder
+		cmd := exec.Command(pythonPath, "-c", "import tensorflow as tf; gpus = tf.config.list_physical_devices('GPU'); print(len(gpus)); print([gpu.name for gpu in gpus])")
+		output, err := cmd.CombinedOutput()
+		if err == nil {
+			outputStr := strings.TrimSpace(string(output))
+			lines := strings.Split(outputStr, "\n")
+			if len(lines) >= 1 {
+				if count, err := strconv.Atoi(strings.TrimSpace(lines[0])); err == nil {
+					caps["tf_gpu_count"] = count
+					caps["tf_gpu_available"] = count > 0
+				}
+			}
+			if len(lines) >= 2 {
+				caps["tf_gpu_names"] = strings.TrimSpace(lines[1])
+			}
+		}
 	}
 
 	// Check for ONNX Runtime GPU
 	if _, ok := frameworks["onnxruntime"]; ok {
-		caps["onnx_gpu_available"] = false // Placeholder
+		cmd := exec.Command(pythonPath, "-c", "import onnxruntime as ort; providers = ort.get_available_providers(); print('CUDAExecutionProvider' in providers); print('TensorrtExecutionProvider' in providers); print(providers)")
+		output, err := cmd.CombinedOutput()
+		if err == nil {
+			outputStr := strings.TrimSpace(string(output))
+			lines := strings.Split(outputStr, "\n")
+			if len(lines) >= 1 {
+				caps["onnx_cuda_available"] = strings.TrimSpace(lines[0]) == "True"
+			}
+			if len(lines) >= 2 {
+				caps["onnx_tensorrt_available"] = strings.TrimSpace(lines[1]) == "True"
+			}
+			if len(lines) >= 3 {
+				caps["onnx_providers"] = strings.TrimSpace(lines[2])
+			}
+		}
 	}
 
 	return caps

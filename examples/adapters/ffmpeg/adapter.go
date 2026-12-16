@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -48,13 +52,13 @@ func (a *FFmpegAdapter) OptionalCapabilities() []adapter.AdapterCapability {
 // Discover discovers available FFmpeg workloads (media files).
 func (a *FFmpegAdapter) Discover(ctx context.Context, scope adapter.ApplicationScope) ([]adapter.DiscoveredWorkload, error) {
 	// Look for FFmpeg executable
-	ffmpegPath, err := findFFmpegExecutable()
+	ffmpegPath, err := FindFFmpegExecutable()
 	if err != nil {
 		// FFmpeg not found, return empty discovery
 		return []adapter.DiscoveredWorkload{}, nil
 	}
 
-	ffprobePath, _ := findFFprobeExecutable()
+	ffprobePath, _ := FindFFprobeExecutable()
 	version, _ := getFFmpegVersion(ffmpegPath)
 	ffprobeVersion, _ := getFFprobeVersion(ffprobePath)
 
@@ -189,7 +193,7 @@ func (a *FFmpegAdapter) planTranscode(ctx context.Context, request adapter.Workl
 	// Extract configuration
 	ffmpegPath, _ := request.Config["ffmpeg_path"].(string)
 	if ffmpegPath == "" {
-		ffmpegPath, _ = findFFmpegExecutable()
+		ffmpegPath, _ = FindFFmpegExecutable()
 		if ffmpegPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("ffmpeg executable not found")
 		}
@@ -336,7 +340,7 @@ func (a *FFmpegAdapter) planVideoSegment(ctx context.Context, request adapter.Wo
 	// Extract configuration
 	ffmpegPath, _ := request.Config["ffmpeg_path"].(string)
 	if ffmpegPath == "" {
-		ffmpegPath, _ = findFFmpegExecutable()
+		ffmpegPath, _ = FindFFmpegExecutable()
 		if ffmpegPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("ffmpeg executable not found")
 		}
@@ -344,7 +348,7 @@ func (a *FFmpegAdapter) planVideoSegment(ctx context.Context, request adapter.Wo
 
 	ffprobePath, _ := request.Config["ffprobe_path"].(string)
 	if ffprobePath == "" {
-		ffprobePath, _ = findFFprobeExecutable()
+		ffprobePath, _ = FindFFprobeExecutable()
 	}
 
 	inputFile, _ := request.Config["input_file"].(string)
@@ -546,7 +550,7 @@ func (a *FFmpegAdapter) planAudioProcess(ctx context.Context, request adapter.Wo
 	// Extract configuration
 	ffmpegPath, _ := request.Config["ffmpeg_path"].(string)
 	if ffmpegPath == "" {
-		ffmpegPath, _ = findFFmpegExecutable()
+		ffmpegPath, _ = FindFFmpegExecutable()
 		if ffmpegPath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("ffmpeg executable not found")
 		}
@@ -674,7 +678,7 @@ func (a *FFmpegAdapter) planAudioProcess(ctx context.Context, request adapter.Wo
 func (a *FFmpegAdapter) planProbe(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
 	ffprobePath, _ := request.Config["ffprobe_path"].(string)
 	if ffprobePath == "" {
-		ffprobePath, _ = findFFprobeExecutable()
+		ffprobePath, _ = FindFFprobeExecutable()
 		if ffprobePath == "" {
 			return adapter.WorkloadPlan{}, fmt.Errorf("ffprobe executable not found")
 		}
@@ -1214,17 +1218,37 @@ type FFmpegStreamInfo struct {
 
 // --- Utility Functions ---
 
-// findFFmpegExecutable attempts to find the FFmpeg executable on the system.
-func findFFmpegExecutable() (string, error) {
-	// Common installation paths on Windows
-	paths := []string{
-		`C:\Program Files\FFmpeg\bin\ffmpeg.exe`,
-		`C:\Program Files\FFmpeg\bin\ffmpeg.exe`,
-		`C:\ffmpeg\bin\ffmpeg.exe`,
-		`C:\ffmpeg\ffmpeg.exe`,
-		`C:\ffmpeg-6.0-full_build\bin\ffmpeg.exe`,
-		`C:\ffmpeg-6.0-essentials_build\bin\ffmpeg.exe`,
-		`C:\ffmpeg-5.1-full_build\bin\ffmpeg.exe`,
+// FindFFmpegExecutable attempts to find the FFmpeg executable on the system.
+func FindFFmpegExecutable() (string, error) {
+	var paths []string
+
+	switch runtime.GOOS {
+	case "windows":
+		paths = []string{
+			`C:\Program Files\FFmpeg\bin\ffmpeg.exe`,
+			`C:\ffmpeg\bin\ffmpeg.exe`,
+			`C:\ffmpeg\ffmpeg.exe`,
+			`C:\ffmpeg-6.0-full_build\bin\ffmpeg.exe`,
+			`C:\ffmpeg-6.0-essentials_build\bin\ffmpeg.exe`,
+			`C:\ffmpeg-5.1-full_build\bin\ffmpeg.exe`,
+		}
+	case "darwin":
+		paths = []string{
+			"/usr/local/bin/ffmpeg",
+			"/opt/homebrew/bin/ffmpeg",
+			"/usr/bin/ffmpeg",
+		}
+	default: // Linux
+		paths = []string{
+			"/usr/bin/ffmpeg",
+			"/usr/local/bin/ffmpeg",
+			"/snap/bin/ffmpeg",
+		}
+	}
+
+	// Expand environment variables in paths
+	for i, path := range paths {
+		paths[i] = os.ExpandEnv(path)
 	}
 
 	for _, path := range paths {
@@ -1234,26 +1258,50 @@ func findFFmpegExecutable() (string, error) {
 	}
 
 	// Check PATH
-	if path, err := findInPath("ffmpeg.exe"); err == nil {
-		return path, nil
+	names := []string{"ffmpeg"}
+	if runtime.GOOS == "windows" {
+		names = append(names, "ffmpeg.exe")
 	}
-	if path, err := findInPath("ffmpeg"); err == nil {
-		return path, nil
+	for _, name := range names {
+		if path, err := findInPath(name); err == nil {
+			return path, nil
+		}
 	}
 
 	return "", fmt.Errorf("FFmpeg executable not found")
 }
 
-// findFFprobeExecutable attempts to find the FFprobe executable on the system.
-func findFFprobeExecutable() (string, error) {
-	paths := []string{
-		`C:\Program Files\FFmpeg\bin\ffprobe.exe`,
-		`C:\Program Files\FFmpeg\bin\ffprobe.exe`,
-		`C:\ffmpeg\bin\ffprobe.exe`,
-		`C:\ffmpeg\ffprobe.exe`,
-		`C:\ffmpeg-6.0-full_build\bin\ffprobe.exe`,
-		`C:\ffmpeg-6.0-essentials_build\bin\ffprobe.exe`,
-		`C:\ffmpeg-5.1-full_build\bin\ffprobe.exe`,
+// FindFFprobeExecutable attempts to find the FFprobe executable on the system.
+func FindFFprobeExecutable() (string, error) {
+	var paths []string
+
+	switch runtime.GOOS {
+	case "windows":
+		paths = []string{
+			`C:\Program Files\FFmpeg\bin\ffprobe.exe`,
+			`C:\ffmpeg\bin\ffprobe.exe`,
+			`C:\ffmpeg\ffprobe.exe`,
+			`C:\ffmpeg-6.0-full_build\bin\ffprobe.exe`,
+			`C:\ffmpeg-6.0-essentials_build\bin\ffprobe.exe`,
+			`C:\ffmpeg-5.1-full_build\bin\ffprobe.exe`,
+		}
+	case "darwin":
+		paths = []string{
+			"/usr/local/bin/ffprobe",
+			"/opt/homebrew/bin/ffprobe",
+			"/usr/bin/ffprobe",
+		}
+	default: // Linux
+		paths = []string{
+			"/usr/bin/ffprobe",
+			"/usr/local/bin/ffprobe",
+			"/snap/bin/ffprobe",
+		}
+	}
+
+	// Expand environment variables in paths
+	for i, path := range paths {
+		paths[i] = os.ExpandEnv(path)
 	}
 
 	for _, path := range paths {
@@ -1262,11 +1310,15 @@ func findFFprobeExecutable() (string, error) {
 		}
 	}
 
-	if path, err := findInPath("ffprobe.exe"); err == nil {
-		return path, nil
+	// Check PATH
+	names := []string{"ffprobe"}
+	if runtime.GOOS == "windows" {
+		names = append(names, "ffprobe.exe")
 	}
-	if path, err := findInPath("ffprobe"); err == nil {
-		return path, nil
+	for _, name := range names {
+		if path, err := findInPath(name); err == nil {
+			return path, nil
+		}
 	}
 
 	return "", fmt.Errorf("FFprobe executable not found")
@@ -1284,79 +1336,154 @@ func findInPath(name string) (string, error) {
 }
 
 func getFFmpegVersion(ffmpegPath string) (string, error) {
-	// In a real implementation, this would run `ffmpeg -version` and parse the output
-	return "6.0", nil
+	cmd := exec.Command(ffmpegPath, "-version")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		// ffmpeg -version often exits with non-zero, parse output anyway
+	}
+
+	outputStr := string(output)
+	// Parse version from output like "ffmpeg version 6.0 ..."
+	re := regexp.MustCompile(`ffmpeg version (\d+\.\d+\.\d+)`)
+	matches := re.FindStringSubmatch(outputStr)
+	if len(matches) >= 2 {
+		return matches[1], nil
+	}
+
+	// Fallback: try alternative pattern
+	re2 := regexp.MustCompile(`ffmpeg version (\d+\.\d+)`)
+	matches2 := re2.FindStringSubmatch(outputStr)
+	if len(matches2) >= 2 {
+		return matches2[1], nil
+	}
+
+	return "unknown", nil
 }
 
 func getFFprobeVersion(ffprobePath string) (string, error) {
-	return "6.0", nil
+	cmd := exec.Command(ffprobePath, "-version")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		// ffprobe -version often exits with non-zero
+	}
+
+	outputStr := string(output)
+	re := regexp.MustCompile(`ffprobe version (\d+\.\d+\.\d+)`)
+	matches := re.FindStringSubmatch(outputStr)
+	if len(matches) >= 2 {
+		return matches[1], nil
+	}
+
+	re2 := regexp.MustCompile(`ffprobe version (\d+\.\d+)`)
+	matches2 := re2.FindStringSubmatch(outputStr)
+	if len(matches2) >= 2 {
+		return matches2[1], nil
+	}
+
+	return "unknown", nil
 }
 
 func getAvailableEncoders(ffmpegPath string) ([]string, error) {
-	// In a real implementation, this would run `ffmpeg -encoders` and parse the output
-	return []string{"libx264", "libx265", "libvpx-vp9", "libaom-av1", "h264_nvenc", "hevc_nvenc"}, nil
+	cmd := exec.Command(ffmpegPath, "-encoders")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get encoders: %w", err)
+	}
+
+	outputStr := string(output)
+	var encoders []string
+	// Parse encoder list (lines starting with " V" or " A" for video/audio)
+	lines := strings.Split(outputStr, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, " V") || strings.HasPrefix(line, " A") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				encoders = append(encoders, parts[1])
+			}
+		}
+	}
+	return encoders, nil
 }
 
 func getAvailableDecoders(ffmpegPath string) ([]string, error) {
-	return []string{"h264", "hevc", "vp9", "av1", "aac", "mp3", "opus"}, nil
+	cmd := exec.Command(ffmpegPath, "-decoders")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get decoders: %w", err)
+	}
+
+	outputStr := string(output)
+	var decoders []string
+	lines := strings.Split(outputStr, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, " V") || strings.HasPrefix(line, " A") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				decoders = append(decoders, parts[1])
+			}
+		}
+	}
+	return decoders, nil
 }
 
 func getAvailableFilters(ffmpegPath string) ([]string, error) {
-	return []string{"scale", "overlay", "drawtext", "fade", "crop", "rotate", "hflip", "vflip"}, nil
+	cmd := exec.Command(ffmpegPath, "-filters")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get filters: %w", err)
+	}
+
+	outputStr := string(output)
+	var filters []string
+	lines := strings.Split(outputStr, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "  ") && len(line) > 2 {
+			// Filter lines typically start with two spaces
+			parts := strings.Fields(line)
+			if len(parts) >= 1 {
+				filters = append(filters, parts[0])
+			}
+		}
+	}
+	return filters, nil
 }
 
 func getHardwareAcceleration(ffmpegPath string) ([]string, error) {
-	return []string{"cuda", "nvenc", "qsv", "vaapi", "amf", "videotoolbox"}, nil
+	cmd := exec.Command(ffmpegPath, "-hwaccels")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get hwaccels: %w", err)
+	}
+
+	outputStr := string(output)
+	var hwAccels []string
+	lines := strings.Split(outputStr, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line != "" && !strings.HasPrefix(line, "Hardware") {
+			hwAccels = append(hwAccels, line)
+		}
+	}
+	return hwAccels, nil
 }
 
 // probeMediaInfo uses ffprobe to get media information.
 func probeMediaInfo(ffprobePath, inputFile string) (*FFmpegProbeResult, error) {
-	// In a real implementation, this would run ffprobe and parse JSON output
-	// For now, return mock data
-	return &FFmpegProbeResult{
-		Format: FFmpegFormatInfo{
-			Filename:       "test.mp4",
-			FormatName:     "mov,mp4,m4a,3gp,3g2,mj2",
-			FormatLongName: "QuickTime / MOV",
-			Duration:       120.5,
-			Size:           1024 * 1024 * 50,
-			Bitrate:        3500000,
-			ProbeScore:     100,
-		},
-		Streams: []FFmpegStreamInfo{
-			{
-				Index:         0,
-				CodecName:     "h264",
-				CodecLongName: "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
-				CodecType:     "video",
-				Width:         1920,
-				Height:        1080,
-				PixFmt:        "yuv420p",
-				FieldOrder:    "progressive",
-				AvgFrameRate:  "30000/1001",
-				RFrameRate:    "30000/1001",
-				TimeBase:      "1/90000",
-				StartPts:      0,
-				Duration:      120.5,
-				Bitrate:       3000000,
-				SampleRate:    0,
-				Channels:      0,
-			},
-			{
-				Index:         1,
-				CodecName:     "aac",
-				CodecLongName: "AAC (Advanced Audio Coding)",
-				CodecType:     "audio",
-				SampleRate:    48000,
-				Channels:      2,
-				ChannelLayout: "stereo",
-				BitsPerSample: 16,
-				Duration:      120.5,
-				Bitrate:       128000,
-				TimeBase:      "1/48000",
-			},
-		},
-	}, nil
+	cmd := exec.Command(ffprobePath, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", inputFile)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("ffprobe failed: %w", err)
+	}
+
+	var result FFmpegProbeResult
+	if err := json.Unmarshal(output, &result); err != nil {
+		return nil, fmt.Errorf("failed to parse ffprobe output: %w", err)
+	}
+
+	return &result, nil
 }
 
 func toFloat(value any, fallback float64) float64 {
