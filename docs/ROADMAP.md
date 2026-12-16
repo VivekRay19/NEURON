@@ -538,3 +538,64 @@
 ---
 
 ## Next Actions Priority\n\n1. **M6 Physical Validation** — Complete LAN tests with 4 laptops\n2. **M19 Native Application Integrations** — Blender, FFmpeg, Python, IDE adapters\n3. **M20 Distributed Image/3D Rendering** — Blender tile/frame/sample rendering\n4. **M21 Distributed Video Rendering** — FFmpeg frame distribution, assembly, encoding\n5. **M22 Distributed AI Workloads** — Independent inference, model management, feasibility\n
+---
+
+### M24: Zero-CLI Desktop Experience ðŸŸ¡ PLANNED
+
+**Objective:** Make NEXUS accessible to non-technical users through a fully guided desktop experience. Everyday Host and Worker management should not require manual PowerShell commands, command-line tokens, or manual background-process management.
+
+**Scope:**
+- **First-Launch Experience**: Welcome screen with role selection (Host / Worker / Both), guided initial setup, clear role explanations
+- **Host Setup**: Guided coordinator setup, network interface selection, automatic configuration, cluster initialization, secure worker pairing with QR codes
+- **Worker Setup**: Automatic coordinator discovery (mDNS), manual fallback entry, secure pairing and mTLS enrollment, host approval workflow, runtime capability discovery, resource configuration
+- **Background Process Management**: Automatic coordinator/worker launch, health monitoring, safe termination, crash recovery with auto-restart, optional Windows startup integration
+- **Cluster Management**: Host/Worker dashboards, resource limits, pause/resume, connection recovery, network troubleshooting
+- **Installation & Packaging**: Single NSIS installer, WebView2 bootstrapper, VC++ redistributable handling, upgrade/uninstall support, firewall rule guidance
+- **Security & Recovery**: Secure pairing (128-bit codes, 10-min TTL), host approval, DPAPI-encrypted credentials, network error recovery, diagnostic export without secrets
+
+**Existing Foundation (M6, M11, M14, M19):**
+- Welcome screen and role selection (M14 Onboarding.tsx)
+- Coordinator/Worker setup wizards (M6)
+- mDNS discovery (M11)
+- Host/Worker process management (M11 ProcessManager)
+- Host Worker local participation (M11)
+- Runtime capability discovery (M19 AppDiscoveryService)
+- Adapter registration (M12/M19)
+- Secure pairing/mTLS (M13)
+- Runtime UI for Blender/FFmpeg/Python (M19.8 Runtimes.tsx)
+
+**Architecture:**
+- Process supervision model with health monitoring (5s interval), crash detection, auto-restart (max 3 retries, exponential backoff)
+- State persistence: Config (%APPDATA%\NEXUS\config.json), Certs (%APPDATA%\NEXUS\certs\ DPAPI-encrypted), Logs (%LOCALAPPDATA%\NEXUS\logs\), DB (%APPDATA%\NEXUS\nexus.db)
+- Windows startup integration via Run key (optional, minimized to tray)
+- Firewall handling: detection, one-click rule creation (Admin), connection test
+- Recovery: network disconnect â†’ exponential backoff reconnect â†’ queue flush; process crash â†’ auto-restart â†’ worker reconnect; coordinator restart â†’ DB reconcile â†’ resume scheduling
+
+**Acceptance Criteria:**
+- Non-technical user chooses Host/Worker/Both on first launch
+- Host setup completes through GUI (no CLI)
+- Worker discovers or manually connects to Host through GUI
+- Pairing code + QR works; manual entry fallback works
+- Host approval workflow works (approve/deny)
+- Coordinator/Worker processes managed by app (start/stop/restart)
+- Process health shown; crash â†’ auto-restart â†’ workers reconnect
+- Normal daily operations require zero PowerShell
+- Installer creates shortcuts, uninstalls cleanly, preserves data
+- Firewall rule creation works (Admin)
+- Network error â†’ auto-reconnect â†’ queue flush
+- Diagnostic export contains no secrets
+
+**Dependencies**: M6, M11, M13, M14, M19 (all complete)
+**Risk**: Medium (WebView2 bootstrapper, code signing, firewall Admin requirement)
+**Est. Effort**: ~8 weeks (5 phases)
+
+---
+
+## Next Actions Priority
+
+1. **M6 Physical Validation** â€” Complete LAN tests with 4 laptops
+2. **M19 Native Application Integrations** â€” Blender, FFmpeg, Python, IDE adapters
+3. **M20 Distributed Image/3D Rendering** â€” Blender tile/frame/sample rendering
+4. **M21 Distributed Video Rendering** â€” FFmpeg frame distribution, assembly, encoding
+5. **M22 Distributed AI Workloads** â€” Independent inference, model management, feasibility
+6. **M24 Zero-CLI Desktop Experience** â€” Guided setup, process management, installer
