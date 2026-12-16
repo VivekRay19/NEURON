@@ -21,6 +21,7 @@ import {
   Zap,
   Brain,
   Network,
+  Cpu,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
@@ -30,6 +31,7 @@ const navigation = [
   { name: 'Cluster', href: '/cluster', icon: Server },
   { name: 'Computers', href: '/computers', icon: Monitor },
   { name: 'Jobs', href: '/jobs', icon: Briefcase },
+  { name: 'Runtimes', href: '/runtimes', icon: Cpu },
   { name: 'Adapters', href: '/adapters', icon: Shield },
   { name: 'Applications', href: '/applications', icon: Zap },
   { name: 'Workload Intelligence', href: '/workload-intelligence', icon: Brain },

@@ -9,9 +9,12 @@ import {
   ToggleLeft,
   ToggleRight,
 } from 'lucide-react'
+import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
 
 export function Adapters() {
+  const { GetAdapters } = useAppStore()
+  
   const [allAdapters, setAllAdapters] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -28,52 +31,10 @@ export function Adapters() {
     else setLoading(true)
 
     try {
-      // Mock data
-      const mockAdapters = [
-        {
-          id: 'com.nexus.example.batch-text-analysis',
-          name: 'Batch Text Analysis',
-          version: '1.0.0',
-          description: 'Analyzes text files for word counts, character frequencies, and line counts',
-          publisher: 'NEXUS Team',
-          enabled: true,
-          supports_discovery: true,
-          supports_aggregation: true,
-          supports_checkpointing: false,
-          supported_workload_types: ['batch-text-analysis'],
-          required_capabilities: ['submit_workloads', 'read_input_assets', 'remote_execution', 'request_cpu', 'request_memory'],
-          registered_at: Date.now() - 86400000,
-        },
-        {
-          id: 'com.nexus.builtin.monte-carlo-pi',
-          name: 'Monte Carlo Pi',
-          version: '1.0.0',
-          description: 'Parallel Pi estimation using Monte Carlo method with checkpointing',
-          publisher: 'NEXUS Team',
-          enabled: true,
-          supports_discovery: false,
-          supports_aggregation: true,
-          supports_checkpointing: true,
-          supported_workload_types: ['monte_carlo_pi'],
-          required_capabilities: ['submit_workloads', 'remote_execution', 'request_cpu', 'request_memory'],
-          registered_at: Date.now() - 172800000,
-        },
-        {
-          id: 'com.nexus.builtin.mandelbrot',
-          name: 'Mandelbrot Renderer',
-          version: '1.0.0',
-          description: 'Distributed Mandelbrot set rendering with tile-based parallelization',
-          publisher: 'NEXUS Team',
-          enabled: true,
-          supports_discovery: false,
-          supports_aggregation: true,
-          supports_checkpointing: false,
-          supported_workload_types: ['mandelbrot'],
-          required_capabilities: ['submit_workloads', 'remote_execution', 'request_cpu', 'request_memory'],
-          registered_at: Date.now() - 172800000,
-        },
-      ]
-      setAllAdapters(mockAdapters)
+      const adapters = await GetAdapters()
+      if (adapters) {
+        setAllAdapters(adapters)
+      }
     } catch (error) {
       console.error('Failed to load adapters:', error)
     } finally {
@@ -170,7 +131,7 @@ export function Adapters() {
               <p className="text-sm text-surface-600 dark:text-surface-400 line-clamp-2">{adapter.description}</p>
 
               <div className="flex flex-wrap gap-2">
-                {adapter.supported_workload_types.map((type: string) => (
+                {adapter.supportedWorkloadTypes.map((type: string) => (
                   <span key={type} className="badge badge-info">{type}</span>
                 ))}
               </div>
@@ -194,27 +155,27 @@ export function Adapters() {
               <div className="flex items-center justify-between text-sm">
                 <span className="text-surface-500">Capabilities</span>
                 <div className="flex flex-wrap gap-1">
-                  {adapter.required_capabilities.map((cap: string) => (
+                  {adapter.requiredCapabilities.map((cap: string) => (
                     <span key={cap} className="badge badge-info text-xs">{cap}</span>
                   ))}
                 </div>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-surface-500">Supports Discovery</span>
-                <span className={cn('badge', adapter.supports_discovery ? 'badge-success' : 'badge-neutral')}>
-                  {adapter.supports_discovery ? 'Yes' : 'No'}
+                <span className={cn('badge', adapter.supportsDiscovery ? 'badge-success' : 'badge-neutral')}>
+                  {adapter.supportsDiscovery ? 'Yes' : 'No'}
                 </span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-surface-500">Supports Aggregation</span>
-                <span className={cn('badge', adapter.supports_aggregation ? 'badge-success' : 'badge-neutral')}>
-                  {adapter.supports_aggregation ? 'Yes' : 'No'}
+                <span className={cn('badge', adapter.supportsAggregation ? 'badge-success' : 'badge-neutral')}>
+                  {adapter.supportsAggregation ? 'Yes' : 'No'}
                 </span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-surface-500">Checkpointing</span>
-                <span className={cn('badge', adapter.supports_checkpointing ? 'badge-success' : 'badge-neutral')}>
-                  {adapter.supports_checkpointing ? 'Yes' : 'No'}
+                <span className={cn('badge', adapter.supportsCheckpointing ? 'badge-success' : 'badge-neutral')}>
+                  {adapter.supportsCheckpointing ? 'Yes' : 'No'}
                 </span>
               </div>
             </div>
