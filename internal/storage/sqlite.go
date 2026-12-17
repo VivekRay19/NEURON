@@ -145,6 +145,21 @@ func (db *DB) Migrate() error {
 		`ALTER TABLE tasks ADD COLUMN checkpoint_updated_at INTEGER;`,
 		// M19: Task metadata (portable task specs, etc.)
 		`ALTER TABLE tasks ADD COLUMN metadata_json TEXT;`,
+		// M19: Task output artifacts
+		`CREATE TABLE IF NOT EXISTS task_artifacts (
+			artifact_id TEXT PRIMARY KEY,
+			task_id TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
+			job_id TEXT NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE,
+			name TEXT NOT NULL,
+			sha256 TEXT NOT NULL,
+			size_bytes INTEGER NOT NULL,
+			content_type TEXT,
+			created_at INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_task_artifacts_task_id ON task_artifacts(task_id);
+		CREATE INDEX IF NOT EXISTS idx_task_artifacts_job_id ON task_artifacts(job_id);
+		CREATE INDEX IF NOT EXISTS idx_task_artifacts_sha256 ON task_artifacts(sha256);
+		`,
 
 		// M17: Worker capability reporting
 		`ALTER TABLE workers ADD COLUMN total_memory_bytes INTEGER NOT NULL DEFAULT 0;`,

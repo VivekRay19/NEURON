@@ -624,7 +624,7 @@ func (q *TaskQueue) SaveCheckpoint(taskID string, data []byte, version int32, se
 
 // CompleteTask marks a task as completed with a result. The returned task is a
 // snapshot that is safe to use after the call.
-func (q *TaskQueue) CompleteTask(taskID, leaseID string, result []byte, executionTimeMs int64) (*Task, error) {
+func (q *TaskQueue) CompleteTask(taskID, leaseID string, result []byte, executionTimeMs int64, outputArtifacts []*v1.OutputArtifactReference) (*Task, error) {
 	q.mu.Lock()
 
 	task, ok := q.tasks[taskID]
@@ -645,6 +645,7 @@ func (q *TaskQueue) CompleteTask(taskID, leaseID string, result []byte, executio
 		return copyTask(task), ErrLeaseMismatch
 	}
 
+	jobID := task.JobID
 	previousLeaseID := task.LeaseID
 	task.Status = TaskStatusCompleted
 	task.Result = append([]byte(nil), result...)
@@ -659,6 +660,32 @@ func (q *TaskQueue) CompleteTask(taskID, leaseID string, result []byte, executio
 
 	if err != nil {
 		return snapshot, err
+	}
+
+	// Persist output artifacts if provided
+	if q.server.assetStore != nil && len(outputArtifacts) > 0 {
+		for _, artifactRef := range outputArtifacts {
+			if artifactRef == nil {
+				continue
+			}
+			// Verify the artifact exists and belongs to this task/lease
+			if err := q.server.assetStore.VerifyAssetOwnership(artifactRef.AssetId, taskID, leaseID); err != nil {
+				log.Warn().
+					Str("task_id", taskID).
+					Str("asset_id", artifactRef.AssetId).
+					Err(err).
+					Msg("Output artifact ownership verification failed during completion")
+				continue
+			}
+			if err := q.server.assetStore.PersistTaskOutputArtifact(taskID, jobID, artifactRef); err != nil {
+				log.Error().
+					Str("task_id", taskID).
+					Str("asset_id", artifactRef.AssetId).
+					Err(err).
+					Msg("Failed to persist output artifact")
+				continue
+			}
+		}
 	}
 
 	q.server.leaseManager.ReleaseLease(previousLeaseID)

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nexus/api/nexus/v1"
 	"github.com/rs/zerolog/log"
 )
 
@@ -560,7 +561,40 @@ func (s *AssetStore) VerifyAssetOwnership(assetID, taskID, leaseID string) error
 	return nil
 }
 
-// CleanupOrphanedAssets removes assets from expired leases that were never completed.
+// PersistTaskOutputArtifact persists an output artifact reference for a completed task.
+func (s *AssetStore) PersistTaskOutputArtifact(taskID, jobID string, artifactRef *v1.OutputArtifactReference) error {
+	if artifactRef == nil {
+		return nil
+	}
+	// Verify the asset exists and belongs to this task (lease verification done by caller)
+	record, err := s.GetAsset(artifactRef.AssetId)
+	if err != nil {
+		return err
+	}
+	if !record.UploadCompleted {
+		return errors.New("asset upload not completed")
+	}
+	if record.TaskID != "" && record.TaskID != taskID {
+		return fmt.Errorf("asset belongs to task %s, not %s", record.TaskID, taskID)
+	}
+
+	// Insert into task_artifacts table
+	query := `
+		INSERT INTO task_artifacts (artifact_id, task_id, job_id, name, sha256, size_bytes, content_type, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`
+	_, err = s.db.Exec(query,
+		artifactRef.AssetId,
+		taskID,
+		jobID,
+		artifactRef.Name,
+		artifactRef.Sha256,
+		artifactRef.SizeBytes,
+		artifactRef.ContentType,
+		time.Now().UnixMilli(),
+	)
+	return err
+}
 func (s *AssetStore) CleanupOrphanedAssets(maxAge time.Duration) (int, error) {
 	cutoff := time.Now().Add(-maxAge)
 	query := `

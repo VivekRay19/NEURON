@@ -786,7 +786,7 @@ func (s *Scheduler) SubmitResult(ctx context.Context, req *v1.SubmitResultReques
 		}
 	}
 
-	_, err = s.server.taskQueue.CompleteTask(req.TaskId, req.LeaseId, req.Result, req.ExecutionTimeMs)
+	_, err = s.server.taskQueue.CompleteTask(req.TaskId, req.LeaseId, req.Result, req.ExecutionTimeMs, req.OutputArtifacts)
 	if err != nil {
 		if errors.Is(err, ErrTaskAlreadyCompleted) {
 			return &v1.SubmitResultResponse{Accepted: true, Message: "Result already recorded"}, nil
