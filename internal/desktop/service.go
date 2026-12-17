@@ -399,13 +399,34 @@ func (s *Service) SubmitWorkload(request SubmitWorkloadRequest) (string, error) 
 		}
 	}
 
+	// Prepare config with input assets if provided
+	config := request.Config
+	if config == nil {
+		config = make(map[string]any)
+	}
+	if len(request.InputAssets) > 0 {
+		// Convert input assets to a format the adapter can use
+		inputAssets := make([]map[string]any, len(request.InputAssets))
+		for i, asset := range request.InputAssets {
+			inputAssets[i] = map[string]any{
+				"asset_id":      asset.AssetID,
+				"sha256":        asset.SHA256,
+				"size_bytes":    asset.SizeBytes,
+				"content_type":  asset.ContentType,
+				"original_name": asset.OriginalName,
+				"name":          asset.Name,
+			}
+		}
+		config["_input_assets"] = inputAssets
+	}
+
 	adapterReq := adapter.WorkloadRequest{
 		WorkloadID:           request.WorkloadID,
 		AdapterID:            request.AdapterID,
 		WorkloadType:         request.WorkloadType,
 		Priority:             request.Priority,
 		ShareWeight:          request.ShareWeight,
-		Config:               request.Config,
+		Config:               config,
 		ExecutionConstraints: execConstraints,
 		Metadata:             request.Metadata,
 		CreatedAt:            time.Now(),

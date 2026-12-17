@@ -34,7 +34,8 @@ type TLSConfig struct {
 // WorkerAssetManager handles asset download/upload for the worker.
 type WorkerAssetManager struct {
 	assetServiceURL string
-	authToken       string
+	authToken       string // Shared cluster token (for initial registration)
+	credential      string // Per-worker credential (for subsequent requests)
 	tlsConfig       *tls.Config
 	cache           *adapter.AssetCache
 	httpClient      *http.Client
@@ -99,6 +100,11 @@ func NewWorkerAssetManager(assetServiceURL, authToken string, tlsConfig *TLSConf
 		cache:           cache,
 		httpClient:      client,
 	}
+}
+
+// SetCredential sets the per-worker credential for authenticated requests.
+func (m *WorkerAssetManager) SetCredential(credential string) {
+	m.credential = credential
 }
 
 // DownloadInputAssets downloads all input assets for a task.
@@ -179,7 +185,11 @@ func (m *WorkerAssetManager) downloadAsset(ctx context.Context, taskID, jobID st
 		return "", fmt.Errorf("create download request: %w", err)
 	}
 
-	req.Header.Set("Authorization", "Bearer "+m.authToken)
+	token := m.authToken
+	if m.credential != "" {
+		token = m.credential
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
 
 	resp, err := m.httpClient.Do(req)
 	if err != nil {
@@ -399,7 +409,11 @@ func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, n
 		return nil, fmt.Errorf("create upload request: %w", err)
 	}
 
-	req.Header.Set("Authorization", "Bearer "+m.authToken)
+	token := m.authToken
+	if m.credential != "" {
+		token = m.credential
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
 	resp, err := m.httpClient.Do(req)
@@ -432,8 +446,7 @@ func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, n
 
 	assetID := respData.AssetID
 	if assetID == "" {
-		// Fallback to SHA256 if asset_id not in response
-		assetID = sha256Sum
+		return nil, fmt.Errorf("upload response missing asset_id")
 	}
 
 	return &v1.OutputArtifactReference{

@@ -211,6 +211,13 @@ func (s *Server) Start() error {
 	}
 	s.assetStore.SetServer(s)
 
+	// Initialize asset cache for workload runtime (shares storage root with asset store)
+	assetCache, err := adapter.NewAssetCache(assetRoot)
+	if err != nil {
+		return fmt.Errorf("init asset cache: %w", err)
+	}
+	s.workloadRuntime.SetAssetCache(assetCache)
+
 	// Repair counters and finalize jobs whose tasks finished before a crash.
 	s.aggregator.ReconcileJobs()
 
@@ -865,7 +872,7 @@ func (s *Server) GetJobOutputs(jobID string) ([]*AssetRecord, error) {
 	if s.assetStore == nil {
 		return nil, fmt.Errorf("asset store not initialized")
 	}
-	return s.assetStore.GetJobAssets(jobID)
+	return s.assetStore.GetJobOutputArtifacts(jobID)
 }
 
 // GetTaskOutputs returns all output artifacts for a task.
@@ -873,7 +880,7 @@ func (s *Server) GetTaskOutputs(taskID string) ([]*AssetRecord, error) {
 	if s.assetStore == nil {
 		return nil, fmt.Errorf("asset store not initialized")
 	}
-	return s.assetStore.GetTaskAssets(taskID)
+	return s.assetStore.GetTaskOutputArtifacts(taskID)
 }
 
 // Config returns the server configuration.

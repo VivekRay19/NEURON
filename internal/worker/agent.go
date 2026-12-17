@@ -279,7 +279,11 @@ func (a *Agent) connect(ctx context.Context) error {
 
 	dialCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	dialCtx = metadata.AppendToOutgoingContext(dialCtx, "authorization", "Bearer "+a.config.AuthToken)
+	token := a.config.AuthToken
+	if a.config.Credential != "" {
+		token = a.config.Credential
+	}
+	dialCtx = metadata.AppendToOutgoingContext(dialCtx, "authorization", "Bearer "+token)
 
 	opts := a.config.GetDialOptions()
 	opts = append(opts, grpc.WithBlock())
@@ -314,8 +318,13 @@ func (a *Agent) getClient() (v1.NexusClusterClient, error) {
 }
 
 // authContext returns a context with the auth token in metadata.
+// Uses per-worker credential if available, otherwise falls back to shared AuthToken.
 func (a *Agent) authContext(ctx context.Context) context.Context {
-	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+a.config.AuthToken)
+	token := a.config.AuthToken
+	if a.config.Credential != "" {
+		token = a.config.Credential
+	}
+	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token)
 }
 
 // register registers the worker with the coordinator.
@@ -392,6 +401,16 @@ func (a *Agent) register(ctx context.Context) error {
 
 	if !resp.Success {
 		return fmt.Errorf("registration rejected: %s", resp.Message)
+	}
+
+	// Store per-worker credential for subsequent requests
+	if resp.Credential != "" {
+		a.config.Credential = resp.Credential
+		// Update asset manager with new credential
+		if a.assetManager != nil {
+			a.assetManager.SetCredential(resp.Credential)
+		}
+		log.Info().Str("worker_id", resp.WorkerId).Msg("Received per-worker credential")
 	}
 
 	log.Info().

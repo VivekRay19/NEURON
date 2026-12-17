@@ -1129,15 +1129,18 @@ func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate auth token
+	// Validate worker credential
 	auth := r.Header.Get("Authorization")
 	if !strings.HasPrefix(auth, "Bearer ") {
 		writeError(w, http.StatusUnauthorized, "Missing or invalid Authorization header")
 		return
 	}
-	providedToken := strings.TrimPrefix(auth, "Bearer ")
-	if providedToken != h.coord.Config().AuthToken {
-		writeError(w, http.StatusUnauthorized, "Invalid authentication token")
+	providedCredential := strings.TrimPrefix(auth, "Bearer ")
+
+	// Look up worker by credential
+	workerID, ok := h.coord.WorkerRegistry().GetWorkerIDByCredential(providedCredential)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Invalid worker credential")
 		return
 	}
 
@@ -1147,6 +1150,8 @@ func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Failed to parse multipart form: "+err.Error())
 		return
 	}
+
+
 
 	taskID := r.FormValue("task_id")
 	leaseID := r.FormValue("lease_id")
@@ -1179,13 +1184,16 @@ func (h *Handler) handleAssetUpload(w http.ResponseWriter, r *http.Request) {
 		contentType = "application/octet-stream"
 	}
 
-	// Get worker ID from lease
+	// Get worker ID from lease and verify it matches the authenticated worker
 	lease, ok := h.coord.LeaseManager().GetLease(leaseID)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "Lease not found: "+leaseID)
 		return
 	}
-	workerID := lease.WorkerID
+	if lease.WorkerID != workerID {
+		writeError(w, http.StatusForbidden, "Lease belongs to different worker")
+		return
+	}
 
 	// Verify lease belongs to this task
 	if lease.TaskID != taskID {
@@ -1326,11 +1334,11 @@ func (h *Handler) handleAssetDownload(w http.ResponseWriter, r *http.Request, as
 		}
 	}
 	if !authenticated {
-		// Try worker Bearer token authentication
+		// Try worker Bearer token authentication (per-worker credential)
 		auth := r.Header.Get("Authorization")
 		if strings.HasPrefix(auth, "Bearer ") {
-			providedToken := strings.TrimPrefix(auth, "Bearer ")
-			if providedToken == h.coord.Config().AuthToken {
+			providedCredential := strings.TrimPrefix(auth, "Bearer ")
+			if _, ok := h.coord.WorkerRegistry().GetWorkerIDByCredential(providedCredential); ok {
 				authenticated = true
 			}
 		}
@@ -1361,11 +1369,11 @@ func (h *Handler) handleAssetList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !authenticated {
-		// Try worker Bearer token authentication
+		// Try worker Bearer token authentication (per-worker credential)
 		auth := r.Header.Get("Authorization")
 		if strings.HasPrefix(auth, "Bearer ") {
-			providedToken := strings.TrimPrefix(auth, "Bearer ")
-			if providedToken == h.coord.Config().AuthToken {
+			providedCredential := strings.TrimPrefix(auth, "Bearer ")
+			if _, ok := h.coord.WorkerRegistry().GetWorkerIDByCredential(providedCredential); ok {
 				authenticated = true
 			}
 		}

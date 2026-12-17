@@ -1515,6 +1515,28 @@ export namespace desktop {
 		    return a;
 		}
 	}
+	export class InputAssetReference {
+	    asset_id: string;
+	    sha256: string;
+	    size_bytes: number;
+	    content_type: string;
+	    original_name: string;
+	    name?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new InputAssetReference(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.asset_id = source["asset_id"];
+	        this.sha256 = source["sha256"];
+	        this.size_bytes = source["size_bytes"];
+	        this.content_type = source["content_type"];
+	        this.original_name = source["original_name"];
+	        this.name = source["name"];
+	    }
+	}
 	export class JobDTO {
 	    job_id: string;
 	    job_type: string;
@@ -1957,6 +1979,7 @@ export namespace desktop {
 	    config?: Record<string, any>;
 	    execution_constraints?: ExecutionConstraintsDTO;
 	    metadata?: Record<string, string>;
+	    input_assets?: InputAssetReference[];
 	
 	    static createFrom(source: any = {}) {
 	        return new SubmitWorkloadRequest(source);
@@ -1972,6 +1995,7 @@ export namespace desktop {
 	        this.config = source["config"];
 	        this.execution_constraints = this.convertValues(source["execution_constraints"], ExecutionConstraintsDTO);
 	        this.metadata = source["metadata"];
+	        this.input_assets = this.convertValues(source["input_assets"], InputAssetReference);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

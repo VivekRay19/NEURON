@@ -428,6 +428,16 @@ type SubmitJobConfig struct {
 	AdditionalConfig     map[string]any           `json:"additional_config,omitempty"`
 }
 
+// InputAssetReference represents a staged input asset reference for workload submission
+type InputAssetReference struct {
+	AssetID     string `json:"asset_id"`
+	SHA256      string `json:"sha256"`
+	SizeBytes   int64  `json:"size_bytes"`
+	ContentType string `json:"content_type"`
+	OriginalName string `json:"original_name"`
+	Name        string `json:"name,omitempty"`
+}
+
 // SubmitWorkloadRequest represents a workload submission request through the adapter runtime
 type SubmitWorkloadRequest struct {
 	WorkloadID           string                   `json:"workload_id,omitempty"`
@@ -438,6 +448,7 @@ type SubmitWorkloadRequest struct {
 	Config               map[string]any           `json:"config,omitempty"`
 	ExecutionConstraints *ExecutionConstraintsDTO `json:"execution_constraints,omitempty"`
 	Metadata             map[string]string        `json:"metadata,omitempty"`
+	InputAssets          []InputAssetReference    `json:"input_assets,omitempty"`
 }
 
 // SubmitJobResponse represents a job submission response

@@ -2,9 +2,12 @@ package coordinator
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	mrand "math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -54,6 +57,8 @@ type Worker struct {
 	AdapterCapabilities    []*v1.AdapterCapability
 	// Runtime capabilities (M19+)
 	RuntimeCapabilities []*v1.RuntimeCapability
+	// Per-worker credential for authentication (M19+)
+	Credential string
 	mu                  sync.RWMutex
 }
 
@@ -241,6 +246,25 @@ func (w *Worker) reconcileReservationsLocked(activeLeaseIDs map[string]bool) {
 	// when a task is leased. The heartbeat just reports what's active.
 }
 
+// generateWorkerCredential generates a cryptographically random credential for a worker.
+func generateWorkerCredential() string {
+	bytes := make([]byte, 32)
+	if _, err := rand.Read(bytes); err != nil {
+		// Fallback to timestamp-based if crypto/rand fails
+		return fmt.Sprintf("worker-%d-%s", time.Now().UnixNano(), randomCredentialString(16))
+	}
+	return hex.EncodeToString(bytes)
+}
+
+func randomCredentialString(n int) string {
+	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = letters[mrand.Int64()%int64(len(letters))]
+	}
+	return string(b)
+}
+
 // WorkerRegistry manages worker registration and health monitoring.
 type WorkerRegistry struct {
 	workers map[string]*Worker
@@ -275,6 +299,8 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 
 	if !exists {
 		fmt.Printf("RegisterWorker: worker=%s max_concurrent_tasks=%d available_slots=%d\n", req.WorkerId, req.MaxConcurrentTasks, req.MaxConcurrentTasks)
+		// Generate per-worker credential
+		credential := generateWorkerCredential()
 		worker = &Worker{
 			ID:                     req.WorkerId,
 			Hostname:               req.Hostname,
@@ -298,6 +324,7 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 			SupportedWorkloadTypes: req.SupportedWorkloadTypes,
 			AdapterCapabilities:    req.AdapterCapabilities,
 			RuntimeCapabilities:    req.RuntimeCapabilities,
+			Credential:             credential,
 		}
 		worker.availableSlots.Store(req.MaxConcurrentTasks)
 		fmt.Printf("RegisterWorker: worker=%s created with AvailableSlots=%d\n", req.WorkerId, req.MaxConcurrentTasks)
@@ -373,9 +400,10 @@ func (r *WorkerRegistry) RegisterWorker(ctx context.Context, req *v1.RegisterWor
 	r.server.RecordActivity("worker", "info", fmt.Sprintf("Worker %s joined the cluster", req.WorkerId))
 
 	return &v1.RegisterWorkerResponse{
-		Success:  true,
-		Message:  "Registration successful",
-		WorkerId: req.WorkerId,
+		Success:    true,
+		Message:    "Registration successful",
+		WorkerId:   req.WorkerId,
+		Credential: worker.Credential,
 	}, nil
 }
 
@@ -533,6 +561,21 @@ func (r *WorkerRegistry) GetWorker(workerID string) (*Worker, bool) {
 	defer r.mu.RUnlock()
 	worker, ok := r.workers[workerID]
 	return worker, ok
+}
+
+// GetWorkerIDByCredential returns the worker ID for a given credential.
+func (r *WorkerRegistry) GetWorkerIDByCredential(credential string) (string, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for id, worker := range r.workers {
+		worker.mu.RLock()
+		if worker.Credential == credential {
+			worker.mu.RUnlock()
+			return id, true
+		}
+		worker.mu.RUnlock()
+	}
+	return "", false
 }
 
 // GetAllWorkers returns all workers.

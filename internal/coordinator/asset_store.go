@@ -457,6 +457,106 @@ func (s *AssetStore) GetJobAssets(jobID string) ([]*AssetRecord, error) {
 	return assets, rows.Err()
 }
 
+// GetTaskOutputArtifacts retrieves accepted output artifacts for a task from task_artifacts table.
+func (s *AssetStore) GetTaskOutputArtifacts(taskID string) ([]*AssetRecord, error) {
+	query := `
+		SELECT ta.artifact_id, ta.sha256, ta.size_bytes, ta.content_type, ta.name, ta.task_id, ta.job_id, ta.created_at,
+		       a.storage_path, a.upload_completed
+		FROM task_artifacts ta
+		LEFT JOIN assets a ON a.asset_id = ta.artifact_id
+		WHERE ta.task_id = ?
+	`
+	rows, err := s.db.Query(query, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var assets []*AssetRecord
+	for rows.Next() {
+		var asset AssetRecord
+		var storagePath sql.NullString
+		var uploadCompleted sql.NullBool
+		var createdAt int64
+		err := rows.Scan(
+			&asset.AssetID,
+			&asset.SHA256,
+			&asset.SizeBytes,
+			&asset.ContentType,
+			&asset.OriginalName,
+			&asset.TaskID,
+			&asset.JobID,
+			&createdAt,
+			&storagePath,
+			&uploadCompleted,
+		)
+		if err != nil {
+			return nil, err
+		}
+		asset.CreatedAt = time.UnixMilli(createdAt)
+		if storagePath.Valid {
+			asset.StoragePath = storagePath.String
+		}
+		if uploadCompleted.Valid {
+			asset.UploadCompleted = uploadCompleted.Bool
+		} else {
+			asset.UploadCompleted = true // Assume completed if in task_artifacts
+		}
+		assets = append(assets, &asset)
+	}
+	return assets, rows.Err()
+}
+
+// GetJobOutputArtifacts retrieves accepted output artifacts for a job from task_artifacts table.
+func (s *AssetStore) GetJobOutputArtifacts(jobID string) ([]*AssetRecord, error) {
+	query := `
+		SELECT ta.artifact_id, ta.sha256, ta.size_bytes, ta.content_type, ta.name, ta.task_id, ta.job_id, ta.created_at,
+		       a.storage_path, a.upload_completed
+		FROM task_artifacts ta
+		LEFT JOIN assets a ON a.asset_id = ta.artifact_id
+		WHERE ta.job_id = ?
+	`
+	rows, err := s.db.Query(query, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var assets []*AssetRecord
+	for rows.Next() {
+		var asset AssetRecord
+		var storagePath sql.NullString
+		var uploadCompleted sql.NullBool
+		var createdAt int64
+		err := rows.Scan(
+			&asset.AssetID,
+			&asset.SHA256,
+			&asset.SizeBytes,
+			&asset.ContentType,
+			&asset.OriginalName,
+			&asset.TaskID,
+			&asset.JobID,
+			&createdAt,
+			&storagePath,
+			&uploadCompleted,
+		)
+		if err != nil {
+			return nil, err
+		}
+		asset.CreatedAt = time.UnixMilli(createdAt)
+		if storagePath.Valid {
+			asset.StoragePath = storagePath.String
+		}
+		if uploadCompleted.Valid {
+			asset.UploadCompleted = uploadCompleted.Bool
+		} else {
+			asset.UploadCompleted = true
+		}
+		assets = append(assets, &asset)
+	}
+	return assets, rows.Err()
+}
+
 // DownloadAsset streams an asset file to the response writer.
 // Accepts either a logical asset ID or a SHA256 hash.
 func (s *AssetStore) DownloadAsset(w http.ResponseWriter, assetIDOrSHA256 string) error {

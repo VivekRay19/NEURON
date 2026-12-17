@@ -2,8 +2,10 @@ package adapter
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -239,6 +241,12 @@ func (r *WorkloadRuntime) SubmitWorkload(ctx context.Context, request WorkloadRe
 	if err := r.invokeValidate(ctx, applicationAdapter, plan); err != nil {
 		r.fail(record, fmt.Errorf("adapter rejected plan: %w", err))
 		return "", fmt.Errorf("adapter rejected plan: %w", err)
+	}
+
+	// Merge host-provided input assets into plan's InputDependencies
+	if err := r.mergeHostInputAssets(&plan, request); err != nil {
+		r.fail(record, fmt.Errorf("failed to merge host input assets: %w", err))
+		return "", fmt.Errorf("failed to merge host input assets: %w", err)
 	}
 
 	resolved, err := r.resolveInputs(ctx, plan)
@@ -515,6 +523,92 @@ func (r *WorkloadRuntime) resolveInputs(ctx context.Context, plan WorkloadPlan) 
 		resolved[name] = path
 	}
 	return resolved, nil
+}
+
+// mergeHostInputAssets merges host-provided input assets from the request config
+// into the plan's InputDependencies. Host assets are expected in request.Config["_input_assets"]
+// as a slice of maps with asset_id, sha256, size_bytes, content_type, original_name, name.
+func (r *WorkloadRuntime) mergeHostInputAssets(plan *WorkloadPlan, request WorkloadRequest) error {
+	inputAssetsRaw, ok := request.Config["_input_assets"]
+	if !ok {
+		return nil
+	}
+
+	inputAssetsList, ok := inputAssetsRaw.([]any)
+	if !ok {
+		return fmt.Errorf("_input_assets must be a list")
+	}
+
+	// Convert existing InputDependencies to a map by SHA256 for deduplication
+	existingBySHA256 := make(map[string]InputDependency)
+	for _, dep := range plan.InputDependencies {
+		existingBySHA256[dep.SHA256] = dep
+	}
+
+	for _, assetRaw := range inputAssetsList {
+		assetMap, ok := assetRaw.(map[string]any)
+		if !ok {
+			continue
+		}
+
+		sha256 := getStringFromMap(assetMap, "sha256")
+		if sha256 == "" {
+			continue // Skip assets without SHA256
+		}
+
+		// If adapter already has this SHA256, keep the adapter's version (it may have more context)
+		if _, exists := existingBySHA256[sha256]; exists {
+			continue
+		}
+
+		name := getStringFromMap(assetMap, "name")
+		if name == "" {
+			name = getStringFromMap(assetMap, "original_name")
+		}
+		if name == "" {
+			name = sha256[:16]
+		}
+
+		sizeBytes := getInt64FromMap(assetMap, "size_bytes")
+		contentType := getStringFromMap(assetMap, "content_type")
+
+		// Set Path to content-addressed path so AssetCache can resolve it
+		// The AssetCache root is the same as the AssetStore root
+		dep := InputDependency{
+			Name:        name,
+			SHA256:      sha256,
+			SizeBytes:   sizeBytes,
+			ContentType: contentType,
+			Required:    true, // Host-provided assets are required
+			Path:        filepath.Join(sha256[:2], sha256),
+		}
+		plan.InputDependencies = append(plan.InputDependencies, dep)
+		existingBySHA256[sha256] = dep
+	}
+
+	return nil
+}
+
+func getStringFromMap(m map[string]any, key string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
+}
+
+func getInt64FromMap(m map[string]any, key string) int64 {
+	switch v := m[key].(type) {
+	case int64:
+		return v
+	case int:
+		return int64(v)
+	case float64:
+		return int64(v)
+	case json.Number:
+		i, _ := v.Int64()
+		return i
+	}
+	return 0
 }
 
 // transition updates a workload state and notifies the adapter outside the lock.

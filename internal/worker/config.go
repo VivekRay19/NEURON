@@ -44,7 +44,8 @@ type CheckpointFeaturesConfig struct {
 type Config struct {
 	WorkerID              string
 	CoordinatorAddr       string
-	AuthToken             string
+	AuthToken             string // Shared cluster token for initial registration
+	Credential            string // Per-worker credential (obtained after registration)
 	MaxConcurrentTasks    int
 	HeartbeatInterval     time.Duration
 	ReconnectInitialDelay time.Duration
