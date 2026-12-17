@@ -165,8 +165,14 @@ func (m *WorkerAssetManager) downloadInputAssetsProto(ctx context.Context, taskI
 
 // downloadAsset downloads a single asset from the coordinator.
 func (m *WorkerAssetManager) downloadAsset(ctx context.Context, taskID, jobID string, artifact *v1.InputArtifact) (string, error) {
+	// Use asset_id if available, otherwise fall back to sha256 for backward compatibility
+	assetID := artifact.AssetId
+	if assetID == "" {
+		assetID = artifact.Sha256
+	}
+
 	// Build download URL using asset service URL
-	downloadURL := fmt.Sprintf("%s/api/assets/download/%s", m.assetServiceURL, artifact.Sha256)
+	downloadURL := fmt.Sprintf("%s/api/assets/download/%s", m.assetServiceURL, assetID)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
@@ -182,7 +188,7 @@ func (m *WorkerAssetManager) downloadAsset(ctx context.Context, taskID, jobID st
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return "", fmt.Errorf("asset not found: %s", artifact.Sha256)
+		return "", fmt.Errorf("asset not found: %s", assetID)
 	}
 	if resp.StatusCode == http.StatusUnauthorized {
 		return "", fmt.Errorf("unauthorized to download asset")

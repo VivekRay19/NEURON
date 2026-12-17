@@ -668,11 +668,12 @@ func (x *InputContract) GetRequiredFields() []string {
 // InputArtifact references an input asset via the asset cache.
 type InputArtifact struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`                                  // Human-readable artifact name
-	Sha256        string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`                              // Content-addressed reference (SHA-256 hex)
-	SizeBytes     int64                  `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`      // Expected size in bytes
-	ContentType   string                 `protobuf:"bytes,4,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"` // MIME type hint
-	Required      bool                   `protobuf:"varint,5,opt,name=required,proto3" json:"required,omitempty"`                         // Workload fails if artifact cannot be resolved
+	AssetId       string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`             // Unique logical asset identifier
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`                                  // Human-readable artifact name
+	Sha256        string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`                              // Content-addressed reference (SHA-256 hex)
+	SizeBytes     int64                  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`      // Expected size in bytes
+	ContentType   string                 `protobuf:"bytes,5,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"` // MIME type hint
+	Required      bool                   `protobuf:"varint,6,opt,name=required,proto3" json:"required,omitempty"`                         // Workload fails if artifact cannot be resolved
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -705,6 +706,13 @@ func (x *InputArtifact) ProtoReflect() protoreflect.Message {
 // Deprecated: Use InputArtifact.ProtoReflect.Descriptor instead.
 func (*InputArtifact) Descriptor() ([]byte, []int) {
 	return file_workload_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *InputArtifact) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
 }
 
 func (x *InputArtifact) GetName() string {
@@ -3051,14 +3059,15 @@ const file_workload_proto_rawDesc = "" +
 	"\x0frequired_fields\x18\x05 \x03(\tR\x0erequiredFields\x1a9\n" +
 	"\vSchemaEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x99\x01\n" +
-	"\rInputArtifact\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
-	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x1d\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb4\x01\n" +
+	"\rInputArtifact\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\tR\aassetId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x03 \x01(\x03R\tsizeBytes\x12!\n" +
-	"\fcontent_type\x18\x04 \x01(\tR\vcontentType\x12\x1a\n" +
-	"\brequired\x18\x05 \x01(\bR\brequired\"\xb4\x02\n" +
+	"size_bytes\x18\x04 \x01(\x03R\tsizeBytes\x12!\n" +
+	"\fcontent_type\x18\x05 \x01(\tR\vcontentType\x12\x1a\n" +
+	"\brequired\x18\x06 \x01(\bR\brequired\"\xb4\x02\n" +
 	"\x0eOutputContract\x12<\n" +
 	"\x06schema\x18\x01 \x03(\v2$.nexus.v1.OutputContract.SchemaEntryR\x06schema\x12\x16\n" +
 	"\x06format\x18\x02 \x01(\tR\x06format\x126\n" +

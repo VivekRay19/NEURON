@@ -595,6 +595,7 @@ type InputContract struct {
 
 // InputArtifact references an input asset via the asset cache.
 type InputArtifact struct {
+	AssetID     string `json:"asset_id,omitempty"`
 	Name        string `json:"name,omitempty"`
 	SHA256      string `json:"sha256"`
 	SizeBytes   int64  `json:"size_bytes,omitempty"`
@@ -928,6 +929,7 @@ func (pts *PortableTaskSpec) ToProto() *v1.PortableTaskSpec {
 		}
 		for _, a := range pts.Input.Artifacts {
 			proto.Input.Artifacts = append(proto.Input.Artifacts, &v1.InputArtifact{
+				AssetId:     a.AssetID,
 				Name:        a.Name,
 				Sha256:      a.SHA256,
 				SizeBytes:   a.SizeBytes,
@@ -1371,6 +1373,7 @@ func FromProtoPortableTaskSpec(proto *v1.PortableTaskSpec) *PortableTaskSpec {
 		}
 		for _, a := range proto.Input.Artifacts {
 			spec.Input.Artifacts = append(spec.Input.Artifacts, InputArtifact{
+				AssetID:     a.AssetId,
 				Name:        a.Name,
 				SHA256:      a.Sha256,
 				SizeBytes:   a.SizeBytes,
