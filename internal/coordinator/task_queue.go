@@ -626,6 +626,7 @@ func (q *TaskQueue) SaveCheckpoint(taskID string, data []byte, version int32, se
 // snapshot that is safe to use after the call.
 // Output artifacts are persisted BEFORE the task is marked completed to ensure
 // data integrity - if persistence fails, the task is not marked as successful.
+// In-memory task state is only mutated AFTER successful database persistence.
 func (q *TaskQueue) CompleteTask(taskID, leaseID string, result []byte, executionTimeMs int64, outputArtifacts []*v1.OutputArtifactReference) (*Task, error) {
 	q.mu.Lock()
 
@@ -651,17 +652,7 @@ func (q *TaskQueue) CompleteTask(taskID, leaseID string, result []byte, executio
 	previousLeaseID := task.LeaseID
 	assignedWorker := task.AssignedWorker
 
-	// Prepare the completed task snapshot (but don't persist yet)
-	task.Status = TaskStatusCompleted
-	task.Result = append([]byte(nil), result...)
-	task.ExecutionTimeMs = executionTimeMs
-	task.LeaseID = ""
-	task.LeaseExpiresAt = time.Time{}
-	task.UpdatedAt = time.Now()
-	snapshot := copyTask(task)
-
-	// Persist output artifacts BEFORE marking task as completed.
-	// This ensures that if artifact persistence fails, the task is not marked successful.
+	// Validate and persist output artifacts FIRST (before any state mutation)
 	if q.server.assetStore != nil && len(outputArtifacts) > 0 {
 		for _, artifactRef := range outputArtifacts {
 			if artifactRef == nil {
@@ -678,6 +669,15 @@ func (q *TaskQueue) CompleteTask(taskID, leaseID string, result []byte, executio
 			}
 		}
 	}
+
+	// Prepare the completed task snapshot
+	task.Status = TaskStatusCompleted
+	task.Result = append([]byte(nil), result...)
+	task.ExecutionTimeMs = executionTimeMs
+	task.LeaseID = ""
+	task.LeaseExpiresAt = time.Time{}
+	task.UpdatedAt = time.Now()
+	snapshot := copyTask(task)
 
 	// Now persist the completed task
 	err := q.updateTask(task)
