@@ -348,11 +348,14 @@ func (sm *SessionManager) ClearCookie(w http.ResponseWriter) {
 func (sm *SessionManager) GetSessionFromRequest(r *http.Request) (*Session, error) {
 	cookie, err := r.Cookie(sm.cookieName)
 	if err != nil {
+		fmt.Printf("DEBUG SESSION: cookie not found: %v\n", err)
 		return nil, err
 	}
 
+	fmt.Printf("DEBUG SESSION: found cookie %s=%s\n", sm.cookieName, cookie.Value)
 	session, ok := sm.GetSession(cookie.Value)
 	if !ok {
+		fmt.Printf("DEBUG SESSION: session not found for cookie value\n")
 		return nil, errors.New("invalid or expired session")
 	}
 

@@ -391,6 +391,19 @@ func (s *AssetStore) BindAssetToTask(assetID, taskID, leaseID string) error {
 	return s.persistAsset(record)
 }
 
+// BindAssetToJob binds a staged asset to a job (without task/lease).
+// This is used for host-staged assets that are associated with a job but not yet bound to a specific task/lease.
+func (s *AssetStore) BindAssetToJob(assetID, jobID string) error {
+	record, err := s.GetAsset(assetID)
+	if err != nil {
+		return err
+	}
+
+	record.JobID = jobID
+
+	return s.persistAsset(record)
+}
+
 // GetAsset retrieves an asset record by ID.
 func (s *AssetStore) GetAsset(assetID string) (*AssetRecord, error) {
 	query := `
@@ -753,10 +766,23 @@ func (s *AssetStore) persistBlob(sha256 string, size int64, storagePath string, 
 }
 
 // persistAsset saves an asset record to the database.
+// Uses UPSERT (INSERT OR REPLACE) to handle both new assets and updates to existing assets.
 func (s *AssetStore) persistAsset(record *AssetRecord) error {
 	query := `
 		INSERT INTO assets (asset_id, sha256, size_bytes, content_type, original_name, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(asset_id) DO UPDATE SET
+			sha256 = excluded.sha256,
+			size_bytes = excluded.size_bytes,
+			content_type = excluded.content_type,
+			original_name = excluded.original_name,
+			job_id = excluded.job_id,
+			task_id = excluded.task_id,
+			lease_id = excluded.lease_id,
+			worker_id = excluded.worker_id,
+			storage_path = excluded.storage_path,
+			created_at = excluded.created_at,
+			upload_completed = excluded.upload_completed
 	`
 	_, err := s.db.Exec(query,
 		record.AssetID,

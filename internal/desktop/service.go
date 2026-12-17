@@ -430,6 +430,7 @@ func (s *Service) SubmitWorkload(request SubmitWorkloadRequest) (string, error) 
 		ExecutionConstraints: execConstraints,
 		Metadata:             request.Metadata,
 		CreatedAt:            time.Now(),
+		OwnerID:              request.OwnerID,
 	}
 
 	if adapterReq.WorkloadID == "" {

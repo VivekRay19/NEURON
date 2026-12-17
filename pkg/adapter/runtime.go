@@ -243,6 +243,11 @@ func (r *WorkloadRuntime) SubmitWorkload(ctx context.Context, request WorkloadRe
 		return "", fmt.Errorf("adapter rejected plan: %w", err)
 	}
 
+	// Propagate owner ID to job config
+	if request.OwnerID != "" {
+		plan.JobConfig.OwnerID = request.OwnerID
+	}
+
 	// Merge host-provided input assets into plan's InputDependencies
 	if err := r.mergeHostInputAssets(&plan, request); err != nil {
 		r.fail(record, fmt.Errorf("failed to merge host input assets: %w", err))
@@ -531,6 +536,7 @@ func (r *WorkloadRuntime) resolveInputs(ctx context.Context, plan WorkloadPlan) 
 func (r *WorkloadRuntime) mergeHostInputAssets(plan *WorkloadPlan, request WorkloadRequest) error {
 	inputAssetsRaw, ok := request.Config["_input_assets"]
 	if !ok {
+		fmt.Println("DEBUG: No _input_assets in request config")
 		return nil
 	}
 
@@ -538,6 +544,8 @@ func (r *WorkloadRuntime) mergeHostInputAssets(plan *WorkloadPlan, request Workl
 	if !ok {
 		return fmt.Errorf("_input_assets must be a list")
 	}
+
+	fmt.Printf("DEBUG: Merging host input assets into plan, num_input_assets=%d\n", len(inputAssetsList))
 
 	// Convert existing InputDependencies to a map by SHA256 for deduplication
 	existingBySHA256 := make(map[string]InputDependency)
@@ -553,13 +561,16 @@ func (r *WorkloadRuntime) mergeHostInputAssets(plan *WorkloadPlan, request Workl
 
 		sha256 := getStringFromMap(assetMap, "sha256")
 		if sha256 == "" {
+			fmt.Println("DEBUG: Skipping asset without SHA256")
 			continue // Skip assets without SHA256
 		}
 
 		assetID := getStringFromMap(assetMap, "asset_id")
+		fmt.Printf("DEBUG: Processing host input asset asset_id=%s sha256=%s\n", assetID, sha256)
 
 		// If adapter already has this SHA256, keep the adapter's version (it may have more context)
 		if _, exists := existingBySHA256[sha256]; exists {
+			fmt.Printf("DEBUG: Asset already exists in plan, skipping sha256=%s\n", sha256)
 			continue
 		}
 
@@ -587,8 +598,10 @@ func (r *WorkloadRuntime) mergeHostInputAssets(plan *WorkloadPlan, request Workl
 		}
 		plan.InputDependencies = append(plan.InputDependencies, dep)
 		existingBySHA256[sha256] = dep
+		fmt.Printf("DEBUG: Added host input asset to plan asset_id=%s sha256=%s\n", assetID, sha256)
 	}
 
+	fmt.Printf("DEBUG: Finished merging host input assets, total_input_dependencies=%d\n", len(plan.InputDependencies))
 	return nil
 }
 

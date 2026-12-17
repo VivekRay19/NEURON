@@ -74,6 +74,9 @@ type WorkloadRequest struct {
 	// Metadata is free-form request metadata.
 	Metadata Metadata `json:"metadata,omitempty"`
 
+	// OwnerID is the ID of the user who owns this workload (for Host submissions).
+	OwnerID string `json:"owner_id,omitempty"`
+
 	// CreatedAt is when the request was created.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 }
@@ -152,6 +155,9 @@ type JobConfig struct {
 
 	// Config is stored as the job configuration JSON for observability.
 	Config map[string]any `json:"config,omitempty"`
+
+	// OwnerID is the ID of the user who owns this job (for Host submissions).
+	OwnerID string `json:"owner_id,omitempty"`
 }
 
 // TaskDefinition describes one schedulable task in a workload plan.

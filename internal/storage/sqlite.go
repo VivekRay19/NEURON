@@ -201,6 +201,9 @@ func (db *DB) Migrate() error {
 			updated_at INTEGER NOT NULL
 		);`,
 
+		// M19: Job ownership tracking
+		`ALTER TABLE jobs ADD COLUMN owner_id TEXT;`,
+
 		// Indexes
 		`CREATE INDEX IF NOT EXISTS idx_tasks_job_id ON tasks(job_id);`,
 		`CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);`,

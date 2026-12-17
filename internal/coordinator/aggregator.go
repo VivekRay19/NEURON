@@ -53,6 +53,7 @@ type Job struct {
 	CreatedAt         time.Time
 	CompletedAt       time.Time
 	LastScheduledAt   time.Time // When this job was last scheduled a task
+	OwnerID           string    // Host user ID who owns this job
 	mu                sync.Mutex
 }
 
@@ -511,6 +512,11 @@ func (a *Aggregator) loadJob(jobID string) (*Job, error) {
 		if ts, err := strconv.ParseInt(v, 10, 64); err == nil && ts != 0 {
 			job.LastScheduledAt = time.UnixMilli(ts)
 		}
+	}
+
+	// Load owner_id (M19)
+	if v, ok := colMap["owner_id"].(string); ok {
+		job.OwnerID = v
 	}
 
 	// Ensure defaults for new fields

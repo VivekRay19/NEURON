@@ -1339,24 +1339,40 @@ func (h *Handler) handleAssetDownload(w http.ResponseWriter, r *http.Request, as
 	}
 
 	// Determine authentication type
+	// Priority: Host (session cookie) > Worker (Bearer token)
+	// This allows Host users to download assets even if they have a Worker credential in the header
 	var workerID string
 	var userID string
 	isWorker := false
 
-	// Try worker Bearer token authentication (per-worker credential)
-	auth := r.Header.Get("Authorization")
-	if strings.HasPrefix(auth, "Bearer ") {
-		providedCredential := strings.TrimPrefix(auth, "Bearer ")
-		if wid, ok := h.coord.WorkerRegistry().GetWorkerIDByCredential(providedCredential); ok {
-			workerID = wid
-			isWorker = true
+	// Log all headers for debugging
+	f, _ := os.OpenFile("debug_download.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	defer f.Close()
+	fmt.Fprintf(f, "DEBUG DOWNLOAD: Request headers:\n")
+	for k, v := range r.Header {
+		fmt.Fprintf(f, "  %s: %v\n", k, v)
+	}
+
+	// Try browser session authentication (Host) FIRST
+	if h.sessionMgr != nil {
+		if session, err := h.sessionMgr.GetSessionFromRequest(r); err == nil {
+			userID = session.UserID
+			fmt.Printf("DEBUG DOWNLOAD: authenticated as host user %s\n", userID)
+		} else {
+			fmt.Printf("DEBUG DOWNLOAD: session error: %v\n", err)
 		}
 	}
 
-	// Try browser session authentication (Host)
-	if !isWorker && h.sessionMgr != nil {
-		if session, err := h.sessionMgr.GetSessionFromRequest(r); err == nil {
-			userID = session.UserID
+	// Try worker Bearer token authentication (per-worker credential) ONLY if no Host session
+	if userID == "" {
+		auth := r.Header.Get("Authorization")
+		if strings.HasPrefix(auth, "Bearer ") {
+			providedCredential := strings.TrimPrefix(auth, "Bearer ")
+			if wid, ok := h.coord.WorkerRegistry().GetWorkerIDByCredential(providedCredential); ok {
+				workerID = wid
+				isWorker = true
+				fmt.Printf("DEBUG DOWNLOAD: authenticated as worker %s\n", workerID)
+			}
 		}
 	}
 
@@ -1364,6 +1380,8 @@ func (h *Handler) handleAssetDownload(w http.ResponseWriter, r *http.Request, as
 		writeError(w, http.StatusUnauthorized, "Authentication required")
 		return
 	}
+
+	fmt.Printf("DEBUG DOWNLOAD: isWorker=%v workerID=%s userID=%s\n", isWorker, workerID, userID)
 
 	// Authorization checks
 	if isWorker {

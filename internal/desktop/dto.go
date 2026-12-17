@@ -449,6 +449,7 @@ type SubmitWorkloadRequest struct {
 	ExecutionConstraints *ExecutionConstraintsDTO `json:"execution_constraints,omitempty"`
 	Metadata             map[string]string        `json:"metadata,omitempty"`
 	InputAssets          []InputAssetReference    `json:"input_assets,omitempty"`
+	OwnerID              string                   `json:"owner_id,omitempty"`
 }
 
 // SubmitJobResponse represents a job submission response

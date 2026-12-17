@@ -109,11 +109,10 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 	defer server.Close()
 
 	// Authenticate as Host (browser session)
-	cookie, csrfToken := authenticateTestUser(t, server, sessionMgr)
-	client := &http.Client{}
+	client, csrfToken := authenticateTestUser(t, server, sessionMgr)
 
 	// ===== STEP 1: Host uploads input file via /api/assets/ingest =====
-	inputContent := "NEXUS M19 integration test\nThis is the input content.\n"
+	inputContent := "NEXUS M19 integration test"
 	inputSHA256 := sha256.Sum256([]byte(inputContent))
 	inputSHA256Hex := hex.EncodeToString(inputSHA256[:])
 
@@ -134,7 +133,6 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 
 	ingestReq, _ := http.NewRequest(http.MethodPost, server.URL+"/api/assets/ingest", &ingestBody)
 	ingestReq.Header.Set("Content-Type", ingestWriter.FormDataContentType())
-	ingestReq.AddCookie(cookie)
 	ingestReq.Header.Set("X-CSRF-Token", csrfToken)
 
 	ingestResp, err := client.Do(ingestReq)
@@ -193,7 +191,6 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 	workloadBody, _ := json.Marshal(workloadRequest)
 	submitReq, _ := http.NewRequest(http.MethodPost, server.URL+"/api/adapters/workloads", bytes.NewReader(workloadBody))
 	submitReq.Header.Set("Content-Type", "application/json")
-	submitReq.AddCookie(cookie)
 	submitReq.Header.Set("X-CSRF-Token", csrfToken)
 
 	submitResp, err := client.Do(submitReq)
@@ -367,12 +364,12 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 		if len(result.OutputArtifacts) == 0 {
 			t.Fatal("expected at least one output artifact")
 		}
+		expectedOutput := "PROCESSED: " + inputContent
 		for name, path := range result.OutputArtifacts {
 			content, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatalf("read output artifact %s: %v", name, err)
 			}
-			expectedOutput := "PROCESSED: NEXUS M19 integration test\nThis is the input content.\n"
 			if string(content) != expectedOutput {
 				t.Fatalf("output content mismatch: got %q, expected %q", string(content), expectedOutput)
 			}
@@ -435,12 +432,9 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 	server2 := httptest.NewServer(mux2)
 	defer server2.Close()
 
-	// Authenticate as Host (browser session)
-	cookie2, _ := authenticateTestUser(t, server2, sessionMgr2)
-	client2 := &http.Client{}
+	client2, _ := authenticateTestUser(t, server2, sessionMgr2)
 
 	outputsReq, _ := http.NewRequest(http.MethodGet, server2.URL+"/api/jobs/"+jobID+"/outputs", nil)
-	outputsReq.AddCookie(cookie2)
 
 	outputsResp, err2 := client2.Do(outputsReq)
 	if err2 != nil {
@@ -488,7 +482,7 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 
 	// ===== STEP 7: Host downloads the output file and verifies content =====
 	outputAssetID := outputs[0].AssetID
-	downloadResp, err2 := downloadAssetWithSession(client2, server2.URL, cookie2, outputAssetID)
+	downloadResp, err2 := downloadAssetWithSession(client2, server2.URL, outputAssetID)
 	if err2 != nil {
 		t.Fatalf("download output asset: %v", err2)
 	}

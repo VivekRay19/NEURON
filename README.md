@@ -250,9 +250,11 @@ $jobs = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/jobs" -Headers $header
 |----------|--------|-------------|
 | Monte Carlo Pi | ✅ Implemented | Parallel Pi estimation via random sampling with **checkpointing** |
 | Mandelbrot | ✅ Implemented | Tile-based fractal rendering with HSV coloring |
+| Blender 3D Rendering (Frame-based) | ✅ Implemented | Distributed frame rendering across workers |
+| Blender 3D Rendering (Tile-based) | ✅ Implemented | Distributed tile rendering for single frame |
 | Matrix Multiply | ⚠️ Planned | Distributed matrix multiplication (placeholder) |
 
-Both **Monte Carlo Pi** (with checkpoint/resume) and **Mandelbrot** are fully implemented end-to-end.
+Both **Monte Carlo Pi** (with checkpoint/resume) and **Mandelbrot** are fully implemented end-to-end. **Blender 3D Rendering** (frame-based and tile-based) is implemented with full asset pipeline integration.
 
 ## API Reference
 
@@ -694,11 +696,11 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
-| M19 | Native Application Integrations and Hybrid Runtime Foundation | 🟡 In Development |
-| M20 | Rust Execution Worker and Runtime Integration | 🟡 Planned |
-| M21 | Rust Compute Adapters and Go/Rust Benchmarking | 🟡 Planned |
-| M22 | Intelligent Hybrid Runtime Scheduling | 🟡 Planned |
-| M23 | Additional Runtime Support (Python, C++) | 🟡 Planned |
+| M19 | Native Application Integrations and Hybrid Runtime Foundation | ✅ Complete |
+| M20 | Distributed 3D Rendering using Blender | ✅ Complete |
+| M21 | Distributed Video Processing using FFmpeg | 🟡 Planned |
+| M22 | Distributed AI Computing | 🟡 Planned |
+| M23 | Additional Runtime Support (Rust, C++) | 🟡 Planned |
 | M24 | Zero-CLI Desktop Experience | 🟡 Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.

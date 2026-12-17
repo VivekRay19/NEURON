@@ -68,9 +68,9 @@ func (a *BlenderAdapter) Discover(ctx context.Context, scope adapter.Application
 
 	return []adapter.DiscoveredWorkload{
 		{
-			WorkloadID:        "blender-render",
+			WorkloadID:        "blender-render-frame",
 			AdapterID:         a.Manifest().ID,
-			WorkloadType:      "blender_render",
+			WorkloadType:      "blender_render_frame",
 			Description:       "Blender 3D rendering (frame-based distribution)",
 			EstimatedTasks:    0, // Unknown until planned
 			EstimatedDuration: 0,
@@ -102,6 +102,43 @@ func (a *BlenderAdapter) Discover(ctx context.Context, scope adapter.Application
 				"available_devices": strings.Join(devices, ","),
 			},
 		},
+		{
+			WorkloadID:        "blender-render-tile",
+			AdapterID:         a.Manifest().ID,
+			WorkloadType:      "blender_render_tile",
+			Description:       "Blender 3D rendering (tile-based distribution for single frame)",
+			EstimatedTasks:    0, // Unknown until planned
+			EstimatedDuration: 0,
+			ResourceEstimate: adapter.ResourceRequirements{
+				CPUCores:             2,
+				MemoryBytes:          4 * 1024 * 1024 * 1024,
+				PreferredCPUCores:    4,
+				PreferredMemoryBytes: 8 * 1024 * 1024 * 1024,
+			},
+			Configuration: map[string]any{
+				"blender_path":          blenderPath,
+				"blender_version":       version,
+				"render_engine":         "CYCLES",
+				"device_type":           "CPU",
+				"available_devices":     devices,
+				"frame":                 1,
+				"resolution_x":          1920,
+				"resolution_y":          1080,
+				"resolution_percentage": 100,
+				"tile_x":                0,
+				"tile_y":                0,
+				"tile_width":            256,
+				"tile_height":           256,
+				"output_format":         "PNG",
+				"color_mode":            "RGBA",
+			},
+			Metadata: adapter.Metadata{
+				"description":       "Distributed Blender rendering using tile-based distribution",
+				"blender_path":      blenderPath,
+				"blender_version":   version,
+				"available_devices": strings.Join(devices, ","),
+			},
+		},
 	}, nil
 }
 
@@ -111,6 +148,18 @@ func (a *BlenderAdapter) Plan(ctx context.Context, request adapter.WorkloadReque
 		return adapter.WorkloadPlan{}, fmt.Errorf("invalid request: %w", err)
 	}
 
+	switch request.WorkloadType {
+	case "blender_render_frame":
+		return a.planFrameRendering(ctx, request)
+	case "blender_render_tile":
+		return a.planTileRendering(ctx, request)
+	default:
+		return adapter.WorkloadPlan{}, fmt.Errorf("unsupported workload type: %s", request.WorkloadType)
+	}
+}
+
+// planFrameRendering creates a plan for frame-based distributed rendering.
+func (a *BlenderAdapter) planFrameRendering(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
 	// Extract configuration
 	blenderPath, _ := request.Config["blender_path"].(string)
 	if blenderPath == "" {
@@ -215,7 +264,7 @@ func (a *BlenderAdapter) Plan(ctx context.Context, request adapter.WorkloadReque
 		AdapterVersion: a.Manifest().Version,
 		WorkloadType:   request.WorkloadType,
 		JobConfig: adapter.JobConfig{
-			JobType:       "blender_render",
+			JobType:       "blender_render_frame",
 			Priority:      request.Priority,
 			ShareWeight:   request.ShareWeight,
 			TaskBatchSize: 1,
@@ -268,6 +317,188 @@ func (a *BlenderAdapter) Plan(ctx context.Context, request adapter.WorkloadReque
 	return plan, nil
 }
 
+// planTileRendering creates a plan for tile-based distributed rendering of a single frame.
+func (a *BlenderAdapter) planTileRendering(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
+	// Extract configuration
+	blenderPath, _ := request.Config["blender_path"].(string)
+	if blenderPath == "" {
+		blenderPath, _ = FindBlenderExecutable()
+		if blenderPath == "" {
+			return adapter.WorkloadPlan{}, fmt.Errorf("blender executable not found")
+		}
+	}
+
+	_ = request.Config["blender_version"]
+	renderEngine, _ := request.Config["render_engine"].(string)
+	if renderEngine == "" {
+		renderEngine = "CYCLES"
+	}
+	deviceType, _ := request.Config["device_type"].(string)
+	if deviceType == "" {
+		deviceType = "CPU"
+	}
+
+	frame := toInt(request.Config["frame"], 1)
+	resolutionX := toInt(request.Config["resolution_x"], 1920)
+	resolutionY := toInt(request.Config["resolution_y"], 1080)
+	resolutionPercentage := toInt(request.Config["resolution_percentage"], 100)
+	tileWidth := toInt(request.Config["tile_width"], 256)
+	tileHeight := toInt(request.Config["tile_height"], 256)
+	outputFormat, _ := request.Config["output_format"].(string)
+	if outputFormat == "" {
+		outputFormat = "PNG"
+	}
+	colorMode, _ := request.Config["color_mode"].(string)
+	if colorMode == "" {
+		colorMode = "RGBA"
+	}
+
+	sceneFile, _ := request.Config["scene_file"].(string)
+	if sceneFile == "" {
+		return adapter.WorkloadPlan{}, fmt.Errorf("scene_file is required")
+	}
+
+	// Validate scene file exists
+	if _, err := os.Stat(sceneFile); err != nil {
+		return adapter.WorkloadPlan{}, fmt.Errorf("scene file not found: %s", sceneFile)
+	}
+
+	// Validate tile configuration
+	if tileWidth <= 0 || tileWidth > resolutionX {
+		return adapter.WorkloadPlan{}, fmt.Errorf("tile_width must be > 0 and <= resolution_x")
+	}
+	if tileHeight <= 0 || tileHeight > resolutionY {
+		return adapter.WorkloadPlan{}, fmt.Errorf("tile_height must be > 0 and <= resolution_y")
+	}
+
+	// Calculate tile grid
+	tilesX := (resolutionX + tileWidth - 1) / tileWidth
+	tilesY := (resolutionY + tileHeight - 1) / tileHeight
+	totalTiles := tilesX * tilesY
+
+	if totalTiles == 0 {
+		return adapter.WorkloadPlan{}, fmt.Errorf("no tiles to render")
+	}
+
+	// Create task definitions - one task per tile
+	var tasks []adapter.TaskDefinition
+	for tileY := 0; tileY < tilesY; tileY++ {
+		for tileX := 0; tileX < tilesX; tileX++ {
+			// Calculate actual tile dimensions (edge tiles may be smaller)
+			actualTileWidth := tileWidth
+			if tileX == tilesX-1 {
+				actualTileWidth = resolutionX - tileX*tileWidth
+			}
+			actualTileHeight := tileHeight
+			if tileY == tilesY-1 {
+				actualTileHeight = resolutionY - tileY*tileHeight
+			}
+
+			taskID := fmt.Sprintf("%s-tile-%d-%d", request.WorkloadID, tileY, tileX)
+
+			// Create payload for the tile task
+			payload := BlenderRenderTilePayload{
+				SceneFile:       sceneFile,
+				Frame:           frame,
+				RenderEngine:    renderEngine,
+				DeviceType:      deviceType,
+				ResolutionX:     resolutionX,
+				ResolutionY:     resolutionY,
+				ResolutionPct:   resolutionPercentage,
+				TileX:           tileX,
+				TileY:           tileY,
+				TileWidth:       actualTileWidth,
+				TileHeight:      actualTileHeight,
+				OutputFormat:    outputFormat,
+				ColorMode:       colorMode,
+				OutputPath:      "", // Will be set by worker
+			}
+			payloadBytes, _ := json.Marshal(payload)
+
+			tasks = append(tasks, adapter.TaskDefinition{
+				TaskID:   taskID,
+				TaskType: "blender_render_tile",
+				Payload:  payloadBytes,
+				ResourceNeeds: adapter.ResourceRequirements{
+					CPUCores:             2,
+					MemoryBytes:          4 * 1024 * 1024 * 1024,
+					PreferredCPUCores:    4,
+					PreferredMemoryBytes: 8 * 1024 * 1024 * 1024,
+				},
+				Dependencies: nil,
+				RetryPolicy: adapter.RetryPolicy{
+					MaxRetries:        3,
+					BackoffBase:       time.Second,
+					BackoffMax:        30 * time.Second,
+					BackoffMultiplier: 2.0,
+				},
+				Checkpointable: false,
+				Timeout:        30 * time.Minute,
+			})
+		}
+	}
+
+	plan := adapter.WorkloadPlan{
+		WorkloadID:     request.WorkloadID,
+		AdapterID:      a.Manifest().ID,
+		AdapterVersion: a.Manifest().Version,
+		WorkloadType:   request.WorkloadType,
+		JobConfig: adapter.JobConfig{
+			JobType:       "blender_render_tile",
+			Priority:      request.Priority,
+			ShareWeight:   request.ShareWeight,
+			TaskBatchSize: 1,
+			Config: map[string]any{
+				"blender_path":          blenderPath,
+				"blender_version":       toString(request.Config["blender_version"]),
+				"scene_file":            sceneFile,
+				"render_engine":         renderEngine,
+				"device_type":           deviceType,
+				"frame":                 frame,
+				"resolution_x":          resolutionX,
+				"resolution_y":          resolutionY,
+				"resolution_percentage": resolutionPercentage,
+				"tile_width":            tileWidth,
+				"tile_height":           tileHeight,
+				"tiles_x":               tilesX,
+				"tiles_y":               tilesY,
+				"output_format":         outputFormat,
+				"color_mode":            colorMode,
+			},
+		},
+		Tasks: tasks,
+		InputDependencies: []adapter.InputDependency{
+			{
+				Name:      filepath.Base(sceneFile),
+				Path:      sceneFile,
+				SHA256:    "", // Will be computed by asset cache
+				SizeBytes: 0,
+				Required:  true,
+			},
+		},
+		ResultExpectations: adapter.ResultExpectations{
+			ExpectedTaskCount:    len(tasks),
+			RequiredResultFields: []string{"output_file", "tile_x", "tile_y", "tile_width", "tile_height", "render_time_ms"},
+			AggregationOutput: adapter.AggregationOutput{
+				Type:   "composite",
+				Format: "image",
+			},
+		},
+		AggregationStrategy: "composite",
+		CompatibilityRequirements: adapter.CompatibilityRequirements{
+			RequiredTaskTypes:    []string{"blender_render_tile"},
+			RequiredCapabilities: []string{"blender_render"},
+		},
+		CheckpointPolicy: adapter.CheckpointPolicy{
+			Enabled: false,
+		},
+		ExecutionConstraints: request.ExecutionConstraints,
+		CreatedAt:            time.Now(),
+	}
+
+	return plan, nil
+}
+
 // Validate validates a workload plan.
 func (a *BlenderAdapter) Validate(ctx context.Context, plan adapter.WorkloadPlan) error {
 	if plan.WorkloadID == "" {
@@ -279,11 +510,15 @@ func (a *BlenderAdapter) Validate(ctx context.Context, plan adapter.WorkloadPlan
 	if len(plan.Tasks) == 0 {
 		return fmt.Errorf("at least one task is required")
 	}
+	validTaskTypes := map[string]bool{
+		"blender_render_frame": true,
+		"blender_render_tile":  true,
+	}
 	for i, task := range plan.Tasks {
 		if task.TaskID == "" {
 			return fmt.Errorf("task %d: task_id is required", i)
 		}
-		if task.TaskType != "blender_render_frame" {
+		if !validTaskTypes[task.TaskType] {
 			return fmt.Errorf("task %d: unsupported task type %s", i, task.TaskType)
 		}
 	}
@@ -292,6 +527,18 @@ func (a *BlenderAdapter) Validate(ctx context.Context, plan adapter.WorkloadPlan
 
 // AggregateResults aggregates task results into a final application result.
 func (a *BlenderAdapter) AggregateResults(ctx context.Context, plan adapter.WorkloadPlan, results []adapter.TaskResult) (adapter.ApplicationResult, error) {
+	switch plan.WorkloadType {
+	case "blender_render_frame":
+		return a.aggregateFrameResults(ctx, plan, results)
+	case "blender_render_tile":
+		return a.aggregateTileResults(ctx, plan, results)
+	default:
+		return adapter.ApplicationResult{}, fmt.Errorf("unsupported workload type for aggregation: %s", plan.WorkloadType)
+	}
+}
+
+// aggregateFrameResults aggregates frame rendering results.
+func (a *BlenderAdapter) aggregateFrameResults(ctx context.Context, plan adapter.WorkloadPlan, results []adapter.TaskResult) (adapter.ApplicationResult, error) {
 	var (
 		completedFrames []map[string]any
 		totalRenderTime int64
@@ -358,6 +605,83 @@ func (a *BlenderAdapter) AggregateResults(ctx context.Context, plan adapter.Work
 	}, nil
 }
 
+// aggregateTileResults aggregates tile rendering results.
+func (a *BlenderAdapter) aggregateTileResults(ctx context.Context, plan adapter.WorkloadPlan, results []adapter.TaskResult) (adapter.ApplicationResult, error) {
+	var (
+		completedTiles  []map[string]any
+		totalRenderTime int64
+		completed       int
+		failed          int
+	)
+
+	// Get expected tile grid from job config
+	tilesX := toInt(plan.JobConfig.Config["tiles_x"], 0)
+	tilesY := toInt(plan.JobConfig.Config["tiles_y"], 0)
+
+	for _, result := range results {
+		if result.Status != adapter.TaskResultStatusCompleted {
+			failed++
+			continue
+		}
+
+		var tileResult BlenderRenderTileResult
+		if err := json.Unmarshal(result.Result, &tileResult); err != nil {
+			// Skip malformed results
+			continue
+		}
+
+		completedTiles = append(completedTiles, map[string]any{
+			"tile_x":         tileResult.TileX,
+			"tile_y":         tileResult.TileY,
+			"tile_width":     tileResult.TileWidth,
+			"tile_height":    tileResult.TileHeight,
+			"output_file":    tileResult.OutputFile,
+			"render_time_ms": tileResult.RenderTimeMs,
+		})
+		totalRenderTime += tileResult.RenderTimeMs
+		completed++
+	}
+
+	status := adapter.ApplicationResultStatusCompleted
+	if completed == 0 && failed > 0 {
+		status = adapter.ApplicationResultStatusFailed
+	} else if failed > 0 {
+		status = adapter.ApplicationResultStatusPartial
+	}
+
+	aggOutput := BlenderTileAggregatedOutput{
+		TotalTiles:       len(plan.Tasks),
+		CompletedTiles:   completed,
+		FailedTiles:      failed,
+		TotalRenderTimeMs: totalRenderTime,
+		TilesX:           tilesX,
+		TilesY:           tilesY,
+		Tiles:            completedTiles,
+	}
+
+	aggBytes, _ := json.Marshal(aggOutput)
+
+	return adapter.ApplicationResult{
+		WorkloadID:       plan.WorkloadID,
+		Status:           status,
+		Results:          results,
+		AggregatedOutput: aggBytes,
+		AggregationOutput: adapter.AggregationOutput{
+			Type:   "composite",
+			Format: "image",
+		},
+		CompletedAt: time.Now(),
+		Statistics: adapter.WorkloadStatistics{
+			TotalTasks:       len(plan.Tasks),
+			CompletedTasks:   completed,
+			FailedTasks:      failed,
+			TotalDuration:    0,
+			TotalComputeTime: time.Duration(totalRenderTime) * time.Millisecond,
+			DataTransferred:  0,
+		},
+	}, nil
+}
+
 // OnWorkloadStateChange handles workload state changes.
 func (a *BlenderAdapter) OnWorkloadStateChange(ctx context.Context, workloadID string, oldState, newState adapter.WorkloadState) error {
 	return nil
@@ -392,6 +716,46 @@ type BlenderAggregatedOutput struct {
 	FailedFrames      int              `json:"failed_frames"`
 	TotalRenderTimeMs int64            `json:"total_render_time_ms"`
 	Frames            []map[string]any `json:"frames"`
+}
+
+// BlenderRenderTilePayload represents the payload for a single tile render task.
+type BlenderRenderTilePayload struct {
+	SceneFile       string `json:"scene_file"`
+	Frame           int    `json:"frame"`
+	RenderEngine    string `json:"render_engine"`
+	DeviceType      string `json:"device_type"`
+	ResolutionX     int    `json:"resolution_x"`
+	ResolutionY     int    `json:"resolution_y"`
+	ResolutionPct   int    `json:"resolution_percentage"`
+	TileX           int    `json:"tile_x"`
+	TileY           int    `json:"tile_y"`
+	TileWidth       int    `json:"tile_width"`
+	TileHeight      int    `json:"tile_height"`
+	OutputFormat    string `json:"output_format"`
+	ColorMode       string `json:"color_mode"`
+	OutputPath      string `json:"output_path,omitempty"`
+}
+
+// BlenderRenderTileResult represents the result of a single tile render task.
+type BlenderRenderTileResult struct {
+	TileX        int    `json:"tile_x"`
+	TileY        int    `json:"tile_y"`
+	TileWidth    int    `json:"tile_width"`
+	TileHeight   int    `json:"tile_height"`
+	OutputFile   string `json:"output_file"`
+	RenderTimeMs int64  `json:"render_time_ms"`
+	Error        string `json:"error,omitempty"`
+}
+
+// BlenderTileAggregatedOutput represents the aggregated output of a tile-based Blender workload.
+type BlenderTileAggregatedOutput struct {
+	TotalTiles        int              `json:"total_tiles"`
+	CompletedTiles    int              `json:"completed_tiles"`
+	FailedTiles       int              `json:"failed_tiles"`
+	TotalRenderTimeMs int64            `json:"total_render_time_ms"`
+	TilesX            int              `json:"tiles_x"`
+	TilesY            int              `json:"tiles_y"`
+	Tiles             []map[string]any `json:"tiles"`
 }
 
 // FindBlenderExecutable attempts to find the Blender executable on the system.

@@ -130,6 +130,13 @@ func (h *Handler) handleSubmitWorkload(w http.ResponseWriter, r *http.Request) {
 		request.Config = map[string]any{}
 	}
 
+	// Set owner ID from authenticated session
+	if h.sessionMgr != nil {
+		if session, err := h.sessionMgr.GetSessionFromRequest(r); err == nil {
+			request.OwnerID = session.UserID
+		}
+	}
+
 	workloadID, err := h.coord.WorkloadRuntime().SubmitWorkload(r.Context(), request)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())

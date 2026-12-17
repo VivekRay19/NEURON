@@ -106,7 +106,7 @@ func TestBlenderAdapterIntegration(t *testing.T) {
 	request := adapter.WorkloadRequest{
 		WorkloadID:   workloadID,
 		AdapterID:    blenderAdapter.Manifest().ID,
-		WorkloadType: "blender_render",
+		WorkloadType: "blender_render_frame",
 		Config: map[string]any{
 			"scene_file":            sceneFile,
 			"frame_start":           1,
@@ -802,7 +802,7 @@ func TestCrossRuntimeCompatibility(t *testing.T) {
 	blenderRequest := adapter.WorkloadRequest{
 		WorkloadID:   fmt.Sprintf("blender-cross-%d", time.Now().UnixNano()),
 		AdapterID:    blenderAdapter.Manifest().ID,
-		WorkloadType: "blender_render",
+		WorkloadType: "blender_render_frame",
 		Config: map[string]any{
 			"scene_file":    sceneFile,
 			"frame_start":   1,

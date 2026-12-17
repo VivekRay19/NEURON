@@ -22,11 +22,11 @@
 | M16 | Application & Process Discovery | ✅ Complete |
 | M17 | Workload intelligence and offloading compatibility | ✅ Complete |
 | M18 | System-wide Automatic, Manual & Hybrid Distribution | ✅ Complete |
-| M19 | Native application integrations | ✅ Complete |
-| M20 | Rust Execution Worker and Runtime Integration | 🟡 Planned |
-| M21 | Rust Compute Adapters and Go/Rust Benchmarking | 🟡 Planned |
-| M22 | Intelligent Hybrid Runtime Scheduling | 🟡 Planned |
-| M23 | Additional Runtime Support (Python, C++) | 🟡 Planned |
+| M19 | Native Application Integrations and Hybrid Runtime Foundation | ✅ Complete |
+| M20 | Distributed 3D Rendering using Blender | ✅ Complete |
+| M21 | Distributed Video Processing using FFmpeg | 🟡 Planned |
+| M22 | Distributed AI Computing | 🟡 Planned |
+| M23 | Additional Runtime Support (Rust, C++) | 🟡 Planned |
 | M24 | Zero-CLI Desktop Experience | 🟡 Planned |
 
 ---
@@ -459,35 +459,40 @@
 
 ---
 
-### M19: Native Application Integrations ðŸŸ¡ PLANNED
+### M19: Native Application Integrations and Hybrid Runtime Foundation ✅ COMPLETE
 
-**Priority Applications:**
-
-| Application | Workload Type | Integration Approach |
-|-------------|---------------|---------------------|
-| Blender | 3D rendering (tiles, frames) | Python API, render farm protocol |
-| DaVinci Resolve / Premiere | Video encoding (frames) | Panel/plugin, frame server |
-| FFmpeg | Video/audio transcoding | Argument-parallel, filter graph splitting |
-| Python (PyTorch/TensorFlow) | AI inference, training | Custom operators, data parallelism |
-| VS Code / JetBrains | Build, test parallelization | Task API, custom runners |
+**Delivered:**
+- Blender adapter: Frame-based and tile-based distributed rendering with scene file validation, frame range decomposition, render engine/device selection, and result aggregation
+- FFmpeg adapter: Video/audio transcoding, segment-based distributed processing, audio processing, media probing; hardware acceleration detection (NVENC, QSV, VAAPI, AMF, CUDA, VideoToolbox)
+- Python adapter: General Python script execution, batch processing, AI inference, ML training, data processing; virtual environment support, requirements.txt, dependency fingerprinting, PyTorch/TensorFlow/ONNX/JAX/scikit-learn/numpy/pandas detection
+- Desktop Runtime UI: Unified runtime management page with Blender/FFmpeg/Python cards, worker compatibility matrix, GPU info, workload submission modal with runtime-specific forms for all workload types
+- Integration tests: Adapter planning/validation/aggregation/discovery, cross-runtime compatibility, error handling, HTTP API end-to-end
+- Benchmark tests: Adapter planning/validation/aggregation/discovery, concurrent execution, coordinator integration, resource validation
 
 ---
 
-### M19: Distributed Image and 3D Rendering ðŸŸ¡ PLANNED
+### M20: Distributed 3D Rendering using Blender ✅ COMPLETE
 
 **Objectives:**
-- Renderer detection (Blender, Cycles, Eevee, Octane, Redshift)
-- Blender executable configuration & version detection
-- Render configuration validation
-- Scene asset management (textures, models, caches)
-- Render task generation (frame-based, tile-based, sample-based)
-- Worker compatibility checks (GPU, VRAM, CUDA/OptiX support)
-- Render output collection & validation
-- Final artifact storage
+- Blender executable detection and version detection across Windows, Linux, macOS
+- Scene file input validation and asset dependency handling (SHA256 verification via M19 asset pipeline)
+- Rendering configuration (engine, device type, resolution, output format) and frame-range decomposition
+- Worker compatibility checks (GPU, VRAM, CUDA/OptiX support detection)
+- Frame-based distributed rendering with one task per frame
+- Tile-based distributed rendering with one task per tile (border rendering)
+- Result aggregation with frame/tile metadata and render time statistics
+- Output artifact persistence via M19 task_artifacts table
+- Full integration with NEXUS coordinator-worker architecture (asset download, execution, upload, aggregation)
+
+**Delivered:**
+- Blender adapter (`examples/adapters/blender/adapter.go`): Supports `blender_render_frame` and `blender_render_tile` workload types
+- Blender executor (`internal/execution/blender_executor.go`): Asset pipeline integration, frame and tile rendering via border rendering, output artifact upload
+- Manifest updated with both workload types
+- Integration tests pass (mock-based, skipped when Blender not found)
 
 ---
 
-### M20: Distributed Video Rendering ðŸŸ¡ PLANNED
+### M21: Distributed Video Processing using FFmpeg 🟡 Planned
 
 **Objectives:**
 - Video project configuration (Blender project, frame range, frame rate, resolution)

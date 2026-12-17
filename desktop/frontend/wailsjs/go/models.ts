@@ -1980,6 +1980,7 @@ export namespace desktop {
 	    execution_constraints?: ExecutionConstraintsDTO;
 	    metadata?: Record<string, string>;
 	    input_assets?: InputAssetReference[];
+	    owner_id?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SubmitWorkloadRequest(source);
@@ -1996,6 +1997,7 @@ export namespace desktop {
 	        this.execution_constraints = this.convertValues(source["execution_constraints"], ExecutionConstraintsDTO);
 	        this.metadata = source["metadata"];
 	        this.input_assets = this.convertValues(source["input_assets"], InputAssetReference);
+	        this.owner_id = source["owner_id"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

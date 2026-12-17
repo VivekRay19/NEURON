@@ -1,6 +1,6 @@
 ﻿# NEXUS Milestone Progress Tracking
 
-**Last Updated**: December 16, 2026  \n**Current Milestone**: M19 - Native Application Integrations and Hybrid Runtime Foundation [IN DEVELOPMENT]  \n**Next Milestone**: M20 - Rust Execution Worker and Runtime Integration
+**Last Updated**: December 18, 2026  \n**Current Milestone**: M20 - Distributed 3D Rendering using Blender [COMPLETE]  \n**Next Milestone**: M21 - Distributed Video Processing using FFmpeg
 
 ---
 
@@ -27,8 +27,8 @@
 | **M17** | **Workload Intelligence & Offloading Compatibility** | **[DONE]** | **2026-12-14** | **Compatibility engine, worker capability reporting, decomposition engine, benefit estimator, scheduler integration, adapter SDK extensions, frontend UI** |
 | **M18** | **System-wide Automatic, Manual & Hybrid Distribution** | **[DONE]** | **2026-12-14** | **Distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, control centre** |
 | **M19** | **Native Application Integrations and Hybrid Runtime Foundation** | **[DONE]** | **2026-12-16** | **All Tasks 19.1-19.9 complete: Runtime capability advertisement, Portable TaskSpec/Adapter contracts, Runtime-aware scheduler, Language-independent execution interface, Blender adapter, FFmpeg adapter, Python AI adapter, Desktop runtime UI integration, Integration tests & benchmarks** |
-| M20 | Distributed Image/3D Rendering | [PLANNED] | - | Blender tile/frame/sample rendering |
-| M21 | Distributed Video Rendering | [PLANNED] | - | FFmpeg frame distribution, assembly, encoding |
+| **M20** | **Distributed 3D Rendering using Blender** | **[DONE]** | **2026-12-18** | **Frame-based and tile-based distributed rendering, Blender adapter, Blender executor, Asset pipeline integration, Output artifact persistence** |
+| M21 | Distributed Video Processing using FFmpeg | [PLANNED] | - | FFmpeg frame distribution, assembly, encoding |
 | M22 | Distributed AI Workloads | [PLANNED] | - | Independent inference, model management, feasibility |
 | M23 | Additional Runtime Support (Python, C++) | [PLANNED] | - | - |
 | M24 | Zero-CLI Desktop Experience | [PLANNED] | - | Guided setup, process management, installer |
@@ -633,6 +633,57 @@ wails build -platform windows -clean
 - Go tests: PASS (unit + integration)
 - Go vet: PASS
 - Wails production build: PASS
+
+---
+
+## M20: Distributed 3D Rendering using Blender - COMPLETE (2026-12-18)
+
+### Completed Tasks:
+
+**Task 20.1: Blender Adapter - Frame-Based Rendering** ✅ COMPLETE
+- Frame-range decomposition with configurable start, end, and step
+- Render engine selection (CYCLES, EEVEE, WORKBENCH)
+- Device type selection (CPU, CUDA, OPTIX, HIP, METAL)
+- Resolution and output format configuration
+- Scene file asset dependency via M19 asset pipeline (SHA256 verification)
+- One task per frame with deterministic task IDs
+- Frame aggregation with metadata and render time statistics
+- **Files**: `examples/adapters/blender/adapter.go` (planFrameRendering), `examples/adapters/blender/manifest.go`
+
+**Task 20.2: Blender Adapter - Tile-Based Rendering** ✅ COMPLETE
+- Single frame divided into configurable tile grid (tile_width × tile_height)
+- Automatic edge tile handling for non-uniform divisions
+- Border rendering using Blender's --render-border with normalized coordinates
+- Tile coordinates (tile_x, tile_y) and dimensions in payload/result
+- Tile aggregation with tile grid metadata for reconstruction
+- **Files**: `examples/adapters/blender/adapter.go` (planTileRendering, aggregateTileResults)
+
+**Task 20.3: Blender Executor - Asset Pipeline Integration** ✅ COMPLETE
+- Scene file resolved from input artifacts (downloaded by worker asset manager)
+- Temporary output directory per task with automatic cleanup
+- Frame rendering via `blender -b scene.blend -E ENGINE -f FRAME -o output -F FORMAT`
+- Tile rendering via border rendering (`--render-border min_x,min_y,max_x,max_y`)
+- Output artifacts uploaded to coordinator via M19 WorkerAssetManager
+- Output artifact persistence via M19 PersistTaskOutputArtifact
+- **Files**: `internal/execution/blender_executor.go`
+
+**Task 20.4: Integration Tests** ✅ COMPLETE
+- Unit tests for frame decomposition, tile coordinate calculation
+- Integration tests for full lifecycle (mock-based, skipped when Blender not found)
+- Cross-runtime compatibility tests
+- **Files**: `tests/integration/m19_runtime_adapters_test.go` (updated for blender_render_frame)
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Wails production build: PASS
+- Blender adapter registered and functional in adapter registry
+
+### Honest Limitations:
+- Actual Blender rendering requires Blender installation (tests skipped when not found)
+- Tile reconstruction into final image not implemented in adapter (requires external tooling)
+- GPU rendering only works when worker has compatible hardware and Blender configuration
 
 ---
 

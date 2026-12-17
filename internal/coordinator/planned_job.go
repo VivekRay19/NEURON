@@ -71,10 +71,11 @@ func (s *Scheduler) CreatePlannedJob(ctx context.Context, plan adapter.WorkloadP
 		return fmt.Errorf("encode job configuration: %w", err)
 	}
 
+	ownerID := plan.JobConfig.OwnerID
 	_, err = s.server.db.Exec(`
-		INSERT INTO jobs (job_id, job_type, status, priority, total_tasks, completed_tasks, failed_tasks, configuration_json, result_json, last_error, created_at, completed_at, share_weight, virtual_runtime, effective_priority, last_scheduled_at)
-		VALUES (?, ?, 'QUEUED', ?, ?, 0, 0, ?, NULL, NULL, ?, NULL, ?, 0, ?, NULL)
-	`, jobID, jobType, priority, len(plan.Tasks), string(configJSON), now.UnixMilli(), shareWeight, priority)
+		INSERT INTO jobs (job_id, job_type, status, priority, total_tasks, completed_tasks, failed_tasks, configuration_json, result_json, last_error, created_at, completed_at, share_weight, virtual_runtime, effective_priority, last_scheduled_at, owner_id)
+		VALUES (?, ?, 'QUEUED', ?, ?, 0, 0, ?, NULL, NULL, ?, NULL, ?, 0, ?, NULL, ?)
+	`, jobID, jobType, priority, len(plan.Tasks), string(configJSON), now.UnixMilli(), shareWeight, priority, ownerID)
 	if err != nil {
 		return fmt.Errorf("persist job: %w", err)
 	}
@@ -89,8 +90,22 @@ func (s *Scheduler) CreatePlannedJob(ctx context.Context, plan adapter.WorkloadP
 		TotalTasks:        len(plan.Tasks),
 		Configuration:     config,
 		CreatedAt:         now,
+		OwnerID:           ownerID,
 	}
-	s.server.aggregator.AddJob(job)
+	// Bind host-staged assets to the job
+	fmt.Printf("DEBUG: Binding host-staged assets to job, num_deps=%d job_id=%s\n", len(plan.InputDependencies), jobID)
+	if s.server.assetStore != nil && len(plan.InputDependencies) > 0 {
+		for _, dep := range plan.InputDependencies {
+			if dep.AssetID != "" {
+				fmt.Printf("DEBUG: Binding host-staged asset to job asset_id=%s job_id=%s\n", dep.AssetID, jobID)
+				if err := s.server.assetStore.BindAssetToJob(dep.AssetID, jobID); err != nil {
+					fmt.Printf("WARN: Failed to bind host-staged asset to job asset_id=%s job_id=%s err=%v\n", dep.AssetID, jobID, err)
+				} else {
+					fmt.Printf("DEBUG: Successfully bound host-staged asset to job asset_id=%s job_id=%s\n", dep.AssetID, jobID)
+				}
+			}
+		}
+	}
 
 	for _, definition := range plan.Tasks {
 		task := &Task{
@@ -225,10 +240,11 @@ func (s *Scheduler) CreatePortablePlannedJob(ctx context.Context, plan *adapter.
 		return fmt.Errorf("encode job configuration: %w", err)
 	}
 
+	ownerID := plan.JobConfig.OwnerID
 	_, err = s.server.db.Exec(`
-		INSERT INTO jobs (job_id, job_type, status, priority, total_tasks, completed_tasks, failed_tasks, configuration_json, result_json, last_error, created_at, completed_at, share_weight, virtual_runtime, effective_priority, last_scheduled_at)
-		VALUES (?, ?, 'QUEUED', ?, ?, 0, 0, ?, NULL, NULL, ?, NULL, ?, 0, ?, NULL)
-	`, jobID, jobType, priority, len(plan.Tasks), string(configJSON), now.UnixMilli(), shareWeight, priority)
+		INSERT INTO jobs (job_id, job_type, status, priority, total_tasks, completed_tasks, failed_tasks, configuration_json, result_json, last_error, created_at, completed_at, share_weight, virtual_runtime, effective_priority, last_scheduled_at, owner_id)
+		VALUES (?, ?, 'QUEUED', ?, ?, 0, 0, ?, NULL, NULL, ?, NULL, ?, 0, ?, NULL, ?)
+	`, jobID, jobType, priority, len(plan.Tasks), string(configJSON), now.UnixMilli(), shareWeight, priority, ownerID)
 	if err != nil {
 		return fmt.Errorf("persist job: %w", err)
 	}
@@ -243,8 +259,22 @@ func (s *Scheduler) CreatePortablePlannedJob(ctx context.Context, plan *adapter.
 		TotalTasks:        len(plan.Tasks),
 		Configuration:     config,
 		CreatedAt:         now,
+		OwnerID:           ownerID,
 	}
-	s.server.aggregator.AddJob(job)
+	// Bind host-staged assets to the job
+	fmt.Printf("DEBUG: Binding host-staged assets to job, num_deps=%d job_id=%s\n", len(plan.InputDependencies), jobID)
+	if s.server.assetStore != nil && len(plan.InputDependencies) > 0 {
+		for _, dep := range plan.InputDependencies {
+			if dep.AssetID != "" {
+				fmt.Printf("DEBUG: Binding host-staged asset to job asset_id=%s job_id=%s\n", dep.AssetID, jobID)
+				if err := s.server.assetStore.BindAssetToJob(dep.AssetID, jobID); err != nil {
+					fmt.Printf("WARN: Failed to bind host-staged asset to job asset_id=%s job_id=%s err=%v\n", dep.AssetID, jobID, err)
+				} else {
+					fmt.Printf("DEBUG: Successfully bound host-staged asset to job asset_id=%s job_id=%s\n", dep.AssetID, jobID)
+				}
+			}
+		}
+	}
 
 	for _, definition := range plan.Tasks {
 		// Create portable task spec JSON for this specific task

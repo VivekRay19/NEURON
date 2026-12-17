@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -25,8 +26,8 @@ import (
 	"github.com/nexus/pkg/adapter"
 )
 
-// authenticateTestUser authenticates as admin and returns the session cookie and CSRF token.
-func authenticateTestUser(t *testing.T, srv *httptest.Server, sessionMgr *security.SessionManager) (*http.Cookie, string) {
+// authenticateTestUser authenticates as admin and returns an HTTP client with a cookie jar and CSRF token.
+func authenticateTestUser(t *testing.T, srv *httptest.Server, sessionMgr *security.SessionManager) (*http.Client, string) {
 	t.Helper()
 
 	payload := map[string]string{
@@ -35,10 +36,12 @@ func authenticateTestUser(t *testing.T, srv *httptest.Server, sessionMgr *securi
 	}
 	body, _ := json.Marshal(payload)
 
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+
 	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/auth/login", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{}
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to login: %v", err)
@@ -50,18 +53,6 @@ func authenticateTestUser(t *testing.T, srv *httptest.Server, sessionMgr *securi
 		t.Fatalf("Login failed with status %d: %s", resp.StatusCode, string(body))
 	}
 
-	// Extract session cookie
-	var sessionCookie *http.Cookie
-	for _, cookie := range resp.Cookies() {
-		if cookie.Name == "nexus_session" {
-			sessionCookie = cookie
-			break
-		}
-	}
-	if sessionCookie == nil {
-		t.Fatal("No session cookie returned")
-	}
-
 	// Extract CSRF token from response
 	var loginResp struct {
 		CSRFToken string `json:"csrf_token"`
@@ -70,7 +61,7 @@ func authenticateTestUser(t *testing.T, srv *httptest.Server, sessionMgr *securi
 		t.Fatalf("Failed to decode login response: %v", err)
 	}
 
-	return sessionCookie, loginResp.CSRFToken
+	return client, loginResp.CSRFToken
 }
 
 // TestAdapterWorkloadEndToEnd submits the bundled example adapter's workload
@@ -150,12 +141,10 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	defer server.Close()
 
 	// Authenticate
-	cookie, csrfToken := authenticateTestUser(t, server, sessionMgr)
-	client := &http.Client{}
+	client, csrfToken := authenticateTestUser(t, server, sessionMgr)
 
 	// Adapter catalog endpoints.
 	req, _ := http.NewRequest(http.MethodGet, server.URL+"/api/adapters", nil)
-	req.AddCookie(cookie)
 	adaptersResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("list adapters: %v", err)
@@ -200,7 +189,7 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	// Invalid request bodies must be rejected before reaching the scheduler.
 	req2, _ := http.NewRequest(http.MethodPost, server.URL+"/api/adapters/workloads", bytes.NewReader([]byte(`not-json`)))
 	req2.Header.Set("Content-Type", "application/json")
-	req2.AddCookie(cookie)
+
 	invalidResponse, err := client.Do(req2)
 	if err != nil {
 		t.Fatalf("invalid submit: %v", err)
@@ -232,7 +221,7 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	}
 	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/adapters/workloads", bytes.NewReader(requestBody))
 	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(cookie)
+
 	submitResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("submit workload: %v", err)
@@ -257,7 +246,7 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	coord.WorkloadRuntime().PollOnce(ctx)
 
 	req, _ = http.NewRequest(http.MethodGet, server.URL+"/api/workloads/"+workloadID, nil)
-	req.AddCookie(cookie)
+
 	statusResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("workload status: %v", err)
@@ -278,7 +267,7 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodGet, server.URL+"/api/workloads/"+workloadID+"/result", nil)
-	req.AddCookie(cookie)
+
 	resultResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("workload result: %v", err)
@@ -317,7 +306,7 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	// Unknown workloads return 404 and completed workloads can be cancelled
 	// idempotently.
 	req, _ = http.NewRequest(http.MethodGet, server.URL+"/api/workloads/does-not-exist", nil)
-	req.AddCookie(cookie)
+
 	missingResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -330,7 +319,7 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/workloads/"+workloadID+"/cancel", nil)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-CSRF-Token", csrfToken)
-	req.AddCookie(cookie)
+
 	cancelResponse, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)

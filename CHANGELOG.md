@@ -1,9 +1,32 @@
 # NEXUS Changelog
-    
+     
 All notable changes to this project will be documented in this file.
-    
+     
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.21.0] - 2026-12-18
+
+### Added - Milestone 20: Distributed 3D Rendering using Blender
+
+- **Blender Adapter - Frame-Based Rendering** (`examples/adapters/blender/adapter.go`): Frame-range decomposition with configurable start/end/step, render engine/device selection, resolution/output format, scene file asset dependency via M19 asset pipeline, one task per frame, frame aggregation with metadata
+- **Blender Adapter - Tile-Based Rendering** (`examples/adapters/blender/adapter.go`): Single frame divided into configurable tile grid, border rendering via Blender's --render-border, automatic edge tile handling, tile coordinates in payload/result, tile aggregation with grid metadata
+- **Blender Executor** (`internal/execution/blender_executor.go`): Asset pipeline integration (scene file from input artifacts), temporary output directory per task, frame rendering via standard Blender CLI, tile rendering via border rendering, output artifact upload via M19 WorkerAssetManager, output artifact persistence via M19 PersistTaskOutputArtifact
+- **Blender Manifest Update** (`examples/adapters/blender/manifest.go`): Added `blender_render_frame` and `blender_render_tile` workload types
+- **Integration Tests Updated** (`tests/integration/m19_runtime_adapters_test.go`): Updated to use `blender_render_frame` workload type
+
+### Fixed - Milestone 20
+
+- Blender executor now properly resolves scene file from input artifacts (downloaded by worker)
+- Tile rendering uses correct border coordinate calculation (normalized 0.0-1.0)
+- Output files written to task-specific temp directory and uploaded as artifacts
+
+### Documentation - Milestone 20 Completion
+
+- Updated `README.md` - M20 marked complete, added Blender workloads to supported table
+- Updated `docs/ROADMAP.md` - M20 definition corrected to "Distributed 3D Rendering using Blender", added M20 section
+- Updated `docs/MILESTONE_PROGRESS.md` - M20 marked complete with detailed deliverables
+- Updated `CHANGELOG.md` - Added M20 entry
 
 ## [0.20.0] - 2026-12-16
 

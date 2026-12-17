@@ -24,7 +24,7 @@ func Manifest() adapter.AdapterManifest {
 				Version:     "",
 			},
 		},
-		SupportedWorkloadTypes: []string{"blender_render"},
+		SupportedWorkloadTypes: []string{"blender_render_frame", "blender_render_tile"},
 		RequiredCapabilities:   []string{"blender_render"},
 		RequiredPermissions:    []string{},
 		ResourceRequirements: &adapter.ResourceRequirements{

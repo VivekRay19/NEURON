@@ -104,8 +104,7 @@ func TestAssetLifecycleEndToEnd(t *testing.T) {
 	defer server.Close()
 
 	// Authenticate as Host (browser session)
-	cookie, csrfToken := authenticateTestUser(t, server, sessionMgr)
-	client := &http.Client{}
+	client, csrfToken := authenticateTestUser(t, server, sessionMgr)
 
 	// ===== STEP 1: Host uploads input file via /api/assets/ingest =====
 	inputContent := "Hello, NEXUS asset pipeline!\nThis is a test input file.\n"
@@ -130,7 +129,7 @@ func TestAssetLifecycleEndToEnd(t *testing.T) {
 
 	ingestReq, _ := http.NewRequest(http.MethodPost, server.URL+"/api/assets/ingest", &ingestBody)
 	ingestReq.Header.Set("Content-Type", ingestWriter.FormDataContentType())
-	ingestReq.AddCookie(cookie)
+	// Cookie jar will automatically add the session cookie
 	ingestReq.Header.Set("X-CSRF-Token", csrfToken)
 
 	ingestResp, err := client.Do(ingestReq)
@@ -192,7 +191,6 @@ func TestAssetLifecycleEndToEnd(t *testing.T) {
 	workloadBody, _ := json.Marshal(workloadRequest)
 	submitReq, _ := http.NewRequest(http.MethodPost, server.URL+"/api/adapters/workloads", bytes.NewReader(workloadBody))
 	submitReq.Header.Set("Content-Type", "application/json")
-	submitReq.AddCookie(cookie)
 	submitReq.Header.Set("X-CSRF-Token", csrfToken)
 
 	submitResp, err := client.Do(submitReq)
@@ -333,7 +331,6 @@ func TestAssetLifecycleEndToEnd(t *testing.T) {
 	coord.WorkloadRuntime().PollOnce(ctx)
 
 	outputsReq, _ := http.NewRequest(http.MethodGet, server.URL+"/api/jobs/"+jobID+"/outputs", nil)
-	outputsReq.AddCookie(cookie)
 
 	outputsResp, err := client.Do(outputsReq)
 	if err != nil {
@@ -377,7 +374,7 @@ func TestAssetLifecycleEndToEnd(t *testing.T) {
 
 	// ===== STEP 5: Host downloads the output file and verifies content =====
 	outputAssetID := outputs[0].AssetID
-	downloadResp, err := downloadAssetWithSession(client, server.URL, cookie, outputAssetID)
+	downloadResp, err := downloadAssetWithSession(client, server.URL, outputAssetID)
 	if err != nil {
 		t.Fatalf("download output asset: %v", err)
 	}
@@ -407,9 +404,8 @@ func downloadAssetWithCredential(client *http.Client, serverURL, credential, ass
 	return io.ReadAll(resp.Body)
 }
 
-func downloadAssetWithSession(client *http.Client, serverURL string, cookie *http.Cookie, assetID string) ([]byte, error) {
+func downloadAssetWithSession(client *http.Client, serverURL string, assetID string) ([]byte, error) {
 	req, _ := http.NewRequest(http.MethodGet, serverURL+"/api/assets/download/"+assetID, nil)
-	req.AddCookie(cookie)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
