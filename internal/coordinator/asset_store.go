@@ -127,14 +127,11 @@ func (s *AssetStore) contentAddressedPath(sha256 string) string {
 }
 
 // generateAssetID generates a unique asset ID.
-// For content-addressed storage, we use the SHA256 as the asset ID.
-// For uploads where the content isn't known yet, we generate a temporary ID.
+// For content-addressed storage, we use a unique ID (UUID-like) for each logical asset.
+// The SHA256 is stored separately as a reference to the physical blob.
 func (s *AssetStore) generateAssetID(sha256 string) string {
-	if sha256 != "" {
-		return sha256
-	}
-	// Generate a temporary ID for pending uploads
-	return fmt.Sprintf("pending-%d-%s", time.Now().UnixNano(), randomString(16))
+	// Always generate a unique logical asset ID
+	return fmt.Sprintf("asset-%d-%s", time.Now().UnixNano(), randomString(16))
 }
 
 // UploadAsset handles an asset upload from a worker.
@@ -307,10 +304,74 @@ func (s *AssetStore) RegisterAsset(ctx context.Context, workerID, taskID, leaseI
 	return record, nil
 }
 
+// StageAsset stages an asset for Host-side ingestion without requiring a task/lease.
+// This is used for Host-side input asset ingestion before workload submission.
+func (s *AssetStore) StageAsset(ctx context.Context, workerID, name, sha256, contentType string, size int64, storagePath string) (*AssetRecord, error) {
+	// Ensure blob record exists
+	if err := s.persistBlob(sha256, size, storagePath, false); err != nil {
+		// Blob might already exist, try to increment ref count
+		if err := s.persistBlob(sha256, size, storagePath, true); err != nil {
+			return nil, fmt.Errorf("persist blob: %w", err)
+		}
+	}
+
+	assetID := s.generateAssetID(sha256)
+
+	record := &AssetRecord{
+		AssetID:         assetID,
+		SHA256:          sha256,
+		SizeBytes:       size,
+		ContentType:     contentType,
+		OriginalName:    name,
+		JobID:           "",     // Will be set when bound to a job
+		TaskID:          "",     // Will be set when bound to a task
+		LeaseID:         "",     // Will be set when bound to a lease
+		WorkerID:        workerID,
+		StoragePath:     storagePath,
+		CreatedAt:       time.Now(),
+		UploadCompleted: true,
+	}
+
+	if err := s.persistAsset(record); err != nil {
+		return nil, fmt.Errorf("persist asset: %w", err)
+	}
+
+	return record, nil
+}
+
+// BindAssetToTask binds a staged asset to a task and lease.
+func (s *AssetStore) BindAssetToTask(assetID, taskID, leaseID string) error {
+	task, ok := s.server.taskQueue.GetTask(taskID)
+	if !ok {
+		return fmt.Errorf("task not found: %s", taskID)
+	}
+	jobID := task.JobID
+
+	// Validate lease
+	lease, err := s.server.leaseManager.ValidateLease(leaseID, "")
+	if err != nil {
+		return fmt.Errorf("invalid lease: %w", err)
+	}
+	if lease.TaskID != taskID {
+		return errors.New("lease does not belong to task")
+	}
+
+	record, err := s.GetAsset(assetID)
+	if err != nil {
+		return err
+	}
+
+	record.JobID = jobID
+	record.TaskID = taskID
+	record.LeaseID = leaseID
+
+	return s.persistAsset(record)
+}
+
 // GetAsset retrieves an asset record by ID.
 func (s *AssetStore) GetAsset(assetID string) (*AssetRecord, error) {
 	query := `
-		SELECT asset_id, sha256, size_bytes, content_type, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed
+		SELECT asset_id, sha256, size_bytes, content_type, original_name, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed
 		FROM assets WHERE asset_id = ?
 	`
 	row := s.db.QueryRow(query, assetID)
@@ -320,7 +381,7 @@ func (s *AssetStore) GetAsset(assetID string) (*AssetRecord, error) {
 // GetAssetBySHA256 retrieves an asset record by SHA256.
 func (s *AssetStore) GetAssetBySHA256(sha256 string) (*AssetRecord, error) {
 	query := `
-		SELECT asset_id, sha256, size_bytes, content_type, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed
+		SELECT asset_id, sha256, size_bytes, content_type, original_name, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed
 		FROM assets WHERE sha256 = ?
 	`
 	row := s.db.QueryRow(query, sha256)
@@ -330,7 +391,7 @@ func (s *AssetStore) GetAssetBySHA256(sha256 string) (*AssetRecord, error) {
 // GetTaskAssets retrieves all assets for a task.
 func (s *AssetStore) GetTaskAssets(taskID string) ([]*AssetRecord, error) {
 	query := `
-		SELECT asset_id, sha256, size_bytes, content_type, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed
+		SELECT asset_id, sha256, size_bytes, content_type, original_name, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed
 		FROM assets WHERE task_id = ?
 	`
 	rows, err := s.db.Query(query, taskID)
@@ -353,7 +414,7 @@ func (s *AssetStore) GetTaskAssets(taskID string) ([]*AssetRecord, error) {
 // GetJobAssets retrieves all assets for a job.
 func (s *AssetStore) GetJobAssets(jobID string) ([]*AssetRecord, error) {
 	query := `
-		SELECT asset_id, sha256, size_bytes, content_type, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed
+		SELECT asset_id, sha256, size_bytes, content_type, original_name, job_id, task_id, lease_id, worker_id, storage_path, created_at, upload_completed
 		FROM assets WHERE job_id = ?
 	`
 	rows, err := s.db.Query(query, jobID)

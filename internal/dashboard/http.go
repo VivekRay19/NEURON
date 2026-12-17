@@ -788,10 +788,12 @@ func (h *Handler) requiresAuth(method, path string) bool {
 		"/api/setup/worker/start",
 		"/api/setup/coordinator/status",
 		"/api/setup/worker/status",
+		"/api/assets",     // Asset routes have their own authentication
+		"/api/assets/",    // Asset routes have their own authentication
 	}
 
 	for _, p := range publicPaths {
-		if path == p {
+		if path == p || strings.HasPrefix(path, p+"/") {
 			return false
 		}
 	}
@@ -829,6 +831,11 @@ func (h *Handler) requiresCSRF(method, path string) bool {
 
 	// Skip CSRF for adapter workload submission (authenticated endpoint)
 	if strings.HasPrefix(path, "/api/adapters/workloads") {
+		return false
+	}
+
+	// Skip CSRF for asset routes (they use Bearer token auth)
+	if strings.HasPrefix(path, "/api/assets") {
 		return false
 	}
 
@@ -1214,10 +1221,6 @@ func (h *Handler) handleAssetIngest(w http.ResponseWriter, r *http.Request) {
 	// Use user ID as worker ID for tracking
 	workerID := session.UserID
 
-	// Create a temporary task ID for ingestion tracking
-	ingestTaskID := fmt.Sprintf("ingest-%d-%s", time.Now().UnixMilli(), randomString(8))
-	ingestLeaseID := fmt.Sprintf("lease-%d-%s", time.Now().UnixMilli(), randomString(8))
-
 	// Calculate SHA256 and size while reading
 	tmpFile, err := os.CreateTemp("", "ingest-*")
 	if err != nil {
@@ -1238,10 +1241,10 @@ func (h *Handler) handleAssetIngest(w http.ResponseWriter, r *http.Request) {
 
 	sha256Sum := hex.EncodeToString(hasher.Sum(nil))
 
-	// Register the asset in the asset store
-	record, err := h.coord.AssetStore().RegisterAsset(r.Context(), workerID, ingestTaskID, ingestLeaseID, name, sha256Sum, contentType, n, tmpPath)
+	// Stage the asset in the asset store (no task/lease required for Host ingestion)
+	record, err := h.coord.AssetStore().StageAsset(r.Context(), workerID, name, sha256Sum, contentType, n, tmpPath)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Failed to register asset: "+err.Error())
+		writeError(w, http.StatusInternalServerError, "Failed to stage asset: "+err.Error())
 		return
 	}
 
