@@ -306,13 +306,35 @@ func (s *AssetStore) RegisterAsset(ctx context.Context, workerID, taskID, leaseI
 
 // StageAsset stages an asset for Host-side ingestion without requiring a task/lease.
 // This is used for Host-side input asset ingestion before workload submission.
+// The file at storagePath is moved to permanent content-addressed storage.
 func (s *AssetStore) StageAsset(ctx context.Context, workerID, name, sha256, contentType string, size int64, storagePath string) (*AssetRecord, error) {
-	// Ensure blob record exists
-	if err := s.persistBlob(sha256, size, storagePath, false); err != nil {
-		// Blob might already exist, try to increment ref count
-		if err := s.persistBlob(sha256, size, storagePath, true); err != nil {
-			return nil, fmt.Errorf("persist blob: %w", err)
+	// Move file to permanent content-addressed storage
+	blobPath := s.contentAddressedPath(sha256)
+
+	if err := os.MkdirAll(filepath.Dir(blobPath), 0o755); err != nil {
+		return nil, fmt.Errorf("create storage dir: %w", err)
+	}
+
+	// Check if blob already exists
+	blobExists := false
+	if _, err := os.Stat(blobPath); err == nil {
+		blobExists = true
+		// Remove the uploaded temp file since blob already exists
+		os.Remove(storagePath)
+	} else {
+		// Move temp file to permanent storage
+		if err := os.Rename(storagePath, blobPath); err != nil {
+			// If rename fails (cross-device), copy and remove
+			if err := copyFile(storagePath, blobPath); err != nil {
+				return nil, fmt.Errorf("store asset: %w", err)
+			}
+			os.Remove(storagePath)
 		}
+	}
+
+	// Insert or update blob record
+	if err := s.persistBlob(sha256, size, blobPath, blobExists); err != nil {
+		return nil, fmt.Errorf("persist blob: %w", err)
 	}
 
 	assetID := s.generateAssetID(sha256)
@@ -327,7 +349,7 @@ func (s *AssetStore) StageAsset(ctx context.Context, workerID, name, sha256, con
 		TaskID:          "",     // Will be set when bound to a task
 		LeaseID:         "",     // Will be set when bound to a lease
 		WorkerID:        workerID,
-		StoragePath:     storagePath,
+		StoragePath:     blobPath,
 		CreatedAt:       time.Now(),
 		UploadCompleted: true,
 	}
@@ -435,14 +457,23 @@ func (s *AssetStore) GetJobAssets(jobID string) ([]*AssetRecord, error) {
 }
 
 // DownloadAsset streams an asset file to the response writer.
-func (s *AssetStore) DownloadAsset(w http.ResponseWriter, assetID string) error {
-	record, err := s.GetAsset(assetID)
+// Accepts either a logical asset ID or a SHA256 hash.
+func (s *AssetStore) DownloadAsset(w http.ResponseWriter, assetIDOrSHA256 string) error {
+	record, err := s.GetAsset(assetIDOrSHA256)
 	if err != nil {
+		// If not found by asset ID, try looking up by SHA256
 		if errors.Is(err, sql.ErrNoRows) {
-			http.NotFound(w, nil)
-			return nil
+			record, err = s.GetAssetBySHA256(assetIDOrSHA256)
+			if err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					http.NotFound(w, nil)
+					return nil
+				}
+				return err
+			}
+		} else {
+			return err
 		}
-		return err
 	}
 
 	if !record.UploadCompleted {

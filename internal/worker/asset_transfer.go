@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -412,8 +413,22 @@ func (m *WorkerAssetManager) uploadAsset(ctx context.Context, taskID, leaseID, n
 	}
 
 	// Parse response for asset_id
-	// For now, use SHA256 as asset_id
-	assetID := sha256Sum
+	var respData struct {
+		AssetID     string `json:"asset_id"`
+		Sha256      string `json:"sha256"`
+		SizeBytes   int64  `json:"size_bytes"`
+		ContentType string `json:"content_type"`
+		Status      string `json:"status"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&respData); err != nil {
+		return nil, fmt.Errorf("failed to parse upload response: %w", err)
+	}
+
+	assetID := respData.AssetID
+	if assetID == "" {
+		// Fallback to SHA256 if asset_id not in response
+		assetID = sha256Sum
+	}
 
 	return &v1.OutputArtifactReference{
 		AssetId:          assetID,

@@ -1242,21 +1242,11 @@ func (h *Handler) handleAssetIngest(w http.ResponseWriter, r *http.Request) {
 	sha256Sum := hex.EncodeToString(hasher.Sum(nil))
 
 	// Stage the asset in the asset store (no task/lease required for Host ingestion)
+	// StageAsset moves the file to permanent content-addressed storage
 	record, err := h.coord.AssetStore().StageAsset(r.Context(), workerID, name, sha256Sum, contentType, n, tmpPath)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to stage asset: "+err.Error())
 		return
-	}
-
-	// Move the temp file to the permanent storage location
-	if record.StoragePath != tmpPath {
-		if err := os.Rename(tmpPath, record.StoragePath); err != nil {
-			// If rename fails, copy
-			if err := copyFileLocal(tmpPath, record.StoragePath); err != nil {
-				writeError(w, http.StatusInternalServerError, "Failed to store asset: "+err.Error())
-				return
-			}
-		}
 	}
 
 	writeJSON(w, map[string]any{
