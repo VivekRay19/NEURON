@@ -252,9 +252,14 @@ $jobs = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/jobs" -Headers $header
 | Mandelbrot | ✅ Implemented | Tile-based fractal rendering with HSV coloring |
 | Blender 3D Rendering (Frame-based) | ✅ Implemented | Distributed frame rendering across workers |
 | Blender 3D Rendering (Tile-based) | ✅ Implemented | Distributed tile rendering for single frame |
+| FFmpeg Video Transcoding | ✅ Implemented | Distributed video/audio transcoding with codec conversion |
+| FFmpeg Video Segmentation | ✅ Implemented | Distributed video segment processing with concat assembly |
+| FFmpeg Audio Processing | ✅ Implemented | Distributed audio encoding, filtering, mixing |
+| FFmpeg Media Probing | ✅ Implemented | Distributed media inspection and metadata extraction |
+| FFmpeg Video Concatenation | ✅ Implemented | Distributed segment assembly into final video |
 | Matrix Multiply | ⚠️ Planned | Distributed matrix multiplication (placeholder) |
 
-Both **Monte Carlo Pi** (with checkpoint/resume) and **Mandelbrot** are fully implemented end-to-end. **Blender 3D Rendering** (frame-based and tile-based) is implemented with full asset pipeline integration.
+Both **Monte Carlo Pi** (with checkpoint/resume) and **Mandelbrot** are fully implemented end-to-end. **Blender 3D Rendering** (frame-based and tile-based) is implemented with full asset pipeline integration. **FFmpeg Video Processing** (transcoding, segmentation, audio processing, probing, concatenation) is implemented with full asset pipeline integration and actual video assembly.
 
 ## API Reference
 

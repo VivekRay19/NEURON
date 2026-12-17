@@ -35,12 +35,14 @@ func Manifest() adapter.AdapterManifest {
 			"ffmpeg_video_segment",
 			"ffmpeg_audio_process",
 			"ffmpeg_probe",
+			"ffmpeg_concat",
 		},
 		RequiredCapabilities: []string{
 			"ffmpeg_transcode",
 			"ffmpeg_video_segment",
 			"ffmpeg_audio_process",
 			"ffmpeg_probe",
+			"ffmpeg_concat",
 		},
 		RequiredPermissions: []string{},
 		ResourceRequirements: &adapter.ResourceRequirements{

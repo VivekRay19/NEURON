@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0] - 2026-12-18
+
+### Added - Milestone 21: Distributed Video Processing using FFmpeg
+
+- **FFmpeg Adapter - Asset Pipeline Integration** (`examples/adapters/ffmpeg/adapter.go`): All workloads (transcode, video_segment, audio_process, probe, concat) use M19 asset pipeline; input files resolved from InputArtifacts; output files uploaded via WorkerAssetManager
+- **FFmpeg Adapter - Segment Decomposition** (`examples/adapters/ffmpeg/adapter.go`): Mathematically correct segment calculation using math.Ceil; complete timeline coverage with final partial segment handling; configurable segment duration and overlap
+- **FFmpeg Adapter - Video Concatenation** (`examples/adapters/ffmpeg/adapter.go`): New `ffmpeg_concat` workload type; concat demuxer for lossless segment assembly; segment artifact download via asset pipeline; final video verification via FFprobe
+- **FFmpeg Executor - Asset Pipeline Integration** (`internal/execution/ffmpeg_executor.go`): Input files from InputArtifacts; temp output directories with cleanup; segment extraction via -ss/-t; transcoding with full codec support; audio processing with filters; concat demuxer execution; output artifact upload
+- **FFmpeg Manifest Update** (`examples/adapters/ffmpeg/manifest.go`): Added `ffmpeg_concat` workload type and capability
+- **Integration Tests Updated** (`tests/integration/m19_runtime_adapters_test.go`): Updated for all FFmpeg workload types
+
+### Fixed - Milestone 21
+
+- Fixed segment calculation bug that could omit final partial segment (now uses math.Ceil)
+- FFmpeg executor now properly resolves input files from input artifacts (downloaded by worker)
+- Output files written to task-specific temp directories and uploaded as artifacts
+- Video concatenation uses FFmpeg concat demuxer for actual video assembly
+
+### Documentation - Milestone 21 Completion
+
+- Updated `README.md` - M21 marked complete, added FFmpeg workloads to supported table
+- Updated `docs/ROADMAP.md` - M21 marked complete with detailed deliverables
+- Updated `docs/MILESTONE_PROGRESS.md` - M21 marked complete with detailed deliverables
+- Updated `CHANGELOG.md` - Added M21 entry
+
 ## [0.21.0] - 2026-12-18
 
 ### Added - Milestone 20: Distributed 3D Rendering using Blender

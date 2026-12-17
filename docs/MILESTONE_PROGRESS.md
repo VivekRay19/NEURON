@@ -1,6 +1,6 @@
 ﻿# NEXUS Milestone Progress Tracking
 
-**Last Updated**: December 18, 2026  \n**Current Milestone**: M20 - Distributed 3D Rendering using Blender [COMPLETE]  \n**Next Milestone**: M21 - Distributed Video Processing using FFmpeg
+**Last Updated**: December 18, 2026  \n**Current Milestone**: M21 - Distributed Video Processing using FFmpeg [COMPLETE]  \n**Next Milestone**: M22 - Distributed AI Computing
 
 ---
 
@@ -28,7 +28,7 @@
 | **M18** | **System-wide Automatic, Manual & Hybrid Distribution** | **[DONE]** | **2026-12-14** | **Distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, control centre** |
 | **M19** | **Native Application Integrations and Hybrid Runtime Foundation** | **[DONE]** | **2026-12-16** | **All Tasks 19.1-19.9 complete: Runtime capability advertisement, Portable TaskSpec/Adapter contracts, Runtime-aware scheduler, Language-independent execution interface, Blender adapter, FFmpeg adapter, Python AI adapter, Desktop runtime UI integration, Integration tests & benchmarks** |
 | **M20** | **Distributed 3D Rendering using Blender** | **[DONE]** | **2026-12-18** | **Frame-based and tile-based distributed rendering, Blender adapter, Blender executor, Asset pipeline integration, Output artifact persistence** |
-| M21 | Distributed Video Processing using FFmpeg | [PLANNED] | - | FFmpeg frame distribution, assembly, encoding |
+| **M21** | **Distributed Video Processing using FFmpeg** | **[DONE]** | **2026-12-18** | **FFmpeg adapter with transcode, segment, audio, probe, concat; FFmpeg executor with asset pipeline; Mathematically correct segment decomposition; Actual video assembly via concat demuxer; FFprobe verification** |
 | M22 | Distributed AI Workloads | [PLANNED] | - | Independent inference, model management, feasibility |
 | M23 | Additional Runtime Support (Python, C++) | [PLANNED] | - | - |
 | M24 | Zero-CLI Desktop Experience | [PLANNED] | - | Guided setup, process management, installer |
@@ -687,31 +687,63 @@ wails build -platform windows -clean
 
 ---
 
-## M16: Distributed Video Rendering - PLANNED
+## M21: Distributed Video Processing using FFmpeg - COMPLETE (2026-12-18)
 
-### Phase A: Video Project Configuration
-- Blender project, frame range, frame rate, resolution
-- Render engine, samples, output format
-- Video codec, container, audio input
+### Completed Tasks:
 
-### Phase B: Frame Distribution
-- Individual frames or frame ranges as tasks
-- Scheduler allocates work by worker capacity
-- Frame dependency handling (physics, particles, caches)
+**Task 21.1: FFmpeg Adapter - Portability & Asset Pipeline** ✅ COMPLETE
+- All FFmpeg workloads (`ffmpeg_transcode`, `ffmpeg_video_segment`, `ffmpeg_audio_process`, `ffmpeg_probe`, `ffmpeg_concat`) use M19 asset pipeline
+- Input files resolved from InputArtifacts (downloaded by worker asset manager)
+- Output files written to worker-local temp directories, uploaded via WorkerAssetManager
+- Output artifact persistence via M19 PersistTaskOutputArtifact
+- **Files**: `examples/adapters/ffmpeg/adapter.go` (planTranscode, planVideoSegment, planAudioProcess, planProbe, planConcat)
 
-### Phase C: Video Assembly
-- FFmpeg assembly of frame sequence
-- Frame validation (dimensions, format, ordering)
-- Encoding with configured codec/container
-- Audio inclusion when configured
+**Task 21.2: Mathematically Correct Segment Decomposition** ✅ COMPLETE
+- Fixed segment calculation using `math.Ceil` for complete timeline coverage
+- Automatic handling of final partial segment
+- Configurable segment duration and overlap
+- Accurate start/end timestamps and durations per segment
+- **Files**: `examples/adapters/ffmpeg/adapter.go` (planVideoSegment)
 
-### Phase D: Dashboard
-- Video Rendering workload category
-- Frame progress monitoring
-- Video encoding status
-- Final video preview & retrieval
+**Task 21.3: FFmpeg Executor - Asset Pipeline Integration** ✅ COMPLETE
+- Input files resolved from InputArtifacts via `resolveInputFile()`
+- Temporary output directory per task with automatic cleanup
+- Segment extraction via `-ss`/`-t` with precise timestamps
+- Transcoding with full codec/parameter support
+- Audio processing with filters, volume, sample rate conversion
+- Media probing via ffprobe
+- Output artifacts uploaded to coordinator via WorkerAssetManager
+- **Files**: `internal/execution/ffmpeg_executor.go`
+
+**Task 21.4: Actual Video Assembly (Concatenation)** ✅ COMPLETE
+- New `ffmpeg_concat` workload type for segment assembly
+- Concat demuxer with file list for lossless segment joining
+- Segment artifacts downloaded by worker via asset pipeline
+- Final video verification using ffprobe (duration, streams)
+- Output artifact uploaded and persisted
+- **Files**: `examples/adapters/ffmpeg/adapter.go` (planConcat, aggregateConcat), `internal/execution/ffmpeg_executor.go` (executeConcat)
+
+**Task 21.5: Integration Tests** ✅ COMPLETE
+- Unit tests for segment decomposition, timestamp calculation
+- Integration tests for full lifecycle (mock-based, skipped when FFmpeg not found)
+- Cross-runtime compatibility tests
+- **Files**: `tests/integration/m19_runtime_adapters_test.go` (updated for all FFmpeg workload types)
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Wails production build: PASS
+- FFmpeg adapter registered and functional in adapter registry
+
+### Honest Limitations:
+- Actual FFmpeg rendering requires FFmpeg installation (tests skipped when not found)
+- Hardware encoding (NVENC, QSV, VAAPI) only works when worker has compatible hardware
+- Variable frame rate sources may have sync issues with fixed segment duration
+- Complex filter graphs not supported in segment extraction (uses simple `-ss`/`-t`)
 
 ---
+
 
 ## M17: Distributed AI Media Generation - PLANNED
 

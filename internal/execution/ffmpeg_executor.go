@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -57,6 +58,7 @@ func (e *FFmpegExecutor) SupportedTaskTypes() []string {
 		"ffmpeg_video_segment",
 		"ffmpeg_audio_process",
 		"ffmpeg_probe",
+		"ffmpeg_concat",
 	}
 }
 
@@ -77,6 +79,8 @@ func (e *FFmpegExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*T
 		result, err = e.executeAudioProcess(ctx, req)
 	case "ffmpeg_probe":
 		result, err = e.executeProbe(ctx, req)
+	case "ffmpeg_concat":
+		result, err = e.executeConcat(ctx, req)
 	default:
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
@@ -112,12 +116,13 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 		}, nil
 	}
 
-	// Validate input file exists
-	if _, err := os.Stat(payload.InputFile); err != nil {
+	// Resolve input file from InputArtifacts (downloaded by worker asset manager)
+	inputFile := e.resolveInputFile(req.InputArtifacts, payload.InputFile)
+	if inputFile == "" {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
+			Error:           fmt.Sprintf("input file not found in artifacts: %s", payload.InputFile),
 			ExecutionTimeMs: 0,
 		}, nil
 	}
@@ -133,23 +138,24 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 		}, nil
 	}
 
-	// Create output directory
-	outputDir := filepath.Dir(payload.OutputFile)
-	if outputDir != "" {
-		if err := os.MkdirAll(outputDir, 0755); err != nil {
-			return &TaskExecutionResult{
-				TaskID:          req.TaskID,
-				Status:          ExecutionStatusFailed,
-				Error:           fmt.Sprintf("failed to create output directory: %v", err),
-				ExecutionTimeMs: 0,
-			}, nil
-		}
+	// Create temporary output directory for this task
+	outputDir, err := os.MkdirTemp("", "ffmpeg-output-*")
+	if err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to create output directory: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
 	}
+	defer os.RemoveAll(outputDir) // Cleanup on completion
+
+	outputFile := filepath.Join(outputDir, payload.OutputFile)
 
 	// Build FFmpeg command
 	args := []string{
 		"-y", // overwrite output
-		"-i", payload.InputFile,
+		"-i", inputFile,
 	}
 
 	if payload.VideoCodec != "" {
@@ -183,7 +189,7 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 		args = append(args, "-level", payload.Level)
 	}
 
-	args = append(args, payload.OutputFile)
+	args = append(args, outputFile)
 
 	// Execute FFmpeg
 	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
@@ -200,21 +206,24 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 	}
 
 	// Verify output file exists
-	if _, err := os.Stat(payload.OutputFile); err != nil {
+	if _, err := os.Stat(outputFile); err != nil {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("output file not created: %s", payload.OutputFile),
+			Error:           fmt.Sprintf("output file not created: %s", outputFile),
 			ExecutionTimeMs: executionTimeMs,
 		}, nil
 	}
 
 	// Get output file info
-	info, _ := os.Stat(payload.OutputFile)
+	info, _ := os.Stat(outputFile)
+
+	// Get actual duration using ffprobe
+	duration := e.getMediaDuration(ffmpegPath, outputFile)
 
 	result := FFmpegTranscodeResult{
-		OutputFile: payload.OutputFile,
-		Duration:   0, // Would need ffprobe to get actual duration
+		OutputFile: outputFile, // Worker-local path, will be uploaded via asset manager
+		Duration:   duration,
 		SizeBytes:  info.Size(),
 		VideoCodec: payload.VideoCodec,
 		AudioCodec: payload.AudioCodec,
@@ -230,7 +239,7 @@ func (e *FFmpegExecutor) executeTranscode(ctx context.Context, req *ExecutionReq
 		Status:          ExecutionStatusSuccess,
 		Result:          resultBytes,
 		ExecutionTimeMs: executionTimeMs,
-		OutputArtifacts: map[string]string{"output_file": payload.OutputFile},
+		OutputArtifacts: map[string]string{"output_file": outputFile},
 	}, nil
 }
 
@@ -247,12 +256,13 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 		}, nil
 	}
 
-	// Validate input file exists
-	if _, err := os.Stat(payload.InputFile); err != nil {
+	// Resolve input file from InputArtifacts
+	inputFile := e.resolveInputFile(req.InputArtifacts, payload.InputFile)
+	if inputFile == "" {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
+			Error:           fmt.Sprintf("input file not found in artifacts: %s", payload.InputFile),
 			ExecutionTimeMs: 0,
 		}, nil
 	}
@@ -268,8 +278,9 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 		}, nil
 	}
 
-	// Create output directory
-	if err := os.MkdirAll(payload.OutputDir, 0755); err != nil {
+	// Create temporary output directory for this task
+	outputDir, err := os.MkdirTemp("", "ffmpeg-segment-*")
+	if err != nil {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
@@ -277,16 +288,16 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 			ExecutionTimeMs: 0,
 		}, nil
 	}
+	defer os.RemoveAll(outputDir) // Cleanup on completion
 
-	// Build output filename
-	outputFile := filepath.Join(payload.OutputDir, fmt.Sprintf("segment_%04d.%s", payload.SegmentIndex, strings.ToLower(payload.Container)))
+	outputFile := filepath.Join(outputDir, payload.OutputFile)
 
 	// Build FFmpeg command for segment extraction
 	args := []string{
 		"-y",
 		"-ss", fmt.Sprintf("%.3f", payload.StartTime),
 		"-t", fmt.Sprintf("%.3f", payload.Duration),
-		"-i", payload.InputFile,
+		"-i", inputFile,
 		"-c:v", payload.VideoCodec,
 		"-c:a", payload.AudioCodec,
 	}
@@ -337,7 +348,7 @@ func (e *FFmpegExecutor) executeVideoSegment(ctx context.Context, req *Execution
 
 	result := FFmpegSegmentResult{
 		SegmentIndex: payload.SegmentIndex,
-		OutputFile:   outputFile,
+		OutputFile:   outputFile, // Worker-local path, will be uploaded via asset manager
 		StartTime:    payload.StartTime,
 		EndTime:      payload.EndTime,
 		Duration:     payload.Duration,
@@ -367,12 +378,13 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 		}, nil
 	}
 
-	// Validate input file exists
-	if _, err := os.Stat(payload.InputFile); err != nil {
+	// Resolve input file from InputArtifacts
+	inputFile := e.resolveInputFile(req.InputArtifacts, payload.InputFile)
+	if inputFile == "" {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
+			Error:           fmt.Sprintf("input file not found in artifacts: %s", payload.InputFile),
 			ExecutionTimeMs: 0,
 		}, nil
 	}
@@ -388,23 +400,24 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 		}, nil
 	}
 
-	// Create output directory
-	outputDir := filepath.Dir(payload.OutputFile)
-	if outputDir != "" {
-		if err := os.MkdirAll(outputDir, 0755); err != nil {
-			return &TaskExecutionResult{
-				TaskID:          req.TaskID,
-				Status:          ExecutionStatusFailed,
-				Error:           fmt.Sprintf("failed to create output directory: %v", err),
-				ExecutionTimeMs: 0,
-			}, nil
-		}
+	// Create temporary output directory for this task
+	outputDir, err := os.MkdirTemp("", "ffmpeg-audio-*")
+	if err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to create output directory: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
 	}
+	defer os.RemoveAll(outputDir) // Cleanup on completion
+
+	outputFile := filepath.Join(outputDir, payload.OutputFile)
 
 	// Build FFmpeg command
 	args := []string{
 		"-y",
-		"-i", payload.InputFile,
+		"-i", inputFile,
 		"-c:a", payload.AudioCodec,
 	}
 
@@ -424,7 +437,7 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 		args = append(args, "-af", payload.Filters)
 	}
 
-	args = append(args, payload.OutputFile)
+	args = append(args, outputFile)
 
 	// Execute FFmpeg
 	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
@@ -441,19 +454,19 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 	}
 
 	// Verify output file exists
-	if _, err := os.Stat(payload.OutputFile); err != nil {
+	if _, err := os.Stat(outputFile); err != nil {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("output file not created: %s", payload.OutputFile),
+			Error:           fmt.Sprintf("output file not created: %s", outputFile),
 			ExecutionTimeMs: executionTimeMs,
 		}, nil
 	}
 
-	info, _ := os.Stat(payload.OutputFile)
+	info, _ := os.Stat(outputFile)
 
 	result := FFmpegAudioResult{
-		OutputFile: payload.OutputFile,
+		OutputFile: outputFile, // Worker-local path, will be uploaded via asset manager
 		Duration:   0,
 		SizeBytes:  info.Size(),
 		AudioCodec: payload.AudioCodec,
@@ -468,7 +481,7 @@ func (e *FFmpegExecutor) executeAudioProcess(ctx context.Context, req *Execution
 		Status:          ExecutionStatusSuccess,
 		Result:          resultBytes,
 		ExecutionTimeMs: executionTimeMs,
-		OutputArtifacts: map[string]string{"output_file": payload.OutputFile},
+		OutputArtifacts: map[string]string{"output_file": outputFile},
 	}, nil
 }
 
@@ -485,12 +498,13 @@ func (e *FFmpegExecutor) executeProbe(ctx context.Context, req *ExecutionRequest
 		}, nil
 	}
 
-	// Validate input file exists
-	if _, err := os.Stat(payload.InputFile); err != nil {
+	// Resolve input file from InputArtifacts
+	inputFile := e.resolveInputFile(req.InputArtifacts, payload.InputFile)
+	if inputFile == "" {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
+			Error:           fmt.Sprintf("input file not found in artifacts: %s", payload.InputFile),
 			ExecutionTimeMs: 0,
 		}, nil
 	}
@@ -507,7 +521,7 @@ func (e *FFmpegExecutor) executeProbe(ctx context.Context, req *ExecutionRequest
 	}
 
 	// Run ffprobe
-	cmd := exec.CommandContext(ctx, ffprobePath, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", payload.InputFile)
+	cmd := exec.CommandContext(ctx, ffprobePath, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", inputFile)
 	stdout, stderr, err := runCommandWithOutput(cmd)
 	executionTimeMs := time.Since(startTime).Milliseconds()
 
@@ -538,6 +552,147 @@ func (e *FFmpegExecutor) executeProbe(ctx context.Context, req *ExecutionRequest
 		Result:          resultBytes,
 		ExecutionTimeMs: executionTimeMs,
 		OutputArtifacts: map[string]string{},
+	}, nil
+}
+
+func (e *FFmpegExecutor) executeConcat(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
+	var payload FFmpegConcatPayload
+	if err := json.Unmarshal(req.Payload, &payload); err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to parse payload: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+
+	// Resolve FFmpeg executable
+	ffmpegPath, err := ffmpegadapter.FindFFmpegExecutable()
+	if err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("ffmpeg executable not found: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+
+	// Create temporary directory for this task
+	tempDir, err := os.MkdirTemp("", "ffmpeg-concat-*")
+	if err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to create temp directory: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+	defer os.RemoveAll(tempDir)
+
+	// Download all segment artifacts
+	segmentFiles := make([]string, len(payload.SegmentArtifactIDs))
+	for i, artifactID := range payload.SegmentArtifactIDs {
+		// Find the artifact in InputArtifacts
+		var found bool
+		for name, path := range req.InputArtifacts {
+			// Match by artifact ID or name
+			if name == artifactID || strings.HasSuffix(name, artifactID) || filepath.Base(path) == artifactID {
+				segmentFiles[i] = path
+				found = true
+				break
+			}
+		}
+		if !found {
+			return &TaskExecutionResult{
+				TaskID:          req.TaskID,
+				Status:          ExecutionStatusFailed,
+				Error:           fmt.Sprintf("segment artifact not found: %s", artifactID),
+				ExecutionTimeMs: 0,
+			}, nil
+		}
+	}
+
+	// Create concat file list for FFmpeg
+	concatFile := filepath.Join(tempDir, "concat_list.txt")
+	concatContent := ""
+	for _, segFile := range segmentFiles {
+		concatContent += fmt.Sprintf("file '%s'\n", segFile)
+	}
+	if err := os.WriteFile(concatFile, []byte(concatContent), 0644); err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to write concat file: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+
+	outputFile := filepath.Join(tempDir, payload.OutputFile)
+
+	// Build FFmpeg concat command
+	args := []string{
+		"-y",
+		"-f", "concat",
+		"-safe", "0",
+		"-i", concatFile,
+		"-c:v", payload.VideoCodec,
+		"-c:a", payload.AudioCodec,
+	}
+
+	if payload.Preset != "" {
+		args = append(args, "-preset", payload.Preset)
+	}
+
+	args = append(args, outputFile)
+
+	// Execute FFmpeg
+	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
+	stdout, stderr, err := runCommandWithOutput(cmd)
+	executionTimeMs := time.Since(startTime).Milliseconds()
+
+	if err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("ffmpeg concat failed: %v\nstdout: %s\nstderr: %s", err, stdout, stderr),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	// Verify output file exists
+	if _, err := os.Stat(outputFile); err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("output file not created: %s", outputFile),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	// Get output file info
+	info, _ := os.Stat(outputFile)
+
+	// Get actual duration using ffprobe
+	duration := e.getMediaDuration(ffmpegPath, outputFile)
+
+	result := FFmpegConcatResult{
+		OutputFile: outputFile,
+		Duration:   duration,
+		SizeBytes:  info.Size(),
+		VideoCodec: payload.VideoCodec,
+		AudioCodec: payload.AudioCodec,
+		Container:  payload.Container,
+	}
+	resultBytes, _ := json.Marshal(result)
+
+	return &TaskExecutionResult{
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{"output_file": outputFile},
 	}, nil
 }
 
@@ -577,7 +732,7 @@ type FFmpegTranscodeResult struct {
 // FFmpegSegmentPayload represents the payload for a video segment task.
 type FFmpegSegmentPayload struct {
 	InputFile    string  `json:"input_file"`
-	OutputDir    string  `json:"output_dir"`
+	OutputFile   string  `json:"output_file"`
 	SegmentIndex int     `json:"segment_index"`
 	StartTime    float64 `json:"start_time"`
 	EndTime      float64 `json:"end_time"`
@@ -641,6 +796,26 @@ type FFmpegProbeResult struct {
 	Streams []FFmpegStreamInfo `json:"streams"`
 }
 
+// FFmpegConcatPayload represents the payload for a video concatenation task.
+type FFmpegConcatPayload struct {
+	SegmentArtifactIDs []string `json:"segment_artifact_ids"`
+	OutputFile         string   `json:"output_file"`
+	VideoCodec         string   `json:"video_codec"`
+	AudioCodec         string   `json:"audio_codec"`
+	Container          string   `json:"container"`
+	Preset             string   `json:"preset"`
+}
+
+// FFmpegConcatResult represents the result of a concatenation task.
+type FFmpegConcatResult struct {
+	OutputFile string  `json:"output_file"`
+	Duration   float64 `json:"duration"`
+	SizeBytes  int64   `json:"size_bytes"`
+	VideoCodec string  `json:"video_codec"`
+	AudioCodec string  `json:"audio_codec"`
+	Container  string  `json:"container"`
+}
+
 // FFmpegFormatInfo contains format-level information from FFprobe.
 type FFmpegFormatInfo struct {
 	Filename       string  `json:"filename"`
@@ -698,4 +873,60 @@ func runCommandWithOutput(cmd *exec.Cmd) (string, string, error) {
 	err = cmd.Wait()
 
 	return string(stdoutBytes), string(stderrBytes), err
+}
+
+// resolveInputFile finds the input file from the downloaded artifacts.
+func (e *FFmpegExecutor) resolveInputFile(inputArtifacts map[string]string, filename string) string {
+	if inputArtifacts == nil {
+		return ""
+	}
+	// Try exact filename match first
+	if path, ok := inputArtifacts[filename]; ok {
+		return path
+	}
+	// Try basename match
+	base := filepath.Base(filename)
+	if path, ok := inputArtifacts[base]; ok {
+		return path
+	}
+	// Try any artifact that ends with the filename
+	for name, path := range inputArtifacts {
+		if strings.HasSuffix(name, filename) || strings.HasSuffix(name, base) {
+			return path
+		}
+	}
+	// Return first artifact if only one
+	if len(inputArtifacts) == 1 {
+		for _, path := range inputArtifacts {
+			return path
+		}
+	}
+	return ""
+}
+
+// getMediaDuration uses ffprobe to get the duration of a media file.
+func (e *FFmpegExecutor) getMediaDuration(ffmpegPath, mediaFile string) float64 {
+	// Try to find ffprobe in the same directory as ffmpeg
+	ffprobePath := strings.Replace(ffmpegPath, "ffmpeg", "ffprobe", 1)
+	if runtime.GOOS == "windows" {
+		ffprobePath = strings.Replace(ffprobePath, ".exe", ".exe", 1)
+	}
+
+	cmd := exec.Command(ffprobePath, "-v", "quiet", "-print_format", "json", "-show_format", mediaFile)
+	stdout, _, err := runCommandWithOutput(cmd)
+	if err != nil {
+		// Try with ffprobe in PATH
+		cmd = exec.Command("ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", mediaFile)
+		stdout, _, err = runCommandWithOutput(cmd)
+		if err != nil {
+			return 0
+		}
+	}
+
+	var probeResult FFmpegProbeResult
+	if err := json.Unmarshal([]byte(stdout), &probeResult); err != nil {
+		return 0
+	}
+
+	return probeResult.Format.Duration
 }

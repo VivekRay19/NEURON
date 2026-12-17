@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -165,6 +166,29 @@ func (a *FFmpegAdapter) Discover(ctx context.Context, scope adapter.ApplicationS
 				"description": "FFprobe media inspection and metadata extraction",
 			},
 		},
+		{
+			WorkloadID:        "ffmpeg-concat",
+			AdapterID:         a.Manifest().ID,
+			WorkloadType:      "ffmpeg_concat",
+			Description:       "FFmpeg video concatenation (assemble segments into final video)",
+			EstimatedTasks:    1,
+			EstimatedDuration: 60,
+			ResourceEstimate: adapter.ResourceRequirements{
+				CPUCores:             2,
+				MemoryBytes:          2 * 1024 * 1024 * 1024,
+				PreferredCPUCores:    4,
+				PreferredMemoryBytes: 4 * 1024 * 1024 * 1024,
+			},
+			Configuration: map[string]any{
+				"ffmpeg_path":     ffmpegPath,
+				"ffmpeg_version":  version,
+				"ffprobe_path":    ffprobePath,
+				"ffprobe_version": ffprobeVersion,
+			},
+			Metadata: adapter.Metadata{
+				"description": "FFmpeg video concatenation to assemble distributed segments into final video",
+			},
+		},
 	}, nil
 }
 
@@ -183,6 +207,8 @@ func (a *FFmpegAdapter) Plan(ctx context.Context, request adapter.WorkloadReques
 		return a.planAudioProcess(ctx, request)
 	case "ffmpeg_probe":
 		return a.planProbe(ctx, request)
+	case "ffmpeg_concat":
+		return a.planConcat(ctx, request)
 	default:
 		return adapter.WorkloadPlan{}, fmt.Errorf("unsupported workload type: %s", request.WorkloadType)
 	}
@@ -234,10 +260,12 @@ func (a *FFmpegAdapter) planTranscode(ctx context.Context, request adapter.Workl
 	profile, _ := request.Config["profile"].(string)
 	level, _ := request.Config["level"].(string)
 
-	// Create payload for the task
+	// Create payload for the task - use only filename for input, output will be worker-local
+	inputFileName := filepath.Base(inputFile)
+	outputFileName := filepath.Base(outputFile)
 	payload := FFmpegTranscodePayload{
-		InputFile:  inputFile,
-		OutputFile: outputFile,
+		InputFile:  inputFileName,  // Just filename, resolved via InputArtifacts
+		OutputFile: outputFileName, // Just filename, worker writes to temp dir
 		VideoCodec: videoCodec,
 		AudioCodec: audioCodec,
 		Resolution: resolution,
@@ -265,8 +293,8 @@ func (a *FFmpegAdapter) planTranscode(ctx context.Context, request adapter.Workl
 			TaskBatchSize: 1,
 			Config: map[string]any{
 				"ffmpeg_path": ffmpegPath,
-				"input_file":  inputFile,
-				"output_file": outputFile,
+				"input_file":  inputFileName,
+				"output_file": outputFileName,
 				"video_codec": videoCodec,
 				"audio_codec": audioCodec,
 				"resolution":  resolution,
@@ -305,9 +333,9 @@ func (a *FFmpegAdapter) planTranscode(ctx context.Context, request adapter.Workl
 		},
 		InputDependencies: []adapter.InputDependency{
 			{
-				Name:      filepath.Base(request.Config["input_file"].(string)),
-				Path:      request.Config["input_file"].(string),
-				SHA256:    "", // Will be computed by asset cache
+				Name:      inputFileName,
+				Path:      inputFile, // Full path for asset cache resolution
+				SHA256:    "",        // Will be computed by asset cache
 				SizeBytes: 0,
 				Required:  true,
 			},
@@ -356,11 +384,6 @@ func (a *FFmpegAdapter) planVideoSegment(ctx context.Context, request adapter.Wo
 		return adapter.WorkloadPlan{}, fmt.Errorf("input_file is required")
 	}
 
-	outputDir, _ := request.Config["output_dir"].(string)
-	if outputDir == "" {
-		return adapter.WorkloadPlan{}, fmt.Errorf("output_dir is required")
-	}
-
 	// Validate input file exists
 	if _, err := os.Stat(inputFile); err != nil {
 		return adapter.WorkloadPlan{}, fmt.Errorf("input file not found: %s", inputFile)
@@ -405,16 +428,14 @@ func (a *FFmpegAdapter) planVideoSegment(ctx context.Context, request adapter.Wo
 	profile, _ := request.Config["profile"].(string)
 	level, _ := request.Config["level"].(string)
 
-	// Calculate segments
+	// Calculate segments - FIXED: use math.Ceil for correct segment count
 	duration := mediaInfo.Format.Duration
-
-	numSegments := int(duration / segmentDuration)
+	numSegments := int(math.Ceil(duration / segmentDuration))
 	if numSegments == 0 {
 		numSegments = 1
 	}
-	if int(duration/segmentDuration) > numSegments {
-		numSegments++
-	}
+
+	inputFileName := filepath.Base(inputFile)
 
 	// Create segment tasks
 	var tasks []adapter.TaskDefinition
@@ -424,22 +445,27 @@ func (a *FFmpegAdapter) planVideoSegment(ctx context.Context, request adapter.Wo
 		if endTime > duration {
 			endTime = duration
 		}
+		actualDuration := endTime - startTime
 		if i > 0 && segmentOverlap > 0 {
 			startTime -= segmentOverlap
 			if startTime < 0 {
 				startTime = 0
 			}
+			actualDuration = endTime - startTime
 		}
 
 		taskID := fmt.Sprintf("%s-segment-%d", request.WorkloadID, i)
 
+		// Output filename - worker will write to temp dir
+		outputFileName := fmt.Sprintf("segment_%04d.%s", i, strings.ToLower(container))
+
 		payload := FFmpegSegmentPayload{
-			InputFile:    inputFile,
-			OutputDir:    outputDir,
+			InputFile:    inputFileName,  // Just filename, resolved via InputArtifacts
+			OutputFile:   outputFileName, // Just filename, worker writes to temp dir
 			SegmentIndex: i,
 			StartTime:    startTime,
 			EndTime:      endTime,
-			Duration:     endTime - startTime,
+			Duration:     actualDuration,
 			VideoCodec:   videoCodec,
 			AudioCodec:   audioCodec,
 			Resolution:   resolution,
@@ -494,8 +520,7 @@ func (a *FFmpegAdapter) planVideoSegment(ctx context.Context, request adapter.Wo
 			Config: map[string]any{
 				"ffmpeg_path":      ffmpegPath,
 				"ffprobe_path":     ffprobePath,
-				"input_file":       inputFile,
-				"output_dir":       outputDir,
+				"input_file":       inputFileName,
 				"segment_duration": segmentDuration,
 				"segment_overlap":  segmentOverlap,
 				"video_codec":      videoCodec,
@@ -510,21 +535,23 @@ func (a *FFmpegAdapter) planVideoSegment(ctx context.Context, request adapter.Wo
 				"tune":             tune,
 				"profile":          profile,
 				"level":            level,
+				"num_segments":     numSegments,
+				"total_duration":   duration,
 			},
 		},
 		Tasks: tasks,
 		InputDependencies: []adapter.InputDependency{
 			{
-				Name:      filepath.Base(request.Config["input_file"].(string)),
-				Path:      request.Config["input_file"].(string),
-				SHA256:    "", // Will be computed by asset cache
+				Name:      inputFileName,
+				Path:      inputFile, // Full path for asset cache resolution
+				SHA256:    "",        // Will be computed by asset cache
 				SizeBytes: 0,
 				Required:  true,
 			},
 		},
 		ResultExpectations: adapter.ResultExpectations{
 			ExpectedTaskCount:    len(tasks),
-			RequiredResultFields: []string{"output_file", "segment_index", "duration", "size_bytes"},
+			RequiredResultFields: []string{"output_file", "segment_index", "duration", "size_bytes", "start_time", "end_time"},
 			AggregationOutput: adapter.AggregationOutput{
 				Type:   "concat",
 				Format: "media",
@@ -583,10 +610,13 @@ func (a *FFmpegAdapter) planAudioProcess(ctx context.Context, request adapter.Wo
 	filters, _ := request.Config["filters"].(string)
 	container, _ := request.Config["container"].(string)
 
-	// Create payload
+	inputFileName := filepath.Base(inputFile)
+	outputFileName := filepath.Base(outputFile)
+
+	// Create payload - use only filenames, resolved via InputArtifacts
 	payload := FFmpegAudioPayload{
-		InputFile:  inputFile,
-		OutputFile: outputFile,
+		InputFile:  inputFileName,
+		OutputFile: outputFileName,
 		AudioCodec: audioCodec,
 		Bitrate:    bitrate,
 		SampleRate: sampleRate,
@@ -609,8 +639,8 @@ func (a *FFmpegAdapter) planAudioProcess(ctx context.Context, request adapter.Wo
 			TaskBatchSize: 1,
 			Config: map[string]any{
 				"ffmpeg_path": ffmpegPath,
-				"input_file":  inputFile,
-				"output_file": outputFile,
+				"input_file":  inputFileName,
+				"output_file": outputFileName,
 				"audio_codec": audioCodec,
 				"bitrate":     bitrate,
 				"sample_rate": sampleRate,
@@ -644,8 +674,8 @@ func (a *FFmpegAdapter) planAudioProcess(ctx context.Context, request adapter.Wo
 		},
 		InputDependencies: []adapter.InputDependency{
 			{
-				Name:      filepath.Base(inputFile),
-				Path:      inputFile,
+				Name:      inputFileName,
+				Path:      inputFile, // Full path for asset cache resolution
 				SHA256:    "",
 				SizeBytes: 0,
 				Required:  true,
@@ -693,8 +723,10 @@ func (a *FFmpegAdapter) planProbe(ctx context.Context, request adapter.WorkloadR
 		return adapter.WorkloadPlan{}, fmt.Errorf("input file not found: %s", inputFile)
 	}
 
+	inputFileName := filepath.Base(inputFile)
+
 	payload := FFmpegProbePayload{
-		InputFile: inputFile,
+		InputFile: inputFileName, // Just filename, resolved via InputArtifacts
 	}
 	payloadBytes, _ := json.Marshal(payload)
 
@@ -712,7 +744,7 @@ func (a *FFmpegAdapter) planProbe(ctx context.Context, request adapter.WorkloadR
 			TaskBatchSize: 1,
 			Config: map[string]any{
 				"ffprobe_path": ffprobePath,
-				"input_file":   inputFile,
+				"input_file":   inputFileName,
 			},
 		},
 		Tasks: []adapter.TaskDefinition{
@@ -739,8 +771,8 @@ func (a *FFmpegAdapter) planProbe(ctx context.Context, request adapter.WorkloadR
 		},
 		InputDependencies: []adapter.InputDependency{
 			{
-				Name:      filepath.Base(inputFile),
-				Path:      inputFile,
+				Name:      inputFileName,
+				Path:      inputFile, // Full path for asset cache resolution
 				SHA256:    "",
 				SizeBytes: 0,
 				Required:  true,
@@ -758,6 +790,124 @@ func (a *FFmpegAdapter) planProbe(ctx context.Context, request adapter.WorkloadR
 		CompatibilityRequirements: adapter.CompatibilityRequirements{
 			RequiredTaskTypes:    []string{"ffmpeg_probe"},
 			RequiredCapabilities: []string{"ffmpeg_probe"},
+		},
+		CheckpointPolicy: adapter.CheckpointPolicy{
+			Enabled: false,
+		},
+		ExecutionConstraints: request.ExecutionConstraints,
+		CreatedAt:            time.Now(),
+	}
+
+	return plan, nil
+}
+
+// planConcat creates a plan for video concatenation.
+func (a *FFmpegAdapter) planConcat(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
+	// Extract configuration
+	ffmpegPath, _ := request.Config["ffmpeg_path"].(string)
+	if ffmpegPath == "" {
+		ffmpegPath, _ = FindFFmpegExecutable()
+		if ffmpegPath == "" {
+			return adapter.WorkloadPlan{}, fmt.Errorf("ffmpeg executable not found")
+		}
+	}
+
+	// Input segment artifact IDs (from previous segment workload)
+	segmentArtifactIDs, _ := request.Config["segment_artifact_ids"].([]any)
+	if len(segmentArtifactIDs) == 0 {
+		return adapter.WorkloadPlan{}, fmt.Errorf("segment_artifact_ids is required for concat")
+	}
+
+	outputFile, _ := request.Config["output_file"].(string)
+	if outputFile == "" {
+		return adapter.WorkloadPlan{}, fmt.Errorf("output_file is required")
+	}
+
+	videoCodec, _ := request.Config["video_codec"].(string)
+	if videoCodec == "" {
+		videoCodec = "libx264"
+	}
+	audioCodec, _ := request.Config["audio_codec"].(string)
+	if audioCodec == "" {
+		audioCodec = "aac"
+	}
+	container, _ := request.Config["container"].(string)
+	preset, _ := request.Config["preset"].(string)
+
+	outputFileName := filepath.Base(outputFile)
+
+	// Create payload for the concat task
+	payload := FFmpegConcatPayload{
+		SegmentArtifactIDs: make([]string, len(segmentArtifactIDs)),
+		OutputFile:         outputFileName,
+		VideoCodec:         videoCodec,
+		AudioCodec:         audioCodec,
+		Container:          container,
+		Preset:             preset,
+	}
+	for i, id := range segmentArtifactIDs {
+		if s, ok := id.(string); ok {
+			payload.SegmentArtifactIDs[i] = s
+		}
+	}
+	payloadBytes, _ := json.Marshal(payload)
+
+	plan := adapter.WorkloadPlan{
+		WorkloadID:     request.WorkloadID,
+		AdapterID:      a.Manifest().ID,
+		AdapterVersion: a.Manifest().Version,
+		WorkloadType:   request.WorkloadType,
+		JobConfig: adapter.JobConfig{
+			JobType:       "ffmpeg_concat",
+			Priority:      request.Priority,
+			ShareWeight:   request.ShareWeight,
+			TaskBatchSize: 1,
+			Config: map[string]any{
+				"ffmpeg_path":           ffmpegPath,
+				"segment_artifact_ids":  segmentArtifactIDs,
+				"output_file":           outputFileName,
+				"video_codec":           videoCodec,
+				"audio_codec":           audioCodec,
+				"container":             container,
+				"preset":                preset,
+			},
+		},
+		Tasks: []adapter.TaskDefinition{
+			{
+				TaskID:   fmt.Sprintf("%s-concat", request.WorkloadID),
+				TaskType: "ffmpeg_concat",
+				Payload:  payloadBytes,
+				ResourceNeeds: adapter.ResourceRequirements{
+					CPUCores:             2,
+					MemoryBytes:          2 * 1024 * 1024 * 1024,
+					PreferredCPUCores:    4,
+					PreferredMemoryBytes: 4 * 1024 * 1024 * 1024,
+				},
+				Dependencies: nil,
+				RetryPolicy: adapter.RetryPolicy{
+					MaxRetries:        3,
+					BackoffBase:       time.Second,
+					BackoffMax:        30 * time.Second,
+					BackoffMultiplier: 2.0,
+				},
+				Checkpointable: false,
+				Timeout:        30 * time.Minute,
+			},
+		},
+		// InputDependencies will be populated from segment_artifact_ids by the workload runtime
+		InputDependencies: []adapter.InputDependency{},
+		ResultExpectations: adapter.ResultExpectations{
+			ExpectedTaskCount:    1,
+			RequiredResultFields: []string{"output_file", "duration", "size_bytes"},
+			AggregationOutput: adapter.AggregationOutput{
+				Type:   "single",
+				Format: "media",
+			},
+		},
+		AggregationStrategy: "single",
+		CompatibilityRequirements: adapter.CompatibilityRequirements{
+			RequiredTaskTypes:    []string{"ffmpeg_concat"},
+			RequiredCapabilities: []string{"ffmpeg_concat"},
 		},
 		CheckpointPolicy: adapter.CheckpointPolicy{
 			Enabled: false,
@@ -789,6 +939,7 @@ func (a *FFmpegAdapter) Validate(ctx context.Context, plan adapter.WorkloadPlan)
 			"ffmpeg_video_segment": true,
 			"ffmpeg_audio_process": true,
 			"ffmpeg_probe":         true,
+			"ffmpeg_concat":        true,
 		}
 		if !validTypes[task.TaskType] {
 			return fmt.Errorf("task %d: unsupported task type %s", i, task.TaskType)
@@ -808,6 +959,8 @@ func (a *FFmpegAdapter) AggregateResults(ctx context.Context, plan adapter.Workl
 		return a.aggregateAudio(ctx, plan, results)
 	case "ffmpeg_probe":
 		return a.aggregateProbe(ctx, plan, results)
+	case "ffmpeg_concat":
+		return a.aggregateConcat(ctx, plan, results)
 	default:
 		return adapter.ApplicationResult{}, fmt.Errorf("unsupported workload type for aggregation: %s", plan.WorkloadType)
 	}
@@ -1034,6 +1187,56 @@ func (a *FFmpegAdapter) aggregateProbe(ctx context.Context, plan adapter.Workloa
 	}, nil
 }
 
+// aggregateConcat aggregates concatenation results.
+func (a *FFmpegAdapter) aggregateConcat(ctx context.Context, plan adapter.WorkloadPlan, results []adapter.TaskResult) (adapter.ApplicationResult, error) {
+	if len(results) == 0 {
+		return adapter.ApplicationResult{}, fmt.Errorf("no results to aggregate")
+	}
+
+	result := results[0]
+	status := adapter.ApplicationResultStatusCompleted
+	if result.Status != adapter.TaskResultStatusCompleted {
+		status = adapter.ApplicationResultStatusFailed
+	}
+
+	var concatResult FFmpegConcatResult
+	if result.Status == adapter.TaskResultStatusCompleted {
+		json.Unmarshal(result.Result, &concatResult)
+	}
+
+	aggOutput := FFmpegConcatAggregatedOutput{
+		OutputFile:   concatResult.OutputFile,
+		Duration:     concatResult.Duration,
+		SizeBytes:    concatResult.SizeBytes,
+		VideoCodec:   concatResult.VideoCodec,
+		AudioCodec:   concatResult.AudioCodec,
+		Container:    concatResult.Container,
+		RenderTimeMs: result.ExecutionTimeMs,
+	}
+
+	aggBytes, _ := json.Marshal(aggOutput)
+
+	return adapter.ApplicationResult{
+		WorkloadID:       plan.WorkloadID,
+		Status:           status,
+		Results:          results,
+		AggregatedOutput: aggBytes,
+		AggregationOutput: adapter.AggregationOutput{
+			Type:   "single",
+			Format: "media",
+		},
+		CompletedAt: time.Now(),
+		Statistics: adapter.WorkloadStatistics{
+			TotalTasks:       len(plan.Tasks),
+			CompletedTasks:   1,
+			FailedTasks:      0,
+			TotalDuration:    0,
+			TotalComputeTime: time.Duration(result.ExecutionTimeMs) * time.Millisecond,
+			DataTransferred:  0,
+		},
+	}, nil
+}
+
 // OnWorkloadStateChange handles workload state changes.
 func (a *FFmpegAdapter) OnWorkloadStateChange(ctx context.Context, workloadID string, oldState, newState adapter.WorkloadState) error {
 	return nil
@@ -1089,7 +1292,7 @@ type FFmpegTranscodeAggregatedOutput struct {
 // FFmpegSegmentPayload represents the payload for a video segment task.
 type FFmpegSegmentPayload struct {
 	InputFile    string  `json:"input_file"`
-	OutputDir    string  `json:"output_dir"`
+	OutputFile   string  `json:"output_file"`
 	SegmentIndex int     `json:"segment_index"`
 	StartTime    float64 `json:"start_time"`
 	EndTime      float64 `json:"end_time"`
@@ -1173,6 +1376,37 @@ type FFmpegProbePayload struct {
 type FFmpegProbeResult struct {
 	Format  FFmpegFormatInfo   `json:"format"`
 	Streams []FFmpegStreamInfo `json:"streams"`
+}
+
+// FFmpegConcatPayload represents the payload for a video concatenation task.
+type FFmpegConcatPayload struct {
+	SegmentArtifactIDs []string `json:"segment_artifact_ids"`
+	OutputFile         string   `json:"output_file"`
+	VideoCodec         string   `json:"video_codec"`
+	AudioCodec         string   `json:"audio_codec"`
+	Container          string   `json:"container"`
+	Preset             string   `json:"preset"`
+}
+
+// FFmpegConcatResult represents the result of a concatenation task.
+type FFmpegConcatResult struct {
+	OutputFile string  `json:"output_file"`
+	Duration   float64 `json:"duration"`
+	SizeBytes  int64   `json:"size_bytes"`
+	VideoCodec string  `json:"video_codec"`
+	AudioCodec string  `json:"audio_codec"`
+	Container  string  `json:"container"`
+}
+
+// FFmpegConcatAggregatedOutput represents aggregated concatenation output.
+type FFmpegConcatAggregatedOutput struct {
+	OutputFile   string  `json:"output_file"`
+	Duration     float64 `json:"duration"`
+	SizeBytes    int64   `json:"size_bytes"`
+	VideoCodec   string  `json:"video_codec"`
+	AudioCodec   string  `json:"audio_codec"`
+	Container    string  `json:"container"`
+	RenderTimeMs int64   `json:"render_time_ms"`
 }
 
 // FFmpegProbeAggregatedOutput represents aggregated probe output.
