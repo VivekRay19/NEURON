@@ -316,13 +316,21 @@ func (h *Handler) handleJobRoutes(w http.ResponseWriter, r *http.Request) {
 	// Extract job ID from path
 	path := r.URL.Path[len("/api/jobs/"):]
 
-	// Check for /tasks or /cancel suffix
+	// Check for /outputs suffix
+	if len(path) > len("/outputs") && path[len(path)-len("/outputs"):] == "/outputs" {
+		jobID := path[:len(path)-len("/outputs")]
+		h.handleJobOutputs(w, r, jobID)
+		return
+	}
+
+	// Check for /tasks suffix
 	if len(path) > len("/tasks") && path[len(path)-len("/tasks"):] == "/tasks" {
 		jobID := path[:len(path)-len("/tasks")]
 		h.handleJobTasks(w, r, jobID)
 		return
 	}
 
+	// Check for /cancel suffix
 	if len(path) > len("/cancel") && path[len(path)-len("/cancel"):] == "/cancel" {
 		jobID := path[:len(path)-len("/cancel")]
 		h.handleCancelJob(w, r, jobID)
@@ -376,6 +384,50 @@ func (h *Handler) handleCancelJob(w http.ResponseWriter, r *http.Request, jobID 
 		return
 	}
 	writeJSON(w, map[string]string{"status": "cancelled"})
+}
+
+// handleJobOutputs returns all output artifacts for a job.
+func (h *Handler) handleJobOutputs(w http.ResponseWriter, r *http.Request, jobID string) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	// Verify job exists
+	if _, ok := h.coord.GetJob(jobID); !ok {
+		writeError(w, http.StatusNotFound, "Job not found")
+		return
+	}
+
+	// Require authentication
+	if h.sessionMgr != nil {
+		_, err := h.sessionMgr.GetSessionFromRequest(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "Authentication required")
+			return
+		}
+	}
+
+	outputs, err := h.coord.GetJobOutputs(jobID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to get job outputs: "+err.Error())
+		return
+	}
+
+	result := make([]map[string]any, len(outputs))
+	for i, a := range outputs {
+		result[i] = map[string]any{
+			"asset_id":         a.AssetID,
+			"sha256":           a.SHA256,
+			"size_bytes":       a.SizeBytes,
+			"content_type":     a.ContentType,
+			"original_name":    a.OriginalName,
+			"task_id":          a.TaskID,
+			"created_at":       a.CreatedAt.UnixMilli(),
+			"upload_completed": a.UploadCompleted,
+		}
+	}
+	writeJSON(w, result)
 }
 
 func (h *Handler) handleSupportedTaskTypes(w http.ResponseWriter, r *http.Request) {

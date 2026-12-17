@@ -860,6 +860,22 @@ func (s *Server) VerifyWorkerIdentity(workerID string, cert *x509.Certificate) e
 	return nil
 }
 
+// GetJobOutputs returns all output artifacts for a job.
+func (s *Server) GetJobOutputs(jobID string) ([]*AssetRecord, error) {
+	if s.assetStore == nil {
+		return nil, fmt.Errorf("asset store not initialized")
+	}
+	return s.assetStore.GetJobAssets(jobID)
+}
+
+// GetTaskOutputs returns all output artifacts for a task.
+func (s *Server) GetTaskOutputs(taskID string) ([]*AssetRecord, error) {
+	if s.assetStore == nil {
+		return nil, fmt.Errorf("asset store not initialized")
+	}
+	return s.assetStore.GetTaskAssets(taskID)
+}
+
 // Config returns the server configuration.
 func (s *Server) Config() Config {
 	return s.config
