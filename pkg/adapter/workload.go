@@ -241,6 +241,9 @@ type InputDependency struct {
 	// SHA256 is the lowercase hex SHA-256 digest of the asset content. Required.
 	SHA256 string `json:"sha256"`
 
+	// AssetID is the logical asset identifier (distinct from SHA256).
+	AssetID string `json:"asset_id,omitempty"`
+
 	// SizeBytes is the expected size, when known.
 	SizeBytes int64 `json:"size_bytes,omitempty"`
 

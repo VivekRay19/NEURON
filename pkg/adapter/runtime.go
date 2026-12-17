@@ -556,6 +556,8 @@ func (r *WorkloadRuntime) mergeHostInputAssets(plan *WorkloadPlan, request Workl
 			continue // Skip assets without SHA256
 		}
 
+		assetID := getStringFromMap(assetMap, "asset_id")
+
 		// If adapter already has this SHA256, keep the adapter's version (it may have more context)
 		if _, exists := existingBySHA256[sha256]; exists {
 			continue
@@ -577,6 +579,7 @@ func (r *WorkloadRuntime) mergeHostInputAssets(plan *WorkloadPlan, request Workl
 		dep := InputDependency{
 			Name:        name,
 			SHA256:      sha256,
+			AssetID:     assetID,
 			SizeBytes:   sizeBytes,
 			ContentType: contentType,
 			Required:    true, // Host-provided assets are required

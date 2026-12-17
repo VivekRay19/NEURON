@@ -883,6 +883,14 @@ func (s *Server) GetTaskOutputs(taskID string) ([]*AssetRecord, error) {
 	return s.assetStore.GetTaskOutputArtifacts(taskID)
 }
 
+// GetAllTasks returns all tasks in the queue.
+func (s *Server) GetAllTasks() []*Task {
+	if s.taskQueue == nil {
+		return nil
+	}
+	return s.taskQueue.GetAllTasks()
+}
+
 // Config returns the server configuration.
 func (s *Server) Config() Config {
 	return s.config

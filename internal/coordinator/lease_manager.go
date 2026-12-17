@@ -93,6 +93,18 @@ func (m *LeaseManager) GetLease(leaseID string) (*Lease, bool) {
 	return copyLease(lease), true
 }
 
+// GetLeaseByTask returns the active lease for a task, if any.
+func (m *LeaseManager) GetLeaseByTask(taskID string) (*Lease, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, lease := range m.leases {
+		if lease.TaskID == taskID && time.Now().Before(lease.ExpiresAt) {
+			return copyLease(lease), true
+		}
+	}
+	return nil, false
+}
+
 // ValidateLease checks if a lease is valid for the given worker.
 func (m *LeaseManager) ValidateLease(leaseID, workerID string) (*Lease, error) {
 	m.mu.RLock()
@@ -199,6 +211,31 @@ func (m *LeaseManager) GetWorkerLeases(workerID string) []string {
 	leases := make([]string, 0, len(workerLeases))
 	for leaseID := range workerLeases {
 		leases = append(leases, leaseID)
+	}
+	return leases
+}
+
+// GetLeasesForWorker returns all active leases for a worker with full lease details.
+func (m *LeaseManager) GetLeasesForWorker(workerID string) []*Lease {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	workerLeases := m.workerLeases[workerID]
+	if workerLeases == nil {
+		return nil
+	}
+
+	now := time.Now()
+	var leases []*Lease
+	for leaseID := range workerLeases {
+		lease, ok := m.leases[leaseID]
+		if !ok {
+			continue
+		}
+		// Only return active (non-expired) leases
+		if now.Before(lease.ExpiresAt) {
+			leases = append(leases, copyLease(lease))
+		}
 	}
 	return leases
 }

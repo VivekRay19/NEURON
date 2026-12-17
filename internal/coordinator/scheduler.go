@@ -262,6 +262,41 @@ func (s *Scheduler) LeaseTask(ctx context.Context, req *v1.LeaseTaskRequest) (*v
 		}, nil
 	}
 
+	// Build PortableTaskSpec for the task if available
+	var portableTaskSpec *v1.PortableTaskSpec
+	if specJSON, ok := task.Metadata["portable_task_spec"]; ok && specJSON != "" {
+		var spec adapter.PortableTaskSpec
+		if err := json.Unmarshal([]byte(specJSON), &spec); err == nil {
+			// Populate input artifacts from job's input dependencies
+			job, jobOk := s.server.aggregator.GetJob(task.JobID)
+			if jobOk {
+				if inputDepsRaw, ok := job.Configuration["input_dependencies"]; ok {
+					if inputDepsJSON, err := json.Marshal(inputDepsRaw); err == nil {
+						var inputDeps []adapter.InputDependency
+						if json.Unmarshal(inputDepsJSON, &inputDeps) == nil {
+							// Convert InputDependency to InputArtifact
+							if spec.Input == nil {
+								spec.Input = &adapter.InputContract{}
+							}
+							spec.Input.Artifacts = make([]adapter.InputArtifact, len(inputDeps))
+							for i, dep := range inputDeps {
+								spec.Input.Artifacts[i] = adapter.InputArtifact{
+									AssetID:     dep.AssetID,
+									Name:        dep.Name,
+									SHA256:      dep.SHA256,
+									SizeBytes:   dep.SizeBytes,
+									ContentType: dep.ContentType,
+									Required:    dep.Required,
+								}
+							}
+						}
+					}
+				}
+			}
+			portableTaskSpec = spec.ToProto()
+		}
+	}
+
 	return &v1.LeaseTaskResponse{
 		HasTask:            true,
 		TaskId:             task.TaskID,
@@ -274,6 +309,7 @@ func (s *Scheduler) LeaseTask(ctx context.Context, req *v1.LeaseTaskRequest) (*v
 		RetryDelayMs:       0,
 		CheckpointData:     task.CheckpointData,
 		CheckpointSequence: task.CheckpointSequence,
+		PortableTaskSpec:   portableTaskSpec,
 	}, nil
 }
 

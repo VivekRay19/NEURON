@@ -67,6 +67,12 @@ type ActiveLease struct {
 
 // NewAgent creates a new worker agent.
 func NewAgent(config Config) *Agent {
+	return NewAgentWithExecutorRegistry(config, nil)
+}
+
+// NewAgentWithExecutorRegistry creates a new worker agent with a custom executor registry.
+// If executorRegistry is nil, a default registry with standard executors is created.
+func NewAgentWithExecutorRegistry(config Config, executorRegistry *execution.ExecutorRegistry) *Agent {
 	hostname, _ := os.Hostname()
 	if hostname == "" {
 		hostname = fmt.Sprintf("worker-%d", rand.Int64())
@@ -77,30 +83,35 @@ func NewAgent(config Config) *Agent {
 		config.RuntimeCapabilities = discoverRuntimeCapabilities()
 	}
 
-	// Create execution registry with Go executor
-	executionRegistry := execution.NewExecutorRegistry()
-	goExecutor := execution.NewGoExecutor(config.Registry)
-	if err := executionRegistry.Register(goExecutor); err != nil {
-		// Log error but continue - we can still run legacy tasks
-		fmt.Printf("Warning: failed to register Go executor: %v\n", err)
-	}
+	var executionRegistry *execution.ExecutorRegistry
+	if executorRegistry != nil {
+		executionRegistry = executorRegistry
+	} else {
+		// Create execution registry with Go executor
+		executionRegistry = execution.NewExecutorRegistry()
+		goExecutor := execution.NewGoExecutor(config.Registry)
+		if err := executionRegistry.Register(goExecutor); err != nil {
+			// Log error but continue - we can still run legacy tasks
+			fmt.Printf("Warning: failed to register Go executor: %v\n", err)
+		}
 
-	// Register Blender executor
-	blenderExecutor := execution.NewBlenderExecutor()
-	if err := executionRegistry.Register(blenderExecutor); err != nil {
-		fmt.Printf("Warning: failed to register Blender executor: %v\n", err)
-	}
+		// Register Blender executor
+		blenderExecutor := execution.NewBlenderExecutor()
+		if err := executionRegistry.Register(blenderExecutor); err != nil {
+			fmt.Printf("Warning: failed to register Blender executor: %v\n", err)
+		}
 
-	// Register FFmpeg executor
-	ffmpegExecutor := execution.NewFFmpegExecutor()
-	if err := executionRegistry.Register(ffmpegExecutor); err != nil {
-		fmt.Printf("Warning: failed to register FFmpeg executor: %v\n", err)
-	}
+		// Register FFmpeg executor
+		ffmpegExecutor := execution.NewFFmpegExecutor()
+		if err := executionRegistry.Register(ffmpegExecutor); err != nil {
+			fmt.Printf("Warning: failed to register FFmpeg executor: %v\n", err)
+		}
 
-	// Register Python executor
-	pythonExecutor := execution.NewPythonExecutor()
-	if err := executionRegistry.Register(pythonExecutor); err != nil {
-		fmt.Printf("Warning: failed to register Python executor: %v\n", err)
+		// Register Python executor
+		pythonExecutor := execution.NewPythonExecutor()
+		if err := executionRegistry.Register(pythonExecutor); err != nil {
+			fmt.Printf("Warning: failed to register Python executor: %v\n", err)
+		}
 	}
 
 	// Compute effective supported task types:

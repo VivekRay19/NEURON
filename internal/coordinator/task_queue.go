@@ -936,6 +936,18 @@ func (q *TaskQueue) GetTaskCounts(jobID string) TaskCounts {
 	return counts
 }
 
+// GetAllTasks returns all tasks in the queue.
+func (q *TaskQueue) GetAllTasks() []*Task {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+
+	tasks := make([]*Task, 0, len(q.tasks))
+	for _, task := range q.tasks {
+		tasks = append(tasks, copyTask(task))
+	}
+	return tasks
+}
+
 // LoadTasks loads tasks from the database on startup. Leased tasks without a
 // live lease are returned to the queue so they cannot become orphaned.
 func (q *TaskQueue) LoadTasks() error {
