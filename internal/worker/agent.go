@@ -887,6 +887,7 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 				protoArtifacts := make([]*v1.InputArtifact, len(execReq.PortableTaskSpec.Input.Artifacts))
 				for i, a := range execReq.PortableTaskSpec.Input.Artifacts {
 					protoArtifacts[i] = &v1.InputArtifact{
+						AssetId:     a.AssetID,
 						Name:        a.Name,
 						Sha256:      a.SHA256,
 						SizeBytes:   a.SizeBytes,

@@ -70,12 +70,12 @@ message InputContract {
 
 // InputArtifact references an input asset via the asset cache.
 message InputArtifact {
-  string asset_id = 1;                 // Unique logical asset identifier
-  string name = 2;                     // Human-readable artifact name
-  string sha256 = 3;                   // Content-addressed reference (SHA-256 hex)
-  int64 size_bytes = 4;                // Expected size in bytes
-  string content_type = 5;             // MIME type hint
-  bool required = 6;                   // Workload fails if artifact cannot be resolved
+  string name = 1;                     // Human-readable artifact name
+  string sha256 = 2;                   // Content-addressed reference (SHA-256 hex)
+  int64 size_bytes = 3;                // Expected size in bytes
+  string content_type = 4;             // MIME type hint
+  bool required = 5;                   // Workload fails if artifact cannot be resolved
+  string asset_id = 6;                 // Unique logical asset identifier
 }
 
 // OutputContract defines the expected output of a workload.
