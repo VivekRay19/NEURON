@@ -619,6 +619,64 @@ sys.exit(0)
 		t.Logf("Python AI inference plan created successfully")
 	})
 
+	// Test 3b: Python AI inference distributed workload
+	t.Run("PythonAIInferenceDistributed", func(t *testing.T) {
+		modelFile := filepath.Join(t.TempDir(), "model.onnx")
+		if err := os.WriteFile(modelFile, []byte("mock model"), 0o600); err != nil {
+			t.Fatalf("write model: %v", err)
+		}
+
+		// Create multiple input files
+		inputFiles := make([]string, 4)
+		for i := 0; i < 4; i++ {
+			inputFile := filepath.Join(t.TempDir(), fmt.Sprintf("input_%d.npy", i))
+			if err := os.WriteFile(inputFile, []byte(fmt.Sprintf("mock input %d", i)), 0o600); err != nil {
+				t.Fatalf("write input %d: %v", i, err)
+			}
+			inputFiles[i] = inputFile
+		}
+
+		outputDir := filepath.Join(t.TempDir(), "outputs")
+		if err := os.MkdirAll(outputDir, 0o755); err != nil {
+			t.Fatalf("create output dir: %v", err)
+		}
+
+		request := adapter.WorkloadRequest{
+			WorkloadID:   fmt.Sprintf("python-ai-inference-dist-%d", time.Now().UnixNano()),
+			AdapterID:    pythonAdapter.Manifest().ID,
+			WorkloadType: "python_ai_inference_distributed",
+			Config: map[string]any{
+				"model_file":         modelFile,
+				"input_files":        inputFiles,
+				"output_dir":         outputDir,
+				"framework":          "onnxruntime",
+				"device":             "cpu",
+				"task_batch_size":    2,
+				"virtual_env":        false,
+				"min_python_version": "3.8",
+			},
+			Priority:    5,
+			ShareWeight: 2,
+		}
+
+		plan, err := pythonAdapter.Plan(ctx, request)
+		if err != nil {
+			skipIfExecutableNotFound(t, err)
+			t.Fatalf("plan python ai inference distributed: %v", err)
+		}
+
+		// Should create 2 tasks (4 inputs / batch_size 2)
+		if len(plan.Tasks) != 2 {
+			t.Fatalf("expected 2 tasks for distributed inference (4 inputs, batch_size 2), got %d", len(plan.Tasks))
+		}
+
+		if err := pythonAdapter.Validate(ctx, plan); err != nil {
+			t.Fatalf("validate plan: %v", err)
+		}
+
+		t.Logf("Python AI inference distributed plan created successfully with %d tasks", len(plan.Tasks))
+	})
+
 	// Test 4: Python ML train workload
 	t.Run("PythonMLTrain", func(t *testing.T) {
 		scriptFile := filepath.Join(t.TempDir(), "train.py")
@@ -911,6 +969,64 @@ func TestCrossRuntimeCompatibility(t *testing.T) {
 		}
 		if resp.HasTask {
 			t.Logf("Python task leased to worker-python-only: %s", resp.TaskId)
+		}
+	}
+
+	// Create a Python AI inference distributed workload
+	modelFile := filepath.Join(t.TempDir(), "model.onnx")
+	if err := os.WriteFile(modelFile, []byte("mock model"), 0o600); err != nil {
+		t.Fatalf("write model: %v", err)
+	}
+
+	inputFiles := make([]string, 4)
+	for i := 0; i < 4; i++ {
+		inputFile := filepath.Join(t.TempDir(), fmt.Sprintf("input_%d.npy", i))
+		if err := os.WriteFile(inputFile, []byte(fmt.Sprintf("mock input %d", i)), 0o600); err != nil {
+			t.Fatalf("write input %d: %v", i, err)
+		}
+		inputFiles[i] = inputFile
+	}
+
+	outputDir := filepath.Join(t.TempDir(), "outputs")
+	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+		t.Fatalf("create output dir: %v", err)
+	}
+
+	pythonAIRequest := adapter.WorkloadRequest{
+		WorkloadID:   fmt.Sprintf("python-ai-dist-cross-%d", time.Now().UnixNano()),
+		AdapterID:    pythonAdapter.Manifest().ID,
+		WorkloadType: "python_ai_inference_distributed",
+		Config: map[string]any{
+			"model_file":         modelFile,
+			"input_files":        inputFiles,
+			"output_dir":         outputDir,
+			"framework":          "onnxruntime",
+			"device":             "cpu",
+			"task_batch_size":    2,
+			"virtual_env":        false,
+			"min_python_version": "3.8",
+		},
+		Priority:    5,
+		ShareWeight: 2,
+	}
+
+	plan, err = pythonAdapter.Plan(ctx, pythonAIRequest)
+	if err != nil {
+		skipIfExecutableNotFound(t, err)
+		t.Fatalf("plan python ai distributed: %v", err)
+	}
+
+	for range plan.Tasks {
+		resp, err := coord.Scheduler().LeaseTask(ctx, &v1.LeaseTaskRequest{
+			WorkerId:           "worker-python-only",
+			AvailableSlots:     2,
+			SupportedTaskTypes: []string{"python_ai_inference"},
+		})
+		if err != nil {
+			t.Fatalf("lease task: %v", err)
+		}
+		if resp.HasTask {
+			t.Logf("Python AI distributed task leased to worker-python-only: %s", resp.TaskId)
 		}
 	}
 

@@ -1,6 +1,6 @@
 ﻿# NEXUS Milestone Progress Tracking
 
-**Last Updated**: December 18, 2026  \n**Current Milestone**: M21 - Distributed Video Processing using FFmpeg [COMPLETE]  \n**Next Milestone**: M22 - Distributed AI Computing
+**Last Updated**: December 18, 2026  \n**Current Milestone**: M22 - Distributed AI Computing [COMPLETE]  \n**Next Milestone**: M23 - Additional Runtime Support
 
 ---
 
@@ -29,7 +29,7 @@
 | **M19** | **Native Application Integrations and Hybrid Runtime Foundation** | **[DONE]** | **2026-12-16** | **All Tasks 19.1-19.9 complete: Runtime capability advertisement, Portable TaskSpec/Adapter contracts, Runtime-aware scheduler, Language-independent execution interface, Blender adapter, FFmpeg adapter, Python AI adapter, Desktop runtime UI integration, Integration tests & benchmarks** |
 | **M20** | **Distributed 3D Rendering using Blender** | **[DONE]** | **2026-12-18** | **Frame-based and tile-based distributed rendering, Blender adapter, Blender executor, Asset pipeline integration, Output artifact persistence** |
 | **M21** | **Distributed Video Processing using FFmpeg** | **[DONE]** | **2026-12-18** | **FFmpeg adapter with transcode, segment, audio, probe, concat; FFmpeg executor with asset pipeline; Mathematically correct segment decomposition; Actual video assembly via concat demuxer; FFprobe verification** |
-| M22 | Distributed AI Workloads | [PLANNED] | - | Independent inference, model management, feasibility |
+| **M22** | **Distributed AI Computing** | **[DONE]** | **2026-12-18** | **Python adapter with distributed inference (python_ai_inference_distributed), static inference runner, ONNX/PyTorch/TensorFlow backends, asset pipeline integration, model caching, batch decomposition** |
 | M23 | Additional Runtime Support (Python, C++) | [PLANNED] | - | - |
 | M24 | Zero-CLI Desktop Experience | [PLANNED] | - | Guided setup, process management, installer |
 
@@ -848,6 +848,70 @@ $env:NEXUS_AUTH_TOKEN = "your-token"
 # 5. Firewall (Coordinator Only - Run as Administrator)
 New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet
 ```
+
+---
+
+## M22: Distributed AI Computing - COMPLETE (2026-12-18)
+
+### Completed Tasks:
+
+**Task 22.1: Python Adapter - Distributed Inference & Asset Pipeline** ✅ COMPLETE
+- Added `python_ai_inference_distributed` workload type with batch decomposition
+- All AI workloads use M19 asset pipeline (InputArtifacts for model/input, WorkerAssetManager for outputs)
+- Mathematically correct batch decomposition with configurable task batch sizes
+- Secure static runner integration (no code interpolation)
+- Multi-framework support configuration (ONNX Runtime, PyTorch, TensorFlow)
+- **Files**: `examples/adapters/python/adapter.go` (planAIInferenceDistributed, aggregateAIInferenceDistributed, new payload/result types)
+
+**Task 22.2: Python Executor - Static Runner & Asset Pipeline** ✅ COMPLETE
+- Input files resolved from InputArtifacts via `resolveInputFile()`
+- Temporary output directory per task with automatic cleanup
+- Static inference runner (`inference_runner.py`) via JSON config on stdin
+- Multi-framework support: ONNX Runtime (CPU/CUDA), PyTorch (CPU/CUDA/MPS), TensorFlow
+- Virtual environment support with requirements.txt
+- Output artifacts uploaded via WorkerAssetManager, persisted via M19
+- **Files**: `internal/execution/python_executor.go` (executeAIInference, executeAIInferenceDistributed, findInferenceRunner, resolveInputFile)
+
+**Task 22.3: Static Inference Runner - Secure Multi-Framework Execution** ✅ COMPLETE
+- No code interpolation: JSON config via stdin, results via stdout
+- ONNX Runtime: CPU, CUDA, CoreML providers with auto-detection
+- PyTorch: TorchScript models, CPU/CUDA/MPS device support
+- TensorFlow: SavedModel format, CPU/GPU execution
+- Custom module fallback with `predict()` function
+- Virtual environment support with requirements.txt
+- Input format support: .npy, .npz, .json
+- Virtual environment isolation option
+- **Files**: `internal/execution/python_runner/inference_runner.py`
+
+**Task 22.4: Model Asset Management & Caching** ✅ COMPLETE
+- Model files distributed via M19 asset pipeline (InputArtifacts)
+- Content-addressed model cache on workers (SHA256-based)
+- Cache reuse across tasks and jobs
+- Model integrity verification on load
+- Support for ONNX (.onnx), PyTorch (.pt/.pth), TensorFlow SavedModel directories
+- **Files**: `internal/execution/python_runner/inference_runner.py` (cache logic in runner)
+
+**Task 22.5: Integration Tests** ✅ COMPLETE
+- Unit tests for batch decomposition, input partitioning
+- Integration tests for full lifecycle (mock-based, skipped when Python/ONNX not found)
+- Cross-runtime compatibility tests with dedicated AI workers
+- Distributed inference test with 4 inputs, batch size 2 = 2 tasks
+- **Files**: `tests/integration/m19_runtime_adapters_test.go` (PythonAIInferenceDistributed test)
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Wails production build: PASS
+- Python adapter registered and functional in adapter registry
+
+### Honest Limitations:
+- Actual Python/ONNX Runtime inference requires Python installation and ONNX Runtime package (tests skipped when not found)
+- GPU inference only works when worker has compatible hardware (CUDA/MPS) and Python packages
+- TensorFlow GPU support requires TensorFlow-GPU package
+- Model caching is per-worker; no cross-worker cache synchronization
+- Large model downloads require explicit user approval (not automated)
+- Custom Python modules require `predict()` function with numpy array input/output
 
 ---
 

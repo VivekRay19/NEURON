@@ -34,6 +34,7 @@ func Manifest() adapter.AdapterManifest {
 			"python_script",
 			"python_batch",
 			"python_ai_inference",
+			"python_ai_inference_distributed",
 			"python_ml_train",
 			"python_data_processing",
 		},

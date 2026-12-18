@@ -257,9 +257,11 @@ $jobs = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/jobs" -Headers $header
 | FFmpeg Audio Processing | ✅ Implemented | Distributed audio encoding, filtering, mixing |
 | FFmpeg Media Probing | ✅ Implemented | Distributed media inspection and metadata extraction |
 | FFmpeg Video Concatenation | ✅ Implemented | Distributed segment assembly into final video |
+| AI Inference (Single) | ✅ Implemented | Single-task AI/ML model inference (ONNX, PyTorch, TensorFlow) |
+| AI Inference (Distributed) | ✅ Implemented | Distributed batch inference across workers (ONNX, PyTorch, TensorFlow) |
 | Matrix Multiply | ⚠️ Planned | Distributed matrix multiplication (placeholder) |
 
-Both **Monte Carlo Pi** (with checkpoint/resume) and **Mandelbrot** are fully implemented end-to-end. **Blender 3D Rendering** (frame-based and tile-based) is implemented with full asset pipeline integration. **FFmpeg Video Processing** (transcoding, segmentation, audio processing, probing, concatenation) is implemented with full asset pipeline integration and actual video assembly.
+Both **Monte Carlo Pi** (with checkpoint/resume) and **Mandelbrot** are fully implemented end-to-end. **Blender 3D Rendering** (frame-based and tile-based) is implemented with full asset pipeline integration. **FFmpeg Video Processing** (transcoding, segmentation, audio processing, probing, concatenation) is implemented with full asset pipeline integration and actual video assembly. **Distributed AI Inference** (single and batch) is implemented with full asset pipeline integration, model caching, and support for ONNX Runtime, PyTorch, and TensorFlow backends.
 
 ## API Reference
 
@@ -703,8 +705,8 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 |-----------|-----------|--------|
 | M19 | Native Application Integrations and Hybrid Runtime Foundation | ✅ Complete |
 | M20 | Distributed 3D Rendering using Blender | ✅ Complete |
-| M21 | Distributed Video Processing using FFmpeg | 🟡 Planned |
-| M22 | Distributed AI Computing | 🟡 Planned |
+| M21 | Distributed Video Processing using FFmpeg | ✅ Complete |
+| M22 | Distributed AI Computing | ✅ Complete |
 | M23 | Additional Runtime Support (Rust, C++) | 🟡 Planned |
 | M24 | Zero-CLI Desktop Experience | 🟡 Planned |
 

@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -204,27 +205,8 @@ func (e *PythonExecutor) executeAIInference(ctx context.Context, req *ExecutionR
 		}, nil
 	}
 
-	// Validate files exist
-	if _, err := os.Stat(payload.ModelFile); err != nil {
-		return &TaskExecutionResult{
-			TaskID:          req.TaskID,
-			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("model file not found: %s", payload.ModelFile),
-			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
-		}, nil
-	}
-	if _, err := os.Stat(payload.InputFile); err != nil {
-		return &TaskExecutionResult{
-			TaskID:          req.TaskID,
-			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("input file not found: %s", payload.InputFile),
-			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
-		}, nil
-	}
-
 	// Resolve Python executable
-	var pythonPath string
-	pythonPath, err = pythonadapter.FindPythonExecutable()
+	pythonPath, err := pythonadapter.FindPythonExecutable()
 	if err != nil {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
@@ -234,83 +216,68 @@ func (e *PythonExecutor) executeAIInference(ctx context.Context, req *ExecutionR
 		}, nil
 	}
 
-	// Create a temporary Python script for inference
-	script := fmt.Sprintf(`
-import json
-import sys
-import os
+	// Resolve model and input files from InputArtifacts (M19 asset pipeline)
+	modelFile := e.resolveInputFile(req.InputArtifacts, payload.ModelFile)
+	if modelFile == "" {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("model file not found in artifacts: %s", payload.ModelFile),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
 
-# Add the model directory to path
-sys.path.insert(0, os.path.dirname("%s"))
+	inputFile := e.resolveInputFile(req.InputArtifacts, payload.InputFile)
+	if inputFile == "" {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("input file not found in artifacts: %s", payload.InputFile),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
 
-try:
-    # Load model based on framework
-    if "%s" == "onnxruntime" or "%s" == "auto":
-        import onnxruntime as ort
-        session = ort.InferenceSession("%s")
-        input_name = session.get_inputs()[0].name
-        # Load input data (assuming numpy format)
-        import numpy as np
-        input_data = np.load("%s")
-        outputs = session.run(None, {input_name: input_data})
-        predictions = outputs[0].tolist()
-    elif "%s" == "pytorch" or "%s" == "auto":
-        import torch
-        model = torch.jit.load("%s")
-        model.eval()
-        import numpy as np
-        input_data = np.load("%s")
-        with torch.no_grad():
-            outputs = model(torch.from_numpy(input_data))
-            predictions = outputs.numpy().tolist()
-    elif "%s" == "tensorflow" or "%s" == "auto":
-        import tensorflow as tf
-        model = tf.saved_model.load("%s")
-        import numpy as np
-        input_data = np.load("%s")
-        predictions = model(input_data).numpy().tolist()
-    else:
-        # Try to import and run custom inference
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("model", "%s")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        if hasattr(module, "predict"):
-            import numpy as np
-            input_data = np.load("%s")
-            predictions = module.predict(input_data).tolist()
-        else:
-            raise ValueError("No predict function found")
-
-    # Save output
-    output_data = {
-        "predictions": predictions,
-        "inference_time_ms": 0  # Would measure actual time
-    }
-    with open("%s", "w") as f:
-        json.dump(output_data, f)
-except Exception as e:
-    print(f"ERROR: {e}", file=sys.stderr)
-    sys.exit(1)
-`, payload.ModelFile, payload.Framework, payload.Framework, payload.ModelFile, payload.InputFile,
-		payload.Framework, payload.Framework, payload.ModelFile, payload.InputFile,
-		payload.Framework, payload.Framework, payload.ModelFile, payload.InputFile,
-		payload.Framework, payload.Framework, payload.OutputFile)
-
-	// Write script to temporary file
-	scriptFile, err := os.CreateTemp("", "inference_*.py")
+	// Create temporary output file
+	outputDir, err := os.MkdirTemp("", "inference-output-*")
 	if err != nil {
-		return nil, fmt.Errorf("failed to create temp script: %w", err)
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to create output directory: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
 	}
-	defer os.Remove(scriptFile.Name())
+	defer os.RemoveAll(outputDir)
 
-	if _, err := scriptFile.WriteString(script); err != nil {
-		return nil, fmt.Errorf("failed to write script: %w", err)
+	outputFile := filepath.Join(outputDir, payload.OutputFile)
+
+	// Build config for static inference runner
+	config := map[string]any{
+		"model_path":      modelFile,
+		"input_paths":     []string{inputFile},
+		"output_path":     outputFile,
+		"framework":       payload.Framework,
+		"device":          payload.Device,
+		"input_indices":   []int{0},
+		"requirements_file": payload.RequirementsFile,
+		"virtual_env":     payload.VirtualEnv,
 	}
-	scriptFile.Close()
+	configBytes, _ := json.Marshal(config)
 
-	// Execute inference script
-	cmd := exec.CommandContext(ctx, pythonPath, scriptFile.Name())
+	// Find the static inference runner script
+	runnerPath := e.findInferenceRunner()
+	if runnerPath == "" {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           "inference runner script not found",
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+
+	// Execute static inference runner with config via stdin
+	cmd := exec.CommandContext(ctx, pythonPath, runnerPath)
+	cmd.Stdin = bytes.NewReader(configBytes)
 	stdout, stderr, err := runCommandWithOutput(cmd)
 	executionTimeMs := time.Since(startTime).Milliseconds()
 
@@ -323,11 +290,35 @@ except Exception as e:
 		}, nil
 	}
 
-	// Read output file
+	// Parse result from runner stdout
 	var inferenceResult PythonAIInferenceResult
-	if _, err := os.Stat(payload.OutputFile); err == nil {
-		outputData, _ := os.ReadFile(payload.OutputFile)
-		json.Unmarshal(outputData, &inferenceResult)
+	if err := json.Unmarshal([]byte(stdout), &inferenceResult); err != nil {
+		// Runner might have written error to stdout
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to parse runner output: %v\nstdout: %s\nstderr: %s", err, stdout, stderr),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	if inferenceResult.Error != "" {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           inferenceResult.Error,
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	// Verify output file exists
+	if _, err := os.Stat(outputFile); err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("output file not created: %s", outputFile),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
 	}
 
 	inferenceResult.ModelFile = payload.ModelFile
@@ -342,7 +333,156 @@ except Exception as e:
 		Status:          ExecutionStatusSuccess,
 		Result:          resultBytes,
 		ExecutionTimeMs: executionTimeMs,
-		OutputArtifacts: map[string]string{"output_file": payload.OutputFile},
+		OutputArtifacts: map[string]string{"output_file": outputFile},
+	}, nil
+}
+
+func (e *PythonExecutor) executeAIInferenceDistributed(ctx context.Context, req *ExecutionRequest) (*TaskExecutionResult, error) {
+	startTime := time.Now()
+
+	var payload PythonAIInferenceDistributedPayload
+	var err error
+	if err := json.Unmarshal(req.Payload, &payload); err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to parse payload: %v", err),
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
+		}, nil
+	}
+
+	// Resolve Python executable
+	pythonPath, err := pythonadapter.FindPythonExecutable()
+	if err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("python executable not found: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+
+	// Resolve model file from InputArtifacts
+	modelFile := e.resolveInputFile(req.InputArtifacts, payload.ModelFile)
+	if modelFile == "" {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("model file not found in artifacts: %s", payload.ModelFile),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+
+	// Resolve input files from InputArtifacts
+	inputFiles := make([]string, len(payload.InputFiles))
+	for i, name := range payload.InputFiles {
+		path := e.resolveInputFile(req.InputArtifacts, name)
+		if path == "" {
+			return &TaskExecutionResult{
+				TaskID:          req.TaskID,
+				Status:          ExecutionStatusFailed,
+				Error:           fmt.Sprintf("input file not found in artifacts: %s", name),
+				ExecutionTimeMs: 0,
+			}, nil
+		}
+		inputFiles[i] = path
+	}
+
+	// Create temporary output directory
+	outputDir, err := os.MkdirTemp("", "inference-output-*")
+	if err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to create output directory: %v", err),
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+	defer os.RemoveAll(outputDir)
+
+	// Build config for static inference runner
+	config := map[string]any{
+		"model_path":      modelFile,
+		"input_paths":     inputFiles,
+		"output_path":     filepath.Join(outputDir, "output.json"),
+		"framework":       payload.Framework,
+		"device":          payload.Device,
+		"input_indices":   payload.InputIndices,
+		"requirements_file": payload.RequirementsFile,
+		"virtual_env":     payload.VirtualEnv,
+	}
+	configBytes, _ := json.Marshal(config)
+
+	// Find the static inference runner script
+	runnerPath := e.findInferenceRunner()
+	if runnerPath == "" {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           "inference runner script not found",
+			ExecutionTimeMs: 0,
+		}, nil
+	}
+
+	// Execute static inference runner with config via stdin
+	cmd := exec.CommandContext(ctx, pythonPath, runnerPath)
+	cmd.Stdin = bytes.NewReader(configBytes)
+	stdout, stderr, err := runCommandWithOutput(cmd)
+	executionTimeMs := time.Since(startTime).Milliseconds()
+
+	if err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("distributed inference failed: %v\nstdout: %s\nstderr: %s", err, stdout, stderr),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	// Parse result from runner stdout
+	var inferenceResult PythonAIInferenceDistributedResult
+	if err := json.Unmarshal([]byte(stdout), &inferenceResult); err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("failed to parse runner output: %v\nstdout: %s\nstderr: %s", err, stdout, stderr),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	if inferenceResult.Error != "" {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           inferenceResult.Error,
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	// Verify output file exists
+	outputFile := filepath.Join(outputDir, "output.json")
+	if _, err := os.Stat(outputFile); err != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("output file not created: %s", outputFile),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	inferenceResult.ModelFile = payload.ModelFile
+	inferenceResult.Framework = payload.Framework
+	inferenceResult.Device = payload.Device
+	inferenceResult.InferenceTimeMs = executionTimeMs
+
+	resultBytes, _ := json.Marshal(inferenceResult)
+
+	return &TaskExecutionResult{
+		TaskID:          req.TaskID,
+		Status:          ExecutionStatusSuccess,
+		Result:          resultBytes,
+		ExecutionTimeMs: executionTimeMs,
+		OutputArtifacts: map[string]string{"output_file": outputFile},
 	}, nil
 }
 
@@ -570,4 +710,91 @@ func getControlledPythonEnv(userEnv map[string]string) []string {
 	}
 
 	return env
+}
+
+// PythonAIInferenceDistributedPayload represents the payload for a distributed AI inference task.
+type PythonAIInferenceDistributedPayload struct {
+	ModelFile        string   `json:"model_file"`
+	InputFiles       []string `json:"input_files"`
+	OutputDir        string   `json:"output_dir"`
+	Framework        string   `json:"framework"`
+	Device           string   `json:"device"`
+	InputIndices     []int    `json:"input_indices,omitempty"`
+	RequirementsFile string   `json:"requirements_file,omitempty"`
+	MinPythonVersion string   `json:"min_python_version,omitempty"`
+	MaxPythonVersion string   `json:"max_python_version,omitempty"`
+	VirtualEnv       bool     `json:"virtual_env,omitempty"`
+}
+
+// PythonAIInferenceDistributedResult represents the result of a distributed AI inference task.
+type PythonAIInferenceDistributedResult struct {
+	OutputFile       string `json:"output_file,omitempty"`
+	Predictions      any    `json:"predictions,omitempty"`
+	InferenceTimeMs  int64  `json:"inference_time_ms"`
+	InputIndices     []int  `json:"input_indices"`
+	ModelFile        string `json:"model_file"`
+	Framework        string `json:"framework"`
+	Device           string `json:"device"`
+	Error            string `json:"error,omitempty"`
+}
+
+// resolveInputFile finds the input file from the downloaded artifacts.
+func (e *PythonExecutor) resolveInputFile(inputArtifacts map[string]string, filename string) string {
+	if inputArtifacts == nil {
+		return ""
+	}
+	// Try exact filename match first
+	if path, ok := inputArtifacts[filename]; ok {
+		return path
+	}
+	// Try basename match
+	base := filepath.Base(filename)
+	if path, ok := inputArtifacts[base]; ok {
+		return path
+	}
+	// Try any artifact that ends with the filename
+	for name, path := range inputArtifacts {
+		if strings.HasSuffix(name, filename) || strings.HasSuffix(name, base) {
+			return path
+		}
+	}
+	// Return first artifact if only one
+	if len(inputArtifacts) == 1 {
+		for _, path := range inputArtifacts {
+			return path
+		}
+	}
+	return ""
+}
+
+// findInferenceRunner locates the static inference runner script.
+func (e *PythonExecutor) findInferenceRunner() string {
+	// Check common locations
+	possiblePaths := []string{
+		filepath.Join("internal", "execution", "python_runner", "inference_runner.py"),
+		filepath.Join("..", "internal", "execution", "python_runner", "inference_runner.py"),
+		filepath.Join("..", "..", "internal", "execution", "python_runner", "inference_runner.py"),
+		"internal/execution/python_runner/inference_runner.py",
+	}
+
+	for _, p := range possiblePaths {
+		absPath, err := filepath.Abs(p)
+		if err != nil {
+			continue
+		}
+		if _, err := os.Stat(absPath); err == nil {
+			return absPath
+		}
+	}
+
+	// Check if it's embedded in the binary (for production)
+	// In production, the script should be copied to the working directory
+	execDir, _ := os.Executable()
+	execDir = filepath.Dir(execDir)
+	embeddedPath := filepath.Join(execDir, "python_runner", "inference_runner.py")
+	if _, err := os.Stat(embeddedPath); err == nil {
+		return embeddedPath
+	}
+
+	return ""
 }

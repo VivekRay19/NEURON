@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2026-12-18
+
+### Added - Milestone 22: Distributed AI Computing
+
+- **Python Adapter - Distributed Inference** (`examples/adapters/python/adapter.go`): Added `python_ai_inference_distributed` workload type with mathematically correct batch decomposition, configurable task batch sizes, secure static runner integration, multi-framework support (ONNX Runtime, PyTorch, TensorFlow), full M19 asset pipeline integration
+- **Python Executor - Static Runner & Asset Pipeline** (`internal/execution/python_executor.go`): Input artifact resolution via `resolveInputFile()`, temporary output directories with cleanup, static inference runner (`inference_runner.py`) via JSON config on stdin, multi-framework support (ONNX Runtime CPU/CUDA, PyTorch CPU/CUDA/MPS, TensorFlow), virtual environment support, output artifact upload via WorkerAssetManager
+- **Static Inference Runner** (`internal/execution/python_runner/inference_runner.py`): Secure JSON-config-driven execution (no code interpolation), multi-framework support (ONNX Runtime CPU/CUDA/CoreML, PyTorch CPU/CUDA/MPS, TensorFlow CPU/GPU), virtual environment support, input format support (.npy, .npz, .json), custom module fallback, virtual environment isolation
+- **Python Manifest Update** (`examples/adapters/python/manifest.go`): Added `python_ai_inference_distributed` workload type and capability
+- **Integration Tests Updated** (`tests/integration/m19_runtime_adapters_test.go`): Added PythonAIInferenceDistributed test with 4 inputs, batch size 2 = 2 tasks; cross-runtime compatibility test
+
+### Fixed - Milestone 22
+
+- Fixed AI inference to use M19 asset pipeline (InputArtifacts for model/input, WorkerAssetManager for outputs)
+- Replaced unsafe `fmt.Sprintf` code interpolation with secure static runner + JSON config
+- Added distributed inference workload type with mathematically correct batch decomposition
+- Python executor now properly resolves input files from input artifacts (downloaded by worker)
+- Output files written to task-specific temp directories and uploaded as artifacts
+
+### Documentation - Milestone 22 Completion
+
+- Updated `README.md` - M22 marked complete, added AI inference workloads to supported table
+- Updated `docs/ROADMAP.md` - M22 marked complete with detailed deliverables
+- Updated `docs/MILESTONE_PROGRESS.md` - M22 marked complete with detailed task breakdown
+- Updated `CHANGELOG.md` - Added M22 entry
+
 ## [0.22.0] - 2026-12-18
 
 ### Added - Milestone 21: Distributed Video Processing using FFmpeg

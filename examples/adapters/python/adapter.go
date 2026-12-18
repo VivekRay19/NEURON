@@ -231,6 +231,8 @@ func (a *PythonAdapter) Plan(ctx context.Context, request adapter.WorkloadReques
 		return a.planBatch(ctx, request)
 	case "python_ai_inference":
 		return a.planAIInference(ctx, request)
+	case "python_ai_inference_distributed":
+		return a.planAIInferenceDistributed(ctx, request)
 	case "python_ml_train":
 		return a.planMLTrain(ctx, request)
 	case "python_data_processing":
@@ -573,10 +575,17 @@ func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.Wor
 		return adapter.WorkloadPlan{}, fmt.Errorf("input file not found: %s", inputFile)
 	}
 
+	modelFileName := filepath.Base(modelFile)
+	inputFileName := filepath.Base(inputFile)
+	outputFileName := filepath.Base(outputFile)
+	if outputFileName == "" {
+		outputFileName = fmt.Sprintf("%s_output.json", request.WorkloadID)
+	}
+
 	payload := PythonAIInferencePayload{
-		ModelFile:        modelFile,
-		InputFile:        inputFile,
-		OutputFile:       outputFile,
+		ModelFile:        modelFileName,
+		InputFile:        inputFileName,
+		OutputFile:       outputFileName,
 		Framework:        framework,
 		Device:           device,
 		BatchSize:        batchSize,
@@ -611,9 +620,9 @@ func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.Wor
 			TaskBatchSize: 1,
 			Config: map[string]any{
 				"python_path":        pythonPath,
-				"model_file":         modelFile,
-				"input_file":         inputFile,
-				"output_file":        outputFile,
+				"model_file":         modelFileName,
+				"input_file":         inputFileName,
+				"output_file":        outputFileName,
 				"framework":          framework,
 				"device":             device,
 				"batch_size":         batchSize,
@@ -642,14 +651,14 @@ func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.Wor
 		},
 		InputDependencies: []adapter.InputDependency{
 			{
-				Name:      filepath.Base(modelFile),
+				Name:      modelFileName,
 				Path:      modelFile,
 				SHA256:    "",
 				SizeBytes: 0,
 				Required:  true,
 			},
 			{
-				Name:      filepath.Base(inputFile),
+				Name:      inputFileName,
 				Path:      inputFile,
 				SHA256:    "",
 				SizeBytes: 0,
@@ -665,6 +674,217 @@ func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.Wor
 			},
 		},
 		AggregationStrategy: "single",
+		CompatibilityRequirements: adapter.CompatibilityRequirements{
+			RequiredTaskTypes:    []string{"python_ai_inference"},
+			RequiredCapabilities: []string{"python_ai_inference"},
+		},
+		CheckpointPolicy: adapter.CheckpointPolicy{
+			Enabled: false,
+		},
+		ExecutionConstraints: request.ExecutionConstraints,
+		CreatedAt:            time.Now(),
+	}
+
+	return plan, nil
+}
+
+// planAIInferenceDistributed creates a plan for distributed AI inference workloads.
+// This splits input data across multiple tasks for parallel inference.
+func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request adapter.WorkloadRequest) (adapter.WorkloadPlan, error) {
+	pythonPath, _ := request.Config["python_path"].(string)
+	if pythonPath == "" {
+		pythonPath, _ = FindPythonExecutable()
+		if pythonPath == "" {
+			return adapter.WorkloadPlan{}, fmt.Errorf("python executable not found")
+		}
+	}
+
+	modelFile, _ := request.Config["model_file"].(string)
+	if modelFile == "" {
+		return adapter.WorkloadPlan{}, fmt.Errorf("model_file is required")
+	}
+
+	// Input can be provided as a single file (to be split) or as multiple files
+	inputFilesRaw, ok := request.Config["input_files"]
+	if !ok {
+		return adapter.WorkloadPlan{}, fmt.Errorf("input_files is required for distributed inference")
+	}
+
+	var inputFiles []string
+	switch v := inputFilesRaw.(type) {
+	case []any:
+		inputFiles = make([]string, len(v))
+		for i, f := range v {
+			inputFiles[i] = fmt.Sprintf("%v", f)
+		}
+	case []string:
+		inputFiles = v
+	default:
+		return adapter.WorkloadPlan{}, fmt.Errorf("input_files must be a list of file paths")
+	}
+
+	if len(inputFiles) == 0 {
+		return adapter.WorkloadPlan{}, fmt.Errorf("at least one input file is required")
+	}
+
+	// Validate all input files exist
+	for _, f := range inputFiles {
+		if _, err := os.Stat(f); err != nil {
+			return adapter.WorkloadPlan{}, fmt.Errorf("input file not found: %s", f)
+		}
+	}
+
+	outputDir, _ := request.Config["output_dir"].(string)
+	if outputDir == "" {
+		return adapter.WorkloadPlan{}, fmt.Errorf("output_dir is required for distributed inference")
+	}
+
+	framework, _ := request.Config["framework"].(string)
+	if framework == "" {
+		framework = "auto"
+	}
+
+	device, _ := request.Config["device"].(string)
+	if device == "" {
+		device = "cpu"
+	}
+
+	// Batch size: number of input files per task
+	taskBatchSize := toInt(request.Config["task_batch_size"], 1)
+	if taskBatchSize <= 0 {
+		taskBatchSize = 1
+	}
+
+	requirementsFile, _ := request.Config["requirements_file"].(string)
+	minPythonVersion, _ := request.Config["min_python_version"].(string)
+	maxPythonVersion, _ := request.Config["max_python_version"].(string)
+	virtualEnv, _ := request.Config["virtual_env"].(bool)
+
+	// Validate model file exists
+	if _, err := os.Stat(modelFile); err != nil {
+		return adapter.WorkloadPlan{}, fmt.Errorf("model file not found: %s", modelFile)
+	}
+
+	modelFileName := filepath.Base(modelFile)
+
+	// Create tasks - one task per batch of input files
+	var tasks []adapter.TaskDefinition
+	taskIndex := 0
+	for i := 0; i < len(inputFiles); i += taskBatchSize {
+		end := i + taskBatchSize
+		if end > len(inputFiles) {
+			end = len(inputFiles)
+		}
+		batchFiles := inputFiles[i:end]
+
+		taskID := fmt.Sprintf("%s-inference-%d", request.WorkloadID, taskIndex)
+		taskIndex++
+
+		// Create payload for this batch
+		batchInputFiles := make([]string, len(batchFiles))
+		for j, f := range batchFiles {
+			batchInputFiles[j] = filepath.Base(f)
+		}
+
+		payload := PythonAIInferenceDistributedPayload{
+			ModelFile:       modelFileName,
+			InputFiles:      batchInputFiles,
+			OutputDir:       outputDir,
+			Framework:       framework,
+			Device:          device,
+			RequirementsFile: requirementsFile,
+			MinPythonVersion: minPythonVersion,
+			MaxPythonVersion: maxPythonVersion,
+			VirtualEnv:      virtualEnv,
+		}
+		payloadBytes, _ := json.Marshal(payload)
+
+		resourceNeeds := adapter.ResourceRequirements{
+			CPUCores:             2,
+			MemoryBytes:          4 * 1024 * 1024 * 1024,
+			PreferredCPUCores:    4,
+			PreferredMemoryBytes: 8 * 1024 * 1024 * 1024,
+		}
+		if device != "cpu" {
+			resourceNeeds.GPUCount = 1
+		}
+
+		tasks = append(tasks, adapter.TaskDefinition{
+			TaskID:        taskID,
+			TaskType:      "python_ai_inference",
+			Payload:       payloadBytes,
+			ResourceNeeds: resourceNeeds,
+			Dependencies:  nil,
+			RetryPolicy: adapter.RetryPolicy{
+				MaxRetries:        2,
+				BackoffBase:       time.Second,
+				BackoffMax:        30 * time.Second,
+				BackoffMultiplier: 2.0,
+			},
+			Checkpointable: false,
+			Timeout:        30 * time.Minute,
+		})
+	}
+
+	if len(tasks) == 0 {
+		return adapter.WorkloadPlan{}, fmt.Errorf("no tasks to execute")
+	}
+
+	plan := adapter.WorkloadPlan{
+		WorkloadID:     request.WorkloadID,
+		AdapterID:      a.Manifest().ID,
+		AdapterVersion: a.Manifest().Version,
+		WorkloadType:   request.WorkloadType,
+		JobConfig: adapter.JobConfig{
+			JobType:       "python_ai_inference_distributed",
+			Priority:      request.Priority,
+			ShareWeight:   request.ShareWeight,
+			TaskBatchSize: 1,
+			Config: map[string]any{
+				"python_path":        pythonPath,
+				"model_file":         modelFileName,
+				"input_files":        inputFiles,
+				"output_dir":         outputDir,
+				"framework":          framework,
+				"device":             device,
+				"task_batch_size":    taskBatchSize,
+				"requirements_file":  requirementsFile,
+				"min_python_version": minPythonVersion,
+				"max_python_version": maxPythonVersion,
+				"virtual_env":        virtualEnv,
+			},
+		},
+		Tasks: tasks,
+		InputDependencies: func() []adapter.InputDependency {
+			deps := []adapter.InputDependency{
+				{
+					Name:      modelFileName,
+					Path:      modelFile,
+					SHA256:    "",
+					SizeBytes: 0,
+					Required:  true,
+				},
+			}
+			for _, f := range inputFiles {
+				deps = append(deps, adapter.InputDependency{
+					Name:      filepath.Base(f),
+					Path:      f,
+					SHA256:    "",
+					SizeBytes: 0,
+					Required:  true,
+				})
+			}
+			return deps
+		}(),
+		ResultExpectations: adapter.ResultExpectations{
+			ExpectedTaskCount:    len(tasks),
+			RequiredResultFields: []string{"output_file", "predictions", "inference_time_ms", "input_indices"},
+			AggregationOutput: adapter.AggregationOutput{
+				Type:   "merge",
+				Format: "json",
+			},
+		},
+		AggregationStrategy: "merge",
 		CompatibilityRequirements: adapter.CompatibilityRequirements{
 			RequiredTaskTypes:    []string{"python_ai_inference"},
 			RequiredCapabilities: []string{"python_ai_inference"},
@@ -1099,6 +1319,8 @@ func (a *PythonAdapter) AggregateResults(ctx context.Context, plan adapter.Workl
 		return a.aggregateBatch(ctx, plan, results)
 	case "python_ai_inference":
 		return a.aggregateAIInference(ctx, plan, results)
+	case "python_ai_inference_distributed":
+		return a.aggregateAIInferenceDistributed(ctx, plan, results)
 	case "python_ml_train":
 		return a.aggregateMLTrain(ctx, plan, results)
 	case "python_data_processing":
@@ -1274,6 +1496,87 @@ func (a *PythonAdapter) aggregateAIInference(ctx context.Context, plan adapter.W
 	}, nil
 }
 
+// aggregateAIInferenceDistributed aggregates distributed AI inference results.
+func (a *PythonAdapter) aggregateAIInferenceDistributed(ctx context.Context, plan adapter.WorkloadPlan, results []adapter.TaskResult) (adapter.ApplicationResult, error) {
+	var (
+		completedResults []map[string]any
+		completed        int
+		failed           int
+		totalTime        int64
+		totalInputs      int
+		modelFile        string
+		framework        string
+		device           string
+	)
+
+	for _, result := range results {
+		if result.Status != adapter.TaskResultStatusCompleted {
+			failed++
+			continue
+		}
+
+		var inferenceResult PythonAIInferenceDistributedResult
+		if err := json.Unmarshal(result.Result, &inferenceResult); err != nil {
+			continue
+		}
+
+		completedResults = append(completedResults, map[string]any{
+			"task_id":           result.TaskID,
+			"output_file":       inferenceResult.OutputFile,
+			"predictions":       inferenceResult.Predictions,
+			"inference_time_ms": inferenceResult.InferenceTimeMs,
+			"input_indices":     inferenceResult.InputIndices,
+		})
+		totalTime += inferenceResult.InferenceTimeMs
+		totalInputs += len(inferenceResult.InputIndices)
+		modelFile = inferenceResult.ModelFile
+		framework = inferenceResult.Framework
+		device = inferenceResult.Device
+		completed++
+	}
+
+	status := adapter.ApplicationResultStatusCompleted
+	if completed == 0 && failed > 0 {
+		status = adapter.ApplicationResultStatusFailed
+	} else if failed > 0 {
+		status = adapter.ApplicationResultStatusPartial
+	}
+
+	aggOutput := PythonAIInferenceDistributedAggregatedOutput{
+		TotalInputs:      totalInputs,
+		CompletedInputs:  completed,
+		FailedInputs:     failed,
+		TotalTimeMs:      totalTime,
+		Results:          completedResults,
+		ModelFile:        modelFile,
+		Framework:        framework,
+		Device:           device,
+		ExecutionTimeMs:  totalTime,
+	}
+
+	aggBytes, _ := json.Marshal(aggOutput)
+
+	return adapter.ApplicationResult{
+		WorkloadID:       plan.WorkloadID,
+		Status:           status,
+		Results:          results,
+		AggregatedOutput: aggBytes,
+		AggregationOutput: adapter.AggregationOutput{
+			Type:   "merge",
+			Format: "json",
+		},
+		CompletedAt: time.Now(),
+		Statistics: adapter.WorkloadStatistics{
+			TotalTasks:       len(plan.Tasks),
+			CompletedTasks:   completed,
+			FailedTasks:      failed,
+			TotalDuration:    0,
+			TotalComputeTime: time.Duration(totalTime) * time.Millisecond,
+			DataTransferred:  0,
+		},
+	}, nil
+}
+
 // aggregateMLTrain aggregates ML training results.
 func (a *PythonAdapter) aggregateMLTrain(ctx context.Context, plan adapter.WorkloadPlan, results []adapter.TaskResult) (adapter.ApplicationResult, error) {
 	if len(results) == 0 {
@@ -1406,6 +1709,44 @@ type PythonAIInferenceAggregatedOutput struct {
 	Framework       string `json:"framework"`
 	Device          string `json:"device"`
 	ExecutionTimeMs int64  `json:"execution_time_ms"`
+}
+
+// PythonAIInferenceDistributedPayload represents the payload for a distributed AI inference task.
+type PythonAIInferenceDistributedPayload struct {
+	ModelFile        string   `json:"model_file"`
+	InputFiles       []string `json:"input_files"`
+	OutputDir        string   `json:"output_dir"`
+	Framework        string   `json:"framework"`
+	Device           string   `json:"device"`
+	RequirementsFile string   `json:"requirements_file,omitempty"`
+	MinPythonVersion string   `json:"min_python_version,omitempty"`
+	MaxPythonVersion string   `json:"max_python_version,omitempty"`
+	VirtualEnv       bool     `json:"virtual_env,omitempty"`
+}
+
+// PythonAIInferenceDistributedResult represents the result of a distributed AI inference task.
+type PythonAIInferenceDistributedResult struct {
+	OutputFile       string   `json:"output_file,omitempty"`
+	Predictions      any      `json:"predictions,omitempty"`
+	InferenceTimeMs  int64    `json:"inference_time_ms"`
+	InputIndices     []int    `json:"input_indices"`
+	ModelFile        string   `json:"model_file"`
+	Framework        string   `json:"framework"`
+	Device           string   `json:"device"`
+	Error            string   `json:"error,omitempty"`
+}
+
+// PythonAIInferenceDistributedAggregatedOutput represents aggregated distributed AI inference output.
+type PythonAIInferenceDistributedAggregatedOutput struct {
+	TotalInputs      int                    `json:"total_inputs"`
+	CompletedInputs  int                    `json:"completed_inputs"`
+	FailedInputs     int                    `json:"failed_inputs"`
+	TotalTimeMs      int64                  `json:"total_time_ms"`
+	Results          []map[string]any       `json:"results"`
+	ModelFile        string                 `json:"model_file"`
+	Framework        string                 `json:"framework"`
+	Device           string                 `json:"device"`
+	ExecutionTimeMs  int64                  `json:"execution_time_ms"`
 }
 
 // PythonMLTrainPayload represents the payload for an ML training task.
