@@ -1020,7 +1020,7 @@ func TestCrossRuntimeCompatibility(t *testing.T) {
 		resp, err := coord.Scheduler().LeaseTask(ctx, &v1.LeaseTaskRequest{
 			WorkerId:           "worker-python-only",
 			AvailableSlots:     2,
-			SupportedTaskTypes: []string{"python_ai_inference"},
+			SupportedTaskTypes: []string{"python_ai_inference_distributed"},
 		})
 		if err != nil {
 			t.Fatalf("lease task: %v", err)

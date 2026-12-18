@@ -56,6 +56,7 @@ func (e *PythonExecutor) SupportedTaskTypes() []string {
 		"python_script",
 		"python_batch",
 		"python_ai_inference",
+		"python_ai_inference_distributed",
 		"python_ml_train",
 		"python_data_processing",
 	}
@@ -76,6 +77,8 @@ func (e *PythonExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*T
 		result, err = e.executeBatch(ctx, req)
 	case "python_ai_inference":
 		result, err = e.executeAIInference(ctx, req)
+	case "python_ai_inference_distributed":
+		result, err = e.executeAIInferenceDistributed(ctx, req)
 	case "python_ml_train":
 		result, err = e.executeMLTrain(ctx, req)
 	case "python_data_processing":
@@ -739,31 +742,21 @@ type PythonAIInferenceDistributedResult struct {
 }
 
 // resolveInputFile finds the input file from the downloaded artifacts.
+// The inputArtifacts map uses logical artifact names (asset IDs) as keys.
 func (e *PythonExecutor) resolveInputFile(inputArtifacts map[string]string, filename string) string {
 	if inputArtifacts == nil {
 		return ""
 	}
-	// Try exact filename match first
+	// Try exact key match first (logical artifact name / asset ID)
 	if path, ok := inputArtifacts[filename]; ok {
 		return path
 	}
-	// Try basename match
+	// Try basename match as fallback
 	base := filepath.Base(filename)
 	if path, ok := inputArtifacts[base]; ok {
 		return path
 	}
-	// Try any artifact that ends with the filename
-	for name, path := range inputArtifacts {
-		if strings.HasSuffix(name, filename) || strings.HasSuffix(name, base) {
-			return path
-		}
-	}
-	// Return first artifact if only one
-	if len(inputArtifacts) == 1 {
-		for _, path := range inputArtifacts {
-			return path
-		}
-	}
+	// No ambiguous suffix matching - return error instead of guessing
 	return ""
 }
 

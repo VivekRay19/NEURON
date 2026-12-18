@@ -545,13 +545,13 @@ func discoverRuntimeCapabilities() []RuntimeCapabilityConfig {
 		// Determine supported task types based on available frameworks
 		supportedTypes := []string{"python_script", "python_batch"}
 		if _, ok := frameworks["torch"]; ok {
-			supportedTypes = append(supportedTypes, "python_ai_inference", "python_ml_train")
+			supportedTypes = append(supportedTypes, "python_ai_inference", "python_ai_inference_distributed", "python_ml_train")
 		}
 		if _, ok := frameworks["tensorflow"]; ok {
-			supportedTypes = append(supportedTypes, "python_ai_inference", "python_ml_train")
+			supportedTypes = append(supportedTypes, "python_ai_inference", "python_ai_inference_distributed", "python_ml_train")
 		}
 		if _, ok := frameworks["onnxruntime"]; ok {
-			supportedTypes = append(supportedTypes, "python_ai_inference")
+			supportedTypes = append(supportedTypes, "python_ai_inference", "python_ai_inference_distributed")
 		}
 		if _, ok := frameworks["numpy"]; ok || len(packages) > 0 {
 			supportedTypes = append(supportedTypes, "python_data_processing")
@@ -580,6 +580,7 @@ func discoverRuntimeCapabilities() []RuntimeCapabilityConfig {
 				{CapabilityID: "python_script", Description: "General Python script execution"},
 				{CapabilityID: "python_batch", Description: "Batch Python processing"},
 				{CapabilityID: "python_ai_inference", Description: "AI/ML model inference"},
+				{CapabilityID: "python_ai_inference_distributed", Description: "Distributed AI/ML model inference"},
 				{CapabilityID: "python_ml_train", Description: "ML model training"},
 				{CapabilityID: "python_data_processing", Description: "Data processing with pandas/numpy"},
 			},

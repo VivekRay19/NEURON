@@ -782,20 +782,24 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 
 		// Create payload for this batch
 		batchInputFiles := make([]string, len(batchFiles))
+		batchInputIndices := make([]int, len(batchFiles))
 		for j, f := range batchFiles {
 			batchInputFiles[j] = filepath.Base(f)
+			// Track original global input index
+			batchInputIndices[j] = i + j
 		}
 
 		payload := PythonAIInferenceDistributedPayload{
-			ModelFile:       modelFileName,
-			InputFiles:      batchInputFiles,
-			OutputDir:       outputDir,
-			Framework:       framework,
-			Device:          device,
+			ModelFile:        modelFileName,
+			InputFiles:       batchInputFiles,
+			InputIndices:     batchInputIndices,
+			OutputDir:        outputDir,
+			Framework:        framework,
+			Device:           device,
 			RequirementsFile: requirementsFile,
 			MinPythonVersion: minPythonVersion,
 			MaxPythonVersion: maxPythonVersion,
-			VirtualEnv:      virtualEnv,
+			VirtualEnv:       virtualEnv,
 		}
 		payloadBytes, _ := json.Marshal(payload)
 
@@ -811,7 +815,7 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 
 		tasks = append(tasks, adapter.TaskDefinition{
 			TaskID:        taskID,
-			TaskType:      "python_ai_inference",
+			TaskType:      "python_ai_inference_distributed",
 			Payload:       payloadBytes,
 			ResourceNeeds: resourceNeeds,
 			Dependencies:  nil,
@@ -1295,9 +1299,11 @@ func (a *PythonAdapter) Validate(ctx context.Context, plan adapter.WorkloadPlan)
 		return fmt.Errorf("at least one task is required")
 	}
 	validTypes := map[string]bool{
-		"python_script":       true,
-		"python_ai_inference": true,
-		"python_ml_train":     true,
+		"python_script":                true,
+		"python_ai_inference":          true,
+		"python_ai_inference_distributed": true,
+		"python_ml_train":              true,
+		"python_data_processing":       true,
 	}
 	for i, task := range plan.Tasks {
 		if task.TaskID == "" {
@@ -1507,7 +1513,19 @@ func (a *PythonAdapter) aggregateAIInferenceDistributed(ctx context.Context, pla
 		modelFile        string
 		framework        string
 		device           string
+		// Track all seen input indices for duplicate/missing detection
+		seenIndices     = make(map[int]bool)
+		duplicateCount  int
+		missingCount    int
 	)
+
+	// Get expected total inputs from plan config
+	expectedInputs := 0
+	if inputFilesRaw, ok := plan.JobConfig.Config["input_files"].([]any); ok {
+		expectedInputs = len(inputFilesRaw)
+	} else if inputFilesRaw, ok := plan.JobConfig.Config["input_files"].([]string); ok {
+		expectedInputs = len(inputFilesRaw)
+	}
 
 	for _, result := range results {
 		if result.Status != adapter.TaskResultStatusCompleted {
@@ -1518,6 +1536,15 @@ func (a *PythonAdapter) aggregateAIInferenceDistributed(ctx context.Context, pla
 		var inferenceResult PythonAIInferenceDistributedResult
 		if err := json.Unmarshal(result.Result, &inferenceResult); err != nil {
 			continue
+		}
+
+		// Check for duplicate input indices
+		for _, idx := range inferenceResult.InputIndices {
+			if seenIndices[idx] {
+				duplicateCount++
+			} else {
+				seenIndices[idx] = true
+			}
 		}
 
 		completedResults = append(completedResults, map[string]any{
@@ -1535,23 +1562,33 @@ func (a *PythonAdapter) aggregateAIInferenceDistributed(ctx context.Context, pla
 		completed++
 	}
 
+	// Check for missing input indices
+	for i := 0; i < expectedInputs; i++ {
+		if !seenIndices[i] {
+			missingCount++
+		}
+	}
+
 	status := adapter.ApplicationResultStatusCompleted
 	if completed == 0 && failed > 0 {
 		status = adapter.ApplicationResultStatusFailed
-	} else if failed > 0 {
+	} else if failed > 0 || duplicateCount > 0 || missingCount > 0 {
 		status = adapter.ApplicationResultStatusPartial
 	}
 
 	aggOutput := PythonAIInferenceDistributedAggregatedOutput{
-		TotalInputs:      totalInputs,
-		CompletedInputs:  completed,
-		FailedInputs:     failed,
-		TotalTimeMs:      totalTime,
-		Results:          completedResults,
-		ModelFile:        modelFile,
-		Framework:        framework,
-		Device:           device,
-		ExecutionTimeMs:  totalTime,
+		TotalInputs:       totalInputs,
+		CompletedInputs:   completed,
+		FailedInputs:      failed,
+		TotalTimeMs:       totalTime,
+		Results:           completedResults,
+		ModelFile:         modelFile,
+		Framework:         framework,
+		Device:            device,
+		ExecutionTimeMs:   totalTime,
+		DuplicateInputs:   duplicateCount,
+		MissingInputs:     missingCount,
+		ExpectedInputs:    expectedInputs,
 	}
 
 	aggBytes, _ := json.Marshal(aggOutput)
@@ -1715,6 +1752,7 @@ type PythonAIInferenceAggregatedOutput struct {
 type PythonAIInferenceDistributedPayload struct {
 	ModelFile        string   `json:"model_file"`
 	InputFiles       []string `json:"input_files"`
+	InputIndices     []int    `json:"input_indices,omitempty"`
 	OutputDir        string   `json:"output_dir"`
 	Framework        string   `json:"framework"`
 	Device           string   `json:"device"`
@@ -1747,6 +1785,9 @@ type PythonAIInferenceDistributedAggregatedOutput struct {
 	Framework        string                 `json:"framework"`
 	Device           string                 `json:"device"`
 	ExecutionTimeMs  int64                  `json:"execution_time_ms"`
+	DuplicateInputs  int                    `json:"duplicate_inputs,omitempty"`
+	MissingInputs    int                    `json:"missing_inputs,omitempty"`
+	ExpectedInputs   int                    `json:"expected_inputs,omitempty"`
 }
 
 // PythonMLTrainPayload represents the payload for an ML training task.

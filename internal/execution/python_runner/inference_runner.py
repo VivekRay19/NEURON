@@ -36,10 +36,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
-def setup_virtual_env(requirements_file: str, virtual_env: bool) -> bool:
-    """Set up virtual environment and install requirements if specified."""
+def setup_virtual_env(requirements_file: str, virtual_env: bool) -> tuple[bool, str]:
+    """Set up virtual environment and install requirements if specified.
+    Returns (success, python_executable_path)"""
     if not virtual_env or not requirements_file:
-        return True
+        return True, sys.executable
 
     try:
         import subprocess
@@ -47,7 +48,7 @@ def setup_virtual_env(requirements_file: str, virtual_env: bool) -> bool:
         if not os.path.exists(venv_dir):
             subprocess.run([sys.executable, "-m", "venv", venv_dir], check=True, capture_output=True)
 
-        # Determine pip path
+        # Determine pip and python paths
         if sys.platform == "win32":
             pip_path = os.path.join(venv_dir, "Scripts", "pip")
             python_path = os.path.join(venv_dir, "Scripts", "python")
@@ -57,12 +58,11 @@ def setup_virtual_env(requirements_file: str, virtual_env: bool) -> bool:
 
         # Install requirements
         subprocess.run([pip_path, "install", "-r", requirements_file], check=True, capture_output=True)
-        # Update sys.executable to use venv python
-        sys.executable = python_path
-        return True
+        # Return the venv python path for the caller to use
+        return True, python_path
     except Exception as e:
         print(f"WARNING: Failed to set up virtual environment: {e}", file=sys.stderr)
-        return False
+        return False, sys.executable
 
 
 def load_model_onnx(model_path: str, device: str):
@@ -177,6 +177,10 @@ def main():
     requirements_file = config.get("requirements_file")
     virtual_env = config.get("virtual_env", False)
 
+    # Track actual execution device/provider
+    actual_device = "cpu"
+    actual_provider = ""
+
     # Validate required fields
     if not model_path:
         print("ERROR: model_path is required", file=sys.stderr)
@@ -189,8 +193,10 @@ def main():
         sys.exit(1)
 
     # Set up virtual environment if requested
+    python_executable = sys.executable
     if requirements_file:
-        if not setup_virtual_env(requirements_file, virtual_env):
+        success, python_executable = setup_virtual_env(requirements_file, virtual_env)
+        if not success:
             print("WARNING: Failed to set up virtual environment, continuing with system Python", file=sys.stderr)
 
     # Measure total inference time
@@ -209,9 +215,22 @@ def main():
             else:
                 raise ValueError(f"Cannot auto-detect framework for model: {model_path}")
 
+        # Track actual execution device/provider
+        actual_device = "cpu"
+        actual_provider = ""
+
         # Load model based on framework
         if framework == "onnxruntime":
             session, input_name = load_model_onnx(model_path, device)
+            # Get actual execution provider
+            providers = session.get_providers()
+            actual_provider = providers[0] if providers else "CPUExecutionProvider"
+            if "CUDA" in actual_provider:
+                actual_device = "cuda"
+            elif "CoreML" in actual_provider:
+                actual_device = "mps"
+            else:
+                actual_device = "cpu"
             # Load all input data
             all_input_data = [load_input_data(p) for p in config["input_paths"]]
             # Run inference for each input
@@ -222,6 +241,7 @@ def main():
 
         elif framework == "pytorch":
             model, device_obj = load_model_pytorch(config["model_path"], device)
+            actual_device = str(device_obj)
             all_input_data = [load_input_data(p) for p in config["input_paths"]]
             all_predictions = []
             for input_data in all_input_data:
@@ -230,6 +250,13 @@ def main():
 
         elif framework == "tensorflow":
             model = load_model_tensorflow(config["model_path"])
+            # Check if TensorFlow is using GPU
+            import tensorflow as tf
+            gpus = tf.config.list_physical_devices('GPU')
+            if gpus:
+                actual_device = "cuda"
+            else:
+                actual_device = "cpu"
             all_input_data = [load_input_data(p) for p in config["input_paths"]]
             all_predictions = []
             for input_data in all_input_data:
@@ -258,7 +285,9 @@ def main():
             "predictions": all_predictions,
             "inference_time_ms": int((time.time() - total_start_time) * 1000),
             "input_indices": config.get("input_indices", list(range(len(config.get("input_paths", []))))),
-            "error": None
+            "error": None,
+            "actual_device": actual_device,
+            "actual_provider": actual_provider,
         }
 
         # Save output file
