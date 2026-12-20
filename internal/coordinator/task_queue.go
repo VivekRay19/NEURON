@@ -902,6 +902,77 @@ func (q *TaskQueue) FailAndRequeueTaskToWorker(taskID, leaseID, targetWorkerID, 
 		return snapshot.Status, false
 	}
 
+	// Revalidate the target worker at commit time. The worker may have gone
+	// offline, become full, or lost runtime compatibility between selection
+	// and assignment. If the target is no longer valid, refuse reassignment
+	// so the caller can fall back to standard failure handling.
+	targetWorker, targetOk := q.server.workerRegistry.GetWorker(targetWorkerID)
+	if !targetOk {
+		q.mu.Unlock()
+		log.Warn().
+			Str("task_id", taskID).
+			Str("target_worker", targetWorkerID).
+			Msg("Failover target worker not registered, refusing reassignment")
+		return "", false
+	}
+	targetWorker.mu.RLock()
+	targetStatus := targetWorker.Status
+	targetAvailableSlots := targetWorker.AvailableSlots()
+	targetSupportedTypes := targetWorker.SupportedWorkloadTypes
+	targetRuntimeCaps := targetWorker.RuntimeCapabilities
+	targetWorker.mu.RUnlock()
+
+	if targetStatus != WorkerStatusOnline {
+		q.mu.Unlock()
+		log.Warn().
+			Str("task_id", taskID).
+			Str("target_worker", targetWorkerID).
+			Str("target_status", string(targetStatus)).
+			Msg("Failover target worker not online, refusing reassignment")
+		return "", false
+	}
+
+	if targetAvailableSlots <= 0 {
+		q.mu.Unlock()
+		log.Warn().
+			Str("task_id", taskID).
+			Str("target_worker", targetWorkerID).
+			Msg("Failover target worker has no available slots, refusing reassignment")
+		return "", false
+	}
+
+	// Verify target worker supports the task type
+	targetSupportsTask := false
+	for _, t := range targetSupportedTypes {
+		if t == task.TaskType {
+			targetSupportsTask = true
+			break
+		}
+	}
+	if !targetSupportsTask {
+		// Also check runtime capabilities for the task type
+		for _, rc := range targetRuntimeCaps {
+			for _, st := range rc.SupportedTaskTypes {
+				if st == task.TaskType && rc.Available && rc.Status != "open" {
+					targetSupportsTask = true
+					break
+				}
+			}
+			if targetSupportsTask {
+				break
+			}
+		}
+	}
+	if !targetSupportsTask {
+		q.mu.Unlock()
+		log.Warn().
+			Str("task_id", taskID).
+			Str("target_worker", targetWorkerID).
+			Str("task_type", task.TaskType).
+			Msg("Failover target worker does not support task type, refusing reassignment")
+		return "", false
+	}
+
 	previousLeaseID := task.LeaseID
 	previousWorker := task.AssignedWorker
 	task.LastError = errorMsg

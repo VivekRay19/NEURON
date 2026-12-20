@@ -183,12 +183,16 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 
 - [ ] C++ execution runtime (evaluated only)
 - [ ] WebAssembly plugin isolation (evaluated only)
-- [ ] ML-based runtime selection (future work)
-- [ ] Circuit breakers (future work)
-- [ ] Cross-runtime task migration (future work)
-- [ ] Historical performance tracking (future work)
-- [ ] Dashboard runtime monitoring (future work)
+- [ ] ML-based runtime selection (future work - M24)
+- [ ] Historical performance tracking (future work - M24)
 - [ ] Physical multi-machine validation (not performed)
+- [ ] Real Rust binary execution tests (Cargo not available in dev environment)
+
+### Already Implemented (not future work)
+
+- [x] Circuit breakers (CLOSED/OPEN/HALF_OPEN, observation window, cooldown)
+- [ ] Cross-runtime task migration (coordinator failover with atomic reassignment)
+- [x] Dashboard runtime monitoring (/api/runtimes/telemetry, /api/runtimes/circuit-breakers, /api/recovery-events)
 
 ### Not Claimed
 
@@ -205,10 +209,11 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 |----------|--------------|-------|--------|
 | Architecture | 7 | 7 | âœ… COMPLETE |
 | M22 Stabilization | 10 | 10 | âœ… COMPLETE |
-| Rust Foundation | 13 | 15 | âš ï¸ IN PROGRESS |
-| Recovery & Security | 15 | 16 | âœ… COMPLETE |
+| Rust Foundation | 14 | 15 | âš ï¸ IN PROGRESS (real binary untested) |
+| Recovery & Security | 16 | 16 | âœ… COMPLETE |
+| Failover Lifecycle (Phase 7) | 8 | 8 | âœ… COMPLETE |
 | Documentation | 7 | 7 | âœ… COMPLETE |
-| GitHub Sync | 5 | 5 | âœ… COMPLETE (after push) |
+| GitHub Sync | 5 | 5 | âœ… COMPLETE |
 | Validation | 7 | 8 | âš ï¸ IN PROGRESS (Cargo/race unavailable) |
 
 **Overall M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 Complete)

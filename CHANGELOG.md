@@ -51,10 +51,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed - Milestone 23 Phase 7: Critical Failover Repair
 
 - **Atomic Failover Reassignment** (`internal/coordinator/task_queue.go`): Added `FailAndRequeueTaskToWorker()` — atomic LEASED→QUEUED transition with `AssignedWorker` set to replacement worker, eliminating the intermediate unassigned QUEUED state that made targeted failover impossible
-- **Coordinator-Authoritative Error Classification** (`internal/coordinator/scheduler.go`): `ReportTaskFailure()` now uses `execution.ClassifyError()` for coordinator-determined retry eligibility; worker-supplied `Retryable` is advisory only when no `ErrorCategory` is provided; SECURITY_VIOLATION, INPUT_INVALID, CAPABILITY_MISMATCH, ASSET_INTEGRITY_FAILURE, CANCELLED, RUNTIME_UNAVAILABLE, and INTERNAL_ERROR fail closed
+- **Coordinator-Authoritative Error Classification** (`internal/coordinator/scheduler.go`): `ReportTaskFailure()` always uses `execution.ClassifyError()` for coordinator-determined retry eligibility; worker-supplied `Retryable` is never trusted; SECURITY_VIOLATION, INPUT_INVALID, CAPABILITY_MISMATCH, ASSET_INTEGRITY_FAILURE, CANCELLED, RUNTIME_UNAVAILABLE, and INTERNAL_ERROR fail closed
 - **Genuine Runtime Compatibility** (`internal/coordinator/scheduler.go`): `findCompatibleAlternativeWorkers()` now uses `RuntimeCompatibilityEngine.Evaluate()` for deep compatibility (required runtime ID, availability, circuit breaker status, OS/arch, CPU/memory/GPU, checkpoint) and falls back to enhanced runtime-capability checks for legacy tasks
 - **Circuit Breaker Status Check**: Workers with `RuntimeCapability.Status == "open"` are excluded from failover candidates
 - **Compatibility Engine Fix** (`internal/coordinator/runtime_compatibility.go`): Fixed `Compatible` field never initialized to `true` — `Evaluate()` was always returning incompatible
+
+### Fixed - Milestone 23 Phase 8: Deep Correctness Audit, Failover Hardening, CI and Documentation
+
+- **Task-Specific Compatibility** (`internal/coordinator/scheduler.go`): `findCompatibleAlternativeWorkers()` refactored to accept a task ID and evaluate compatibility against the failed task's own `PortableTaskSpec` metadata, not an arbitrary task sharing the same type
+- **Target Worker Revalidation** (`internal/coordinator/task_queue.go`): `FailAndRequeueTaskToWorker()` revalidates target worker is online, has available slots, and supports the task type before committing reassignment; refuses reassignment if target is offline, full, or incompatible
+- **Coordinator-Authoritative Retry Policy** (`internal/coordinator/scheduler.go`): `ReportTaskFailure()` always uses `execution.ClassifyError()` for retry eligibility; worker-supplied `Retryable` field is never trusted; unknown/malformed error categories fail safely
+- **Deep Runtime Compatibility** (`internal/coordinator/runtime_compatibility.go`): Required runtime check now verifies `Available == true` and circuit breaker `Status != "open"`; memory/disk unknown-handling fails closed when available resources are 0; circuit breaker state checked for all runtimes supporting the task's workload type; `Compatible` field initialized to `true`
+- **Recovery Event Accuracy** (`internal/coordinator/scheduler.go`): `recordRecoveryEvent()` uses nanosecond timestamp + taskID for EventID uniqueness, stores actual error code from classified error, stores runtime ID, logs storage errors at Warn level
+- **Comprehensive Failover Tests** (`tests/unit/failover_test.go`): 17 tests covering full lifecycle, no alternative, budget exhaustion, wrong lease/worker, duplicate reports, security/input fail-closed, target worker offline/full/runtime-unavailable, concurrent reports, and 9 runtime compatibility scenarios including task-independent evaluation
+- **CI Workflow** (`.github/workflows/ci.yml`): GitHub Actions with Go build/vet/test, Go race detector (Linux), TypeScript check + build, Rust fmt/clippy/test/build
+- **Documentation Reconciliation**: README Go version (1.26+), ROADMAP Phase 7, MILESTONE_PROGRESS Phase 7+8, acceptance criteria updated, verification report test counts corrected
 
 ### Fixed - Milestone 22 Stabilization
 

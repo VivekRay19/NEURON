@@ -563,13 +563,16 @@ func TestRetryLimits(t *testing.T) {
 	}
 
 	// Fail task with retryable error (3 retries = max 3 attempts)
+	// ErrorCategory is supplied so the coordinator's authoritative classification
+	// determines retry eligibility (RUNTIME_CRASH is retryable).
 	for attempt := 1; attempt <= 3; attempt++ {
 		failResp, err := coord.Scheduler().ReportTaskFailure(context.Background(), &v1.ReportTaskFailureRequest{
-			WorkerId:     "worker-1",
-			TaskId:       resp.TaskId,
-			LeaseId:      resp.LeaseId,
-			ErrorMessage: "simulated failure",
-			Retryable:    true,
+			WorkerId:        "worker-1",
+			TaskId:          resp.TaskId,
+			LeaseId:         resp.LeaseId,
+			ErrorMessage:    "runtime crashed",
+			ErrorCategory:   "RUNTIME_CRASH",
+			Retryable:       true, // advisory only; coordinator classification is authoritative
 		})
 		if err != nil {
 			t.Fatalf("Failed to report failure: %v", err)

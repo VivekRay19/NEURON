@@ -26,7 +26,7 @@
 | M20 | Distributed 3D Rendering using Blender | ✅ Complete |
 | M21 | Distributed Video Processing using FFmpeg | ✅ Complete |
 | M22 | Distributed AI Computing | ✅ Complete |
-| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | 🟡 In Progress (Phase 4 Complete) |
+| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | 🟡 In Progress (Phase 7 Complete) |
 | M24 | Zero-CLI Desktop Experience | 🟡 Planned |
 
 ---
@@ -603,7 +603,7 @@
 
 ---
 
-### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS (Phase 4 Complete)
+### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS (Phase 7 Complete)
 
 **Objective:** Enable NEURON to use appropriate programming languages for different responsibilities while operating through a unified execution architecture.
 

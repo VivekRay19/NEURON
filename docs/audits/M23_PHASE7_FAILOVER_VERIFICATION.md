@@ -75,11 +75,12 @@ All Go code builds, passes vet, and all unit + integration tests pass. TypeScrip
 
 All tests exercise the real coordinator, worker registry, scheduler, task queue, lease manager, and storage. No fake state manipulation.
 
-### Failover Lifecycle Tests (10)
+### Failover Lifecycle Tests (9)
 
 | Test | Scenario |
 |------|----------|
-| `TestFailoverFullLifecycle` | Worker A fails → coordinator finds compatible Worker B → reassigns → Worker B leases → Worker B completes → Worker A's stale submit rejected |
+| `TestFailoverToCompatibleWorker` | Find compatible alternative worker by task ID |
+| `TestFailoverFullLifecycle` | Worker A fails → Worker B selected → reassigned → Worker B completes → Worker A stale submit rejected |
 | `TestFailoverNoAlternativeWorker` | No compatible alternative → task remains QUEUED for general retry |
 | `TestFailoverRetryBudgetExhausted` | Max attempts reached → task marked FAILED, `WillRetry=false` |
 | `TestFailoverWrongLease` | Wrong lease ID → rejected |
@@ -88,7 +89,16 @@ All tests exercise the real coordinator, worker registry, scheduler, task queue,
 | `TestFailoverRejectsSecurityViolation` | SECURITY_VIOLATION → fail closed, no failover |
 | `TestFailoverRejectsInputInvalid` | INPUT_INVALID → fail closed, no failover |
 
-### Runtime Compatibility Tests (8)
+### Failover Target Worker Revalidation Tests (3)
+
+| Test | Scenario |
+|------|----------|
+| `TestFailoverReplacementGoesOffline` | Target worker goes offline between selection and assignment → reassignment refused |
+| `TestFailoverReplacementBecomesFull` | Target worker has no slots → reassignment refused |
+| `TestFailoverReplacementRuntimeUnavailable` | Target worker's runtime unavailable → reassignment refused |
+| `TestFailoverConcurrentReports` | Duplicate concurrent failure reports → no duplicate reassignment |
+
+### Runtime Compatibility Tests (9)
 
 | Test | Scenario |
 |------|----------|
@@ -98,17 +108,17 @@ All tests exercise the real coordinator, worker registry, scheduler, task queue,
 | `TestWorkerWithUnavailableRuntimeRejected` | Worker with `Available=false` runtime rejected |
 | `TestWorkerWithOpenCircuitBreakerRejected` | Worker with `Status="open"` circuit breaker rejected |
 | `TestOfflineWorkerRejectedForFailover` | Offline worker excluded |
-| `TestWorkerWithoutGPURejected` | Worker without GPU compatible for non-GPU task |
-| `TestWorkerWithoutMemoryRejected` | `PortableTaskSpec` with memory requirements correctly filters workers |
-| `TestRuntimeVersionIncompatibilityRejected` | `PortableTaskSpec` with `required_runtime_id` correctly filters |
+| `TestWorkerWithoutGPURejected` | Worker without GPU rejected for GPU task |
+| `TestWorkerWithoutMemoryRejected` | `PortableTaskSpec` memory requirements correctly filters workers; tasks evaluated independently |
+| `TestRuntimeVersionIncompatibilityRejected` | `required_runtime_id` check verified |
 
-### Preserved Original Tests (3)
+### Preserved Original Tests (6)
 
 | Test | Status |
 |------|--------|
-| `TestFailoverToCompatibleWorker` | PASS (updated to use `rust_vector_sum` task type) |
-| `TestFailoverRejectsIncompatibleWorker` | PASS |
-| `TestFailoverExcludesOfflineWorker` | PASS |
+| `TestFailoverToCompatibleWorker` | PASS (updated to use task ID) |
+| `TestFailoverRejectsIncompatibleWorker` | PASS (updated to use task ID) |
+| `TestFailoverExcludesOfflineWorker` | PASS (updated to use task ID) |
 | `TestRecoveryEventPersisted` | PASS |
 | `TestErrorClassificationSecurityViolation` | PASS |
 | `TestErrorClassificationInputInvalid` | PASS |

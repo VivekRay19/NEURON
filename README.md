@@ -69,7 +69,7 @@ NEURON enables a network of computers to work together as a unified compute fabr
 
 ## Technical Stack
 
-- **Language**: Go 1.23+
+- **Language**: Go 1.26+
 - **RPC**: gRPC with Protocol Buffers
 - **Database**: SQLite (pure Go via `modernc.org/sqlite`)
 - **Logging**: zerolog
@@ -80,7 +80,7 @@ NEURON enables a network of computers to work together as a unified compute fabr
 
 ### Prerequisites
 
-- Go 1.23+
+- Go 1.26+
 - PowerShell 5.1+ or PowerShell 7+
 
 ### Build
@@ -469,7 +469,7 @@ desktop/
 ### Building the Desktop App
 
 **Prerequisites:**
-- Go 1.23+
+- Go 1.26+
 - Node.js 18+ and npm
 - Wails CLI v2.17.2 (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`)
 
@@ -707,7 +707,7 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 | M20 | Distributed 3D Rendering using Blender | âœ… Complete |
 | M21 | Distributed Video Processing using FFmpeg | âœ… Complete |
 | M22 | Distributed AI Computing | âœ… Complete |
-| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | ðŸŸ¡ In Progress (Phase 4 Complete) |
+| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | ðŸŸ¡ In Progress (Phase 7 Complete) |
 | M24 | Zero-CLI Desktop Experience | ðŸŸ¡ Planned |
 
 ### Polyglot Runtime Architecture (M23)

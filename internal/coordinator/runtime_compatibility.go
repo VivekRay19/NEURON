@@ -257,15 +257,18 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 
 		// Check minimum memory
 		if execReq.MinMemoryBytes > 0 {
-			availMem := snapshot.TotalMemoryBytes
-			if snapshot.AvailableMemoryBytes > 0 {
-				availMem = snapshot.AvailableMemoryBytes
-			}
-			if availMem < execReq.MinMemoryBytes {
+			// Use available memory when known; if unknown (0), fail closed
+			// rather than treating unknown as unlimited capacity.
+			if snapshot.AvailableMemoryBytes == 0 {
 				result.Compatible = false
 				result.HardRequirementsMet = false
 				result.FailedRequirements = append(result.FailedRequirements,
-					fmt.Sprintf("insufficient memory: required %d bytes, available %d", execReq.MinMemoryBytes, availMem))
+					fmt.Sprintf("insufficient memory: required %d bytes, available unknown", execReq.MinMemoryBytes))
+			} else if snapshot.AvailableMemoryBytes < execReq.MinMemoryBytes {
+				result.Compatible = false
+				result.HardRequirementsMet = false
+				result.FailedRequirements = append(result.FailedRequirements,
+					fmt.Sprintf("insufficient memory: required %d bytes, available %d", execReq.MinMemoryBytes, snapshot.AvailableMemoryBytes))
 			}
 		}
 
@@ -273,8 +276,26 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 		if execReq.RequiredRuntimeID != "" {
 			runtimeFound := false
 			for _, rc := range snapshot.RuntimeCapabilities {
-				if rc.RuntimeId == execReq.RequiredRuntimeID {
-					runtimeFound = true
+				if rc.RuntimeId != execReq.RequiredRuntimeID {
+					continue
+				}
+				runtimeFound = true
+
+				// Runtime must be available
+				if !rc.Available {
+					result.Compatible = false
+					result.HardRequirementsMet = false
+					result.FailedRequirements = append(result.FailedRequirements,
+						fmt.Sprintf("required runtime %s is not available", execReq.RequiredRuntimeID))
+					break
+				}
+
+				// Circuit breaker must not be open
+				if rc.Status != "" && strings.EqualFold(rc.Status, "open") {
+					result.Compatible = false
+					result.HardRequirementsMet = false
+					result.FailedRequirements = append(result.FailedRequirements,
+						fmt.Sprintf("required runtime %s has circuit breaker open", execReq.RequiredRuntimeID))
 					break
 				}
 			}
@@ -305,6 +326,33 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 				result.HardRequirementsMet = false
 				result.FailedRequirements = append(result.FailedRequirements,
 					fmt.Sprintf("required capability %s not available", reqCap))
+			}
+		}
+
+		// Check circuit breaker state for runtimes supporting the task's workload type.
+		// If any runtime supports the workload but all have open circuit breakers,
+		// the worker cannot execute the task.
+		if taskSpec.WorkloadType != "" && len(snapshot.RuntimeCapabilities) > 0 {
+			hasHealthyRuntime := false
+			for _, rc := range snapshot.RuntimeCapabilities {
+				supportsWorkload := false
+				for _, st := range rc.SupportedTaskTypes {
+					if st == taskSpec.WorkloadType {
+						supportsWorkload = true
+						break
+					}
+				}
+				if supportsWorkload && rc.Available &&
+					(rc.Status == "" || !strings.EqualFold(rc.Status, "open")) {
+					hasHealthyRuntime = true
+					break
+				}
+			}
+			if !hasHealthyRuntime {
+				result.Compatible = false
+				result.HardRequirementsMet = false
+				result.FailedRequirements = append(result.FailedRequirements,
+					fmt.Sprintf("no available runtime with closed circuit breaker for workload type %s", taskSpec.WorkloadType))
 			}
 		}
 
@@ -354,17 +402,20 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 
 		// Disk
 		resourceMatch.DiskRequired = rr.MinDiskBytes
-		availDisk := snapshot.TotalDiskBytes
-		if snapshot.AvailableDiskBytes > 0 {
-			availDisk = snapshot.AvailableDiskBytes
-		}
-		if availDisk >= rr.MinDiskBytes {
-			resourceMatch.DiskSatisfied = true
-			resourceMatch.Details = append(resourceMatch.Details,
-				fmt.Sprintf("Disk: required %d bytes, available %d âœ“", rr.MinDiskBytes, availDisk))
-		} else {
-			resourceMatch.Details = append(resourceMatch.Details,
-				fmt.Sprintf("Disk: required %d bytes, available %d âœ—", rr.MinDiskBytes, availDisk))
+		if rr.MinDiskBytes > 0 {
+			if snapshot.AvailableDiskBytes == 0 {
+				resourceMatch.DiskSatisfied = false
+				resourceMatch.Details = append(resourceMatch.Details,
+					fmt.Sprintf("Disk: required %d bytes, available unknown âœ—", rr.MinDiskBytes))
+			} else if snapshot.AvailableDiskBytes >= rr.MinDiskBytes {
+				resourceMatch.DiskSatisfied = true
+				resourceMatch.Details = append(resourceMatch.Details,
+					fmt.Sprintf("Disk: required %d bytes, available %d âœ“", rr.MinDiskBytes, snapshot.AvailableDiskBytes))
+			} else {
+				resourceMatch.DiskSatisfied = false
+				resourceMatch.Details = append(resourceMatch.Details,
+					fmt.Sprintf("Disk: required %d bytes, available %d âœ—", rr.MinDiskBytes, snapshot.AvailableDiskBytes))
+			}
 		}
 
 		// GPU

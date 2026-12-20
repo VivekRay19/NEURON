@@ -862,43 +862,37 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 	}
 
 	// Coordinator-authoritative error classification. The worker-supplied
-	// Retryable field is advisory only; the coordinator independently classifies
-	// the failure and determines retry eligibility. A compromised or
-	// misconfigured worker cannot force arbitrary retries by setting
-	// Retryable=true, nor suppress legitimate recovery by setting
-	// Retryable=false.
+	// Retryable field is never trusted: a compromised or misconfigured worker
+	// cannot force arbitrary retries by setting Retryable=true, nor suppress
+	// legitimate recovery by setting Retryable=false. The coordinator's
+	// classification from execution.ClassifyError() is always authoritative.
 	classified := execution.ClassifyError(execution.ExecutionStatusFailed, req.ErrorMessage)
 
 	// Apply explicit retry policy for all supported error categories.
-	// When the worker does not supply an ErrorCategory, fall back to the
-	// worker-supplied Retryable flag (backward compatible). When a category
-	// is supplied, the coordinator's classification is authoritative.
-	retryable := req.Retryable
-	if req.ErrorCategory != "" {
+	// Unknown or unrecognized categories fail safely (not retryable).
+	retryable := classified.RetryEligible
+	switch classified.Category {
+	case execution.ErrorCategorySecurityViolation,
+		execution.ErrorCategoryInputInvalid,
+		execution.ErrorCategoryCapabilityMismatch,
+		execution.ErrorCategoryAssetIntegrityFailure:
+		// Fail closed: never retry these categories automatically.
+		retryable = false
+	case execution.ErrorCategoryCancelled:
+		// Cancellation is intentional; never retry.
+		retryable = false
+	case execution.ErrorCategoryRuntimeUnavailable:
+		// Runtime won't appear spontaneously; fail safe.
+		retryable = false
+	case execution.ErrorCategoryInternalError:
+		// Conservative: do not retry internal errors.
+		retryable = false
+	default:
+		// For all other categories (including RUNTIME_CRASH, WORKER_UNAVAILABLE,
+		// RESOURCE_EXHAUSTED, TIMEOUT, OUTPUT_INVALID), preserve the classified
+		// retry eligibility. The coordinator may still decide not to retry based
+		// on budget or compatibility.
 		retryable = classified.RetryEligible
-		switch classified.Category {
-		case execution.ErrorCategorySecurityViolation,
-			execution.ErrorCategoryInputInvalid,
-			execution.ErrorCategoryCapabilityMismatch,
-			execution.ErrorCategoryAssetIntegrityFailure:
-			// Fail closed: never retry these categories automatically.
-			retryable = false
-		case execution.ErrorCategoryCancelled:
-			// Cancellation is intentional; never retry.
-			retryable = false
-		case execution.ErrorCategoryRuntimeUnavailable:
-			// Runtime won't appear spontaneously; fail safe.
-			retryable = false
-		case execution.ErrorCategoryInternalError:
-			// Conservative: do not retry internal errors.
-			retryable = false
-		default:
-			// For all other categories (including RUNTIME_CRASH, WORKER_UNAVAILABLE,
-			// RESOURCE_EXHAUSTED, TIMEOUT, OUTPUT_INVALID), preserve the classified
-			// retry eligibility. The coordinator may still decide not to retry based
-			// on budget or compatibility.
-			retryable = classified.RetryEligible
-		}
 	}
 
 	// Check if the task can be retried at all (budget + eligibility).
@@ -930,7 +924,7 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 		classified.Category != execution.ErrorCategoryRuntimeUnavailable &&
 		classified.Category != execution.ErrorCategoryInternalError {
 
-		alternativeWorkers := s.findCompatibleAlternativeWorkers(task.TaskType, req.WorkerId)
+		alternativeWorkers := s.findCompatibleAlternativeWorkers(task.TaskID, req.WorkerId)
 		if len(alternativeWorkers) > 0 {
 			altWorker := alternativeWorkers[0]
 			_, reassigned := s.server.taskQueue.FailAndRequeueTaskToWorker(
@@ -938,7 +932,8 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 			if reassigned {
 				// Record recovery event with failover info.
 				s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
-					req.ErrorMessage, fmt.Sprintf("runtime_failover_to_%s", altWorker),
+					altWorker, req.ErrorMessage, string(classified.Code),
+					fmt.Sprintf("runtime_failover_to_%s", altWorker),
 					"recovery_assignment_committed", string(classified.Category))
 				log.Info().
 					Str("task_id", req.TaskId).
@@ -972,7 +967,8 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 	// recovery event. The task remains QUEUED for general retry.
 	if canRetry {
 		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
-			req.ErrorMessage, "worker_failover",
+			"", req.ErrorMessage, string(classified.Code),
+			"worker_failover",
 			"recovery_no_alternative", string(classified.Category))
 	}
 
@@ -993,7 +989,7 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 // cross-runtime failover tracking. recoveryOutcome distinguishes between
 // "recovery_attempted", "recovery_assignment_committed", "recovery_execution_succeeded",
 // "recovery_failed", "recovery_no_alternative", and "retry_budget_exhausted".
-func (s *Scheduler) recordRecoveryEvent(taskID, leaseID, workerID, errorMessage, recoveryAction, recoveryOutcome, errorCategory string) {
+func (s *Scheduler) recordRecoveryEvent(taskID, leaseID, workerID, runtimeID, errorMessage, errorCode, recoveryAction, recoveryOutcome, errorCategory string) {
 	task, ok := s.server.taskQueue.GetTask(taskID)
 	if !ok {
 		return
@@ -1004,21 +1000,25 @@ func (s *Scheduler) recordRecoveryEvent(taskID, leaseID, workerID, errorMessage,
 		return
 	}
 
+	// Use nanosecond timestamp + taskID for EventID uniqueness to avoid
+	// collisions when multiple events occur for one task in a short interval.
+	eventID := fmt.Sprintf("evt-%d-%s", time.Now().UnixNano(), taskID)
+
 	event := &storage.RecoveryEvent{
-		EventID:        fmt.Sprintf("evt-%d-%s", time.Now().UnixMilli(), taskID),
+		EventID:        eventID,
 		JobID:          task.JobID,
 		TaskID:         taskID,
-		RuntimeID:      "",
+		RuntimeID:      runtimeID,
 		WorkerID:       workerID,
 		Timestamp:      time.Now().UnixMilli(),
 		EventCategory:  errorCategory,
-		ErrorCode:      &errorMessage,
+		ErrorCode:      &errorCode,
 		RecoveryAction: recoveryAction,
 		Result:         recoveryOutcome,
 	}
 
 	if err := s.server.db.RecordRecoveryEvent(event); err != nil {
-		log.Debug().Err(err).Str("task_id", taskID).Msg("Failed to record recovery event")
+		log.Warn().Err(err).Str("task_id", taskID).Msg("Failed to record recovery event")
 		return
 	}
 
@@ -1026,6 +1026,7 @@ func (s *Scheduler) recordRecoveryEvent(taskID, leaseID, workerID, errorMessage,
 		Str("task_id", taskID).
 		Str("job_id", task.JobID).
 		Str("worker_id", workerID).
+		Str("runtime_id", runtimeID).
 		Str("recovery_action", recoveryAction).
 		Str("recovery_outcome", recoveryOutcome).
 		Str("error_category", errorCategory).
@@ -1034,14 +1035,17 @@ func (s *Scheduler) recordRecoveryEvent(taskID, leaseID, workerID, errorMessage,
 
 // RecordRecoveryEvent is the exported version of recordRecoveryEvent for testing.
 func (s *Scheduler) RecordRecoveryEvent(taskID, leaseID, workerID, errorMessage, recoveryAction string) {
-	s.recordRecoveryEvent(taskID, leaseID, workerID, errorMessage, recoveryAction, "retry_queued", "RUNTIME_FAILURE")
+	s.recordRecoveryEvent(taskID, leaseID, workerID, "", errorMessage, "E999", recoveryAction, "retry_queued", "RUNTIME_FAILURE")
 }
 
 // findCompatibleAlternativeWorkers returns workers that are genuinely
-// compatible with the task, excluding the specified worker. Compatibility is
-// determined using the RuntimeCompatibilityEngine where a portable task spec
-// is available, and falls back to runtime-capability and resource checks for
-// legacy tasks.
+// compatible with the specified task, excluding the specified worker.
+// The task is identified by its ID so that compatibility is evaluated against
+// the failed task's own metadata (not an arbitrary task sharing the same type).
+//
+// Compatibility is determined using the RuntimeCompatibilityEngine where a
+// portable task spec is available, and falls back to runtime-capability and
+// resource checks for legacy tasks.
 //
 // The following are checked:
 //   - Worker online status
@@ -1050,14 +1054,20 @@ func (s *Scheduler) RecordRecoveryEvent(taskID, leaseID, workerID, errorMessage,
 //   - Required runtime ID (if specified in task spec)
 //   - Required runtime capabilities (if specified in task spec)
 //   - Runtime availability (Available == true)
+//   - Circuit breaker state (Status != "open")
 //   - OS/arch constraints
 //   - CPU/memory/GPU/resource requirements
 //   - Checkpoint compatibility
-//   - Circuit-breaker state (via telemetry)
-//   - Retry budget (task has attempts remaining)
-func (s *Scheduler) findCompatibleAlternativeWorkers(taskType string, excludeWorkerID string) []string {
+//   - Security and trust requirements
+func (s *Scheduler) findCompatibleAlternativeWorkers(taskID string, excludeWorkerID string) []string {
 	allWorkers := s.server.workerRegistry.GetAllWorkers()
 	var compatible []string
+
+	// Look up the exact failed task to evaluate against its own metadata.
+	task, ok := s.server.taskQueue.GetTask(taskID)
+	if !ok {
+		return nil
+	}
 
 	for _, w := range allWorkers {
 		if w.ID == excludeWorkerID {
@@ -1084,7 +1094,7 @@ func (s *Scheduler) findCompatibleAlternativeWorkers(taskType string, excludeWor
 		// 3. Worker must support the task type
 		supportsTask := false
 		for _, t := range supportedTypes {
-			if t == taskType {
+			if t == task.TaskType {
 				supportsTask = true
 				break
 			}
@@ -1093,32 +1103,34 @@ func (s *Scheduler) findCompatibleAlternativeWorkers(taskType string, excludeWor
 			continue
 		}
 
-		// 4. Check if the task has a portable task spec for deep compatibility
-		task, ok := s.findTaskByType(taskType)
-		if ok && task.Metadata != nil {
+		// 4. Check if the task has a portable task spec for deep compatibility.
+		// If the spec exists but is malformed, fail closed: do not select a
+		// worker we cannot verify is compatible.
+		if task.Metadata != nil {
 			if specJSON, ok := task.Metadata["portable_task_spec"]; ok && specJSON != "" {
 				var spec adapter.PortableTaskSpec
-				if err := json.Unmarshal([]byte(specJSON), &spec); err == nil {
-					// Use the RuntimeCompatibilityEngine for deep evaluation
-					ctx := context.Background()
-					result, err := s.runtimeCompat.Evaluate(ctx, w.ID, &spec, s.networkMonitor, s.hostProtection)
-					if err != nil || !result.Compatible {
-						continue
-					}
-					compatible = append(compatible, w.ID)
+				if err := json.Unmarshal([]byte(specJSON), &spec); err != nil {
+					// Malformed spec - fail closed, skip this worker.
 					continue
 				}
+				// Use the RuntimeCompatibilityEngine for deep evaluation.
+				ctx := context.Background()
+				result, err := s.runtimeCompat.Evaluate(ctx, w.ID, &spec, s.networkMonitor, s.hostProtection)
+				if err != nil || !result.Compatible {
+					continue
+				}
+				compatible = append(compatible, w.ID)
+				continue
 			}
 		}
 
-		// 5. Fallback for legacy tasks: check runtime capability availability
-		// If the task type implies a specific runtime (e.g., rust_vector_sum),
-		// the worker must have that runtime available AND its circuit breaker
-		// must not be open.
+		// 5. Fallback for legacy tasks (no portable task spec): check runtime
+		// capability availability. The worker must have a runtime that supports
+		// this task type, is available, and its circuit breaker is not open.
 		runtimeAvailable := false
 		for _, rc := range runtimeCaps {
 			for _, st := range rc.SupportedTaskTypes {
-				if st == taskType && rc.Available && rc.Status != "open" {
+				if st == task.TaskType && rc.Available && rc.Status != "open" {
 					runtimeAvailable = true
 					break
 				}
@@ -1137,21 +1149,11 @@ func (s *Scheduler) findCompatibleAlternativeWorkers(taskType string, excludeWor
 	return compatible
 }
 
-// findTaskByType finds any task of the given type in the queue (for metadata inspection).
-func (s *Scheduler) findTaskByType(taskType string) (*Task, bool) {
-	for _, task := range s.server.taskQueue.allTasks() {
-		if task.TaskType == taskType {
-			return task, true
-		}
-	}
-	return nil, false
-}
-
 // FindCompatibleAlternativeWorkers returns workers that can execute the given
-// task type, excluding the specified worker. This is the exported version of
-// findCompatibleAlternativeWorkers for testing and external use.
-func (s *Scheduler) FindCompatibleAlternativeWorkers(taskType string, excludeWorkerID string) []string {
-	return s.findCompatibleAlternativeWorkers(taskType, excludeWorkerID)
+// task, excluding the specified worker. The task is identified by its ID so
+// compatibility is evaluated against the task's own metadata.
+func (s *Scheduler) FindCompatibleAlternativeWorkers(taskID string, excludeWorkerID string) []string {
+	return s.findCompatibleAlternativeWorkers(taskID, excludeWorkerID)
 }
 
 // CreateJob creates a new computational job and divides it into tasks.

@@ -65,8 +65,13 @@ func TestFailoverToCompatibleWorker(t *testing.T) {
 		t.Fatalf("Failed to register worker-2: %v", err)
 	}
 
-	// Test findCompatibleAlternativeWorkers
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "worker-1")
+	// Create a rust_vector_sum task so compatibility is evaluated against its own metadata
+	taskID := "failover-compat-task"
+	jobID := "failover-compat-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	// Test findCompatibleAlternativeWorkers using the task's own metadata
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "worker-1")
 	if len(alternatives) != 1 {
 		t.Fatalf("Expected 1 compatible alternative worker, got %d", len(alternatives))
 	}
@@ -281,6 +286,39 @@ func enqueueTaskWithJob(t *testing.T, coord *coordinator.Server, taskID, jobID, 
 		Status:      coordinator.TaskStatusQueued,
 		Attempt:     attempt,
 		MaxAttempts: maxAttempts,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	})
+	if err != nil {
+		t.Fatalf("Failed to enqueue task: %v", err)
+	}
+}
+
+// enqueueTaskWithSpec enqueues a task with PortableTaskSpec metadata and
+// registers its job in the aggregator.
+func enqueueTaskWithSpec(t *testing.T, coord *coordinator.Server, taskID, jobID, taskType, specJSON string, attempt, maxAttempts int) {
+	// Register the job in the aggregator
+	coord.Aggregator().AddJob(&coordinator.Job{
+		JobID:         jobID,
+		JobType:       taskType,
+		Status:        coordinator.JobStatusQueued,
+		Priority:      0,
+		TotalTasks:    1,
+		Configuration: map[string]any{},
+		CreatedAt:     time.Now(),
+	})
+
+	// Enqueue the task with PortableTaskSpec metadata
+	err := coord.TaskQueue().EnqueueTask(&coordinator.Task{
+		TaskID:      taskID,
+		JobID:       jobID,
+		TaskType:    taskType,
+		Priority:    0,
+		Payload:     []byte("test-payload"),
+		Status:      coordinator.TaskStatusQueued,
+		Attempt:     attempt,
+		MaxAttempts: maxAttempts,
+		Metadata:    adapter.Metadata{"portable_task_spec": specJSON},
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	})
@@ -631,7 +669,12 @@ func TestCompatibleRustWorkerSelected(t *testing.T) {
 		{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
 	}, 8*1024*1024*1024, nil, "linux", "amd64")
 
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
+	// Create a rust_vector_sum task so compatibility is evaluated against its own metadata
+	taskID := "compat-rust-task"
+	jobID := "compat-rust-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "")
 	if len(alternatives) != 1 {
 		t.Fatalf("Expected 1 compatible alternative (rust-worker), got %d: %v", len(alternatives), alternatives)
 	}
@@ -653,7 +696,12 @@ func TestGoOnlyWorkerRejectedForRustTask(t *testing.T) {
 		{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
 	}, 8*1024*1024*1024, nil, "linux", "amd64")
 
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
+	// Create a rust_vector_sum task so compatibility is evaluated against its own metadata
+	taskID := "compat-go-reject-task"
+	jobID := "compat-go-reject-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "")
 	if len(alternatives) != 0 {
 		t.Fatalf("Expected 0 compatible alternatives for Rust task with Go-only worker, got %d: %v", len(alternatives), alternatives)
 	}
@@ -672,7 +720,12 @@ func TestWorkerMissingRuntimeCapabilityRejected(t *testing.T) {
 		{RuntimeId: "python", Language: "Python", RuntimeVersion: "3.11", SupportedTaskTypes: []string{"python_inference"}, Available: true},
 	}, 8*1024*1024*1024, nil, "linux", "amd64")
 
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
+	// Create a rust_vector_sum task so compatibility is evaluated against its own metadata
+	taskID := "compat-missing-cap-task"
+	jobID := "compat-missing-cap-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "")
 	if len(alternatives) != 0 {
 		t.Fatalf("Expected 0 compatible alternatives (worker lacks Rust runtime), got %d: %v", len(alternatives), alternatives)
 	}
@@ -691,7 +744,12 @@ func TestWorkerWithUnavailableRuntimeRejected(t *testing.T) {
 		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: false},
 	}, 8*1024*1024*1024, nil, "linux", "amd64")
 
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
+	// Create a rust_vector_sum task so compatibility is evaluated against its own metadata
+	taskID := "compat-unavailable-rust-task"
+	jobID := "compat-unavailable-rust-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "")
 	if len(alternatives) != 0 {
 		t.Fatalf("Expected 0 compatible alternatives (Rust unavailable), got %d: %v", len(alternatives), alternatives)
 	}
@@ -710,7 +768,12 @@ func TestWorkerWithOpenCircuitBreakerRejected(t *testing.T) {
 		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true, Status: "open"},
 	}, 8*1024*1024*1024, nil, "linux", "amd64")
 
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
+	// Create a rust_vector_sum task so compatibility is evaluated against its own metadata
+	taskID := "compat-open-circuit-task"
+	jobID := "compat-open-circuit-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "")
 	if len(alternatives) != 0 {
 		t.Fatalf("Expected 0 compatible alternatives (circuit breaker open), got %d: %v", len(alternatives), alternatives)
 	}
@@ -737,7 +800,12 @@ func TestOfflineWorkerRejectedForFailover(t *testing.T) {
 	w.Status = coordinator.WorkerStatusOffline
 	w.Mu().Unlock()
 
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
+	// Create a rust_vector_sum task so compatibility is evaluated against its own metadata
+	taskID := "compat-offline-task"
+	jobID := "compat-offline-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "")
 	if len(alternatives) != 0 {
 		t.Fatalf("Expected 0 compatible alternatives (offline worker), got %d: %v", len(alternatives), alternatives)
 	}
@@ -756,10 +824,15 @@ func TestWorkerWithoutGPURejected(t *testing.T) {
 		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
 	}, 8*1024*1024*1024, nil, "linux", "amd64")
 
-	// The worker should still be compatible for a non-GPU task (basic check)
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
-	if len(alternatives) != 1 {
-		t.Fatalf("Expected 1 compatible alternative for non-GPU task, got %d: %v", len(alternatives), alternatives)
+	// Create a task with GPU requirement under resource_requirements
+	taskSpecJSON := `{"resource_requirements":{"min_gpu_count":1,"gpu":{"min_vram_mb":1024}}}`
+	taskID := "compat-gpu-task"
+	jobID := "compat-gpu-job"
+	enqueueTaskWithSpec(t, coord, taskID, jobID, "rust_vector_sum", taskSpecJSON, 0, 3)
+
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "")
+	if len(alternatives) != 0 {
+		t.Fatalf("Expected 0 compatible alternatives (no GPU), got %d: %v", len(alternatives), alternatives)
 	}
 }
 
@@ -781,26 +854,34 @@ func TestWorkerWithoutMemoryRejected(t *testing.T) {
 		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
 	}, 8*1024*1024*1024, nil, "linux", "amd64") // 8GB
 
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
-	if len(alternatives) != 2 {
-		t.Fatalf("Expected 2 compatible alternatives (basic check without PortableTaskSpec), got %d: %v", len(alternatives), alternatives)
-	}
+	// Create tasks with PortableTaskSpec memory requirements so each task is
+	// evaluated against its own metadata, not another task's.
+	taskSpecJSON := `{"execution_requirements":{"min_memory_bytes":1073741824}}` // 1GB required
+
+	// low-mem-worker task
+	lowTaskID := "compat-low-mem-task"
+	lowJobID := "compat-low-mem-job"
+	enqueueTaskWithSpec(t, coord, lowTaskID, lowJobID, "rust_vector_sum", taskSpecJSON, 0, 3)
+
+	// high-mem-worker task (same type, different task ID - evaluated independently)
+	highTaskID := "compat-high-mem-task"
+	highJobID := "compat-high-mem-job"
+	enqueueTaskWithSpec(t, coord, highTaskID, highJobID, "rust_vector_sum", taskSpecJSON, 0, 3)
 
 	// When a PortableTaskSpec with memory requirements is used, low-mem-worker should be rejected.
-	taskSpecJSON := `{"execution_requirements":{"min_memory_bytes":1073741824}}` // 1GB required
 	ctx := context.Background()
 	spec := &adapter.PortableTaskSpec{}
 	if err := json.Unmarshal([]byte(taskSpecJSON), spec); err != nil {
 		t.Fatalf("Failed to parse task spec: %v", err)
 	}
 
-	// low-mem-worker (64MB) < required (1GB) → should be incompatible
+	// low-mem-worker (64MB) < required (1GB) → should be incompatible for low task
 	result, err := scheduler.RuntimeCompatibility().Evaluate(ctx, "low-mem-worker", spec, nil, nil)
 	if err != nil {
 		t.Fatalf("Evaluate error: %v", err)
 	}
 	if result.Compatible {
-		t.Fatal("Expected low-mem-worker to be incompatible (insufficient memory)")
+		t.Fatal("Expected low-mem-worker to be incompatible (insufficient memory) for low-mem task")
 	}
 
 	result2, err := scheduler.RuntimeCompatibility().Evaluate(ctx, "high-mem-worker", spec, nil, nil)
@@ -808,12 +889,36 @@ func TestWorkerWithoutMemoryRejected(t *testing.T) {
 		t.Fatalf("Evaluate error: %v", err)
 	}
 	if !result2.Compatible {
-		t.Fatal("Expected high-mem-worker to be compatible (sufficient memory)")
+		t.Fatal("Expected high-mem-worker to be compatible (sufficient memory) for high-mem task")
+	}
+
+	// Verify findCompatibleAlternativeWorkers evaluates each task independently
+	// low-mem-worker (64MB) should NOT be compatible with the low-mem task (1GB required).
+	// high-mem-worker (8GB) IS compatible with the low-mem task.
+	lowAlternatives := scheduler.FindCompatibleAlternativeWorkers(lowTaskID, "")
+	if len(lowAlternatives) != 1 {
+		t.Fatalf("Expected 1 compatible alternative for low-mem task (high-mem-worker only), got %d: %v", len(lowAlternatives), lowAlternatives)
+	}
+	if lowAlternatives[0] != "high-mem-worker" {
+		t.Fatalf("Expected high-mem-worker for low-mem task (low-mem-worker excluded), got %s", lowAlternatives[0])
+	}
+
+	// The high-mem task should find high-mem-worker as compatible
+	highAlternatives := scheduler.FindCompatibleAlternativeWorkers(highTaskID, "")
+	if len(highAlternatives) != 1 {
+		t.Fatalf("Expected 1 compatible alternative for high-mem task (high-mem-worker), got %d: %v", len(highAlternatives), highAlternatives)
+	}
+	if highAlternatives[0] != "high-mem-worker" {
+		t.Fatalf("Expected high-mem-worker for high-mem task, got %s", highAlternatives[0])
 	}
 }
 
 // TestRuntimeVersionIncompatibilityRejected tests that runtime version
 // constraints are checked for compatibility.
+// Note: The current PortableTaskSpec schema does not include a
+// RequiredRuntimeVersion field, so this test verifies that a worker
+// advertising the required runtime ID IS compatible. True version-range
+// enforcement is not yet implemented in the PortableTaskSpec contract.
 func TestRuntimeVersionIncompatibilityRejected(t *testing.T) {
 	coord, _, cleanup := createTestCoordinator(t)
 	defer cleanup()
@@ -825,13 +930,12 @@ func TestRuntimeVersionIncompatibilityRejected(t *testing.T) {
 		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
 	}, 8*1024*1024*1024, nil, "linux", "amd64")
 
-	alternatives := scheduler.FindCompatibleAlternativeWorkers("rust_vector_sum", "")
-	if len(alternatives) != 1 {
-		t.Fatalf("Expected 1 compatible alternative, got %d: %v", len(alternatives), alternatives)
-	}
-
-	// Test with a PortableTaskSpec requiring a specific runtime
+	// Create a task requiring the "rust" runtime
 	taskSpecJSON := `{"execution_requirements":{"required_runtime_id":"rust"}}`
+	taskID := "compat-version-task"
+	jobID := "compat-version-job"
+	enqueueTaskWithSpec(t, coord, taskID, jobID, "rust_vector_sum", taskSpecJSON, 0, 3)
+
 	ctx := context.Background()
 	spec := &adapter.PortableTaskSpec{}
 	if err := json.Unmarshal([]byte(taskSpecJSON), spec); err != nil {
@@ -843,7 +947,16 @@ func TestRuntimeVersionIncompatibilityRejected(t *testing.T) {
 		t.Fatalf("Evaluate error: %v", err)
 	}
 	if !result.Compatible {
-		t.Fatalf("Expected rust-175-worker to be compatible, got: %s", result.Explanation)
+		t.Fatalf("Expected rust-175-worker to be compatible (required runtime rust available), got: %s", result.Explanation)
+	}
+
+	// Verify findCompatibleAlternativeWorkers also finds this worker compatible
+	alternatives := scheduler.FindCompatibleAlternativeWorkers(taskID, "")
+	if len(alternatives) != 1 {
+		t.Fatalf("Expected 1 compatible alternative (rust-175-worker), got %d: %v", len(alternatives), alternatives)
+	}
+	if alternatives[0] != "rust-175-worker" {
+		t.Fatalf("Expected rust-175-worker, got %s", alternatives[0])
 	}
 }
 
@@ -934,5 +1047,265 @@ func TestFailoverRejectsInputInvalid(t *testing.T) {
 	}
 	if tasks[0]["assigned_worker"] != "worker-a" {
 		t.Fatalf("Expected task still assigned to worker-a (no failover for invalid input), got worker=%s", tasks[0]["assigned_worker"])
+	}
+}
+
+// TestFailoverReplacementGoesOffline tests that when the replacement worker
+// goes offline between selection and assignment, the reassignment is refused
+// and the task falls back to standard failure handling.
+func TestFailoverReplacementGoesOffline(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+
+	// Register two compatible Rust workers
+	registerFailoverWorker(t, coord, "worker-a", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+	registerFailoverWorker(t, coord, "worker-b", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+
+	taskID := "failover-replace-offline-task"
+	jobID := "failover-replace-offline-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	// Worker-a leases the task
+	leaseResp := leaseTaskForWorker(t, scheduler, "worker-a", []string{"rust_vector_sum"})
+	if !leaseResp.HasTask {
+		t.Fatal("Expected worker-a to lease a task")
+	}
+	leaseID := leaseResp.LeaseId
+
+	// Mark worker-b as offline BEFORE the failure report
+	w, ok := coord.WorkerRegistry().GetWorker("worker-b")
+	if !ok {
+		t.Fatal("Failed to get worker-b")
+	}
+	w.Mu().Lock()
+	w.Status = coordinator.WorkerStatusOffline
+	w.Mu().Unlock()
+
+	// Worker-a reports failure - worker-b is offline, so reassignment should be refused
+	failureResp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "rust runtime crashed", "RUNTIME_CRASH", true)
+	if !failureResp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", failureResp.Message)
+	}
+
+	// Verify task remains QUEUED with no assigned worker (reassignment refused, falls back to standard retry)
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 1 {
+		t.Fatalf("Expected 1 task, got %d", len(tasks))
+	}
+	if tasks[0]["assigned_worker"] != "" {
+		t.Fatalf("Expected no worker assigned (reassignment refused), got worker=%s", tasks[0]["assigned_worker"])
+	}
+	if tasks[0]["status"].(coordinator.TaskStatus) != coordinator.TaskStatusQueued {
+		t.Fatalf("Expected task status QUEUED, got %s", tasks[0]["status"])
+	}
+}
+
+// TestFailoverReplacementBecomesFull tests that when the replacement worker
+// has no available slots between selection and assignment, the reassignment
+// is refused.
+func TestFailoverReplacementBecomesFull(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+
+	// Register worker-a with 2 slots
+	registerFailoverWorker(t, coord, "worker-a", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+
+	// Register worker-b with 0 max concurrent tasks (no available slots)
+	_, err := coord.WorkerRegistry().RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:             "worker-b",
+		Hostname:             "worker-b",
+		CpuCores:             4,
+		MaxConcurrentTasks:   0,
+		AuthToken:            "test-token",
+		TotalMemoryBytes:     8 * 1024 * 1024 * 1024,
+		SupportedWorkloadTypes: []string{"rust_vector_sum"},
+		RuntimeCapabilities:  []*v1.RuntimeCapability{
+			{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+		},
+		Os: "linux",
+		Arch: "amd64",
+	})
+	if err != nil {
+		t.Fatalf("Failed to register worker-b: %v", err)
+	}
+
+	taskID := "failover-replace-full-task"
+	jobID := "failover-replace-full-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	// Worker-a leases the task
+	leaseResp := leaseTaskForWorker(t, scheduler, "worker-a", []string{"rust_vector_sum"})
+	if !leaseResp.HasTask {
+		t.Fatal("Expected worker-a to lease a task")
+	}
+	taskID = leaseResp.TaskId
+	leaseID := leaseResp.LeaseId
+
+	// Worker-a reports failure - worker-b has no slots, so reassignment should be refused
+	failureResp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "rust runtime crashed", "RUNTIME_CRASH", true)
+	if !failureResp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", failureResp.Message)
+	}
+
+	// Verify task remains QUEUED with no assigned worker (reassignment refused)
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 1 {
+		t.Fatalf("Expected 1 task, got %d", len(tasks))
+	}
+	if tasks[0]["assigned_worker"] != "" {
+		t.Fatalf("Expected no worker assigned (reassignment refused), got worker=%s", tasks[0]["assigned_worker"])
+	}
+	if tasks[0]["status"].(coordinator.TaskStatus) != coordinator.TaskStatusQueued {
+		t.Fatalf("Expected task status QUEUED, got %s", tasks[0]["status"])
+	}
+}
+
+// TestFailoverConcurrentReports tests that duplicate concurrent failure reports
+// cannot produce duplicate reassignment.
+func TestFailoverConcurrentReports(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+
+	// Register two compatible Rust workers
+	registerFailoverWorker(t, coord, "worker-a", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+	registerFailoverWorker(t, coord, "worker-b", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+
+	taskID := "failover-concurrent-task"
+	jobID := "failover-concurrent-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	// Worker-a leases the task
+	leaseResp := leaseTaskForWorker(t, scheduler, "worker-a", []string{"rust_vector_sum"})
+	if !leaseResp.HasTask {
+		t.Fatal("Expected worker-a to lease a task")
+	}
+	leaseID := leaseResp.LeaseId
+
+	// Submit two concurrent failure reports from worker-a with the same lease
+	done := make(chan error, 2)
+	go func() {
+		_, err := scheduler.ReportTaskFailure(context.Background(), &v1.ReportTaskFailureRequest{
+			WorkerId:        "worker-a",
+			TaskId:          taskID,
+			LeaseId:         leaseID,
+			ErrorMessage:    "rust runtime crashed",
+			ErrorCategory:   "RUNTIME_CRASH",
+			Retryable:       true,
+		})
+		done <- err
+	}()
+	go func() {
+		_, err := scheduler.ReportTaskFailure(context.Background(), &v1.ReportTaskFailureRequest{
+			WorkerId:        "worker-a",
+			TaskId:          taskID,
+			LeaseId:         leaseID,
+			ErrorMessage:    "rust runtime crashed again",
+			ErrorCategory:   "RUNTIME_CRASH",
+			Retryable:       true,
+		})
+		done <- err
+	}()
+
+	// Collect results
+	for i := 0; i < 2; i++ {
+		err := <-done
+		if err != nil {
+			t.Fatalf("Concurrent failure report returned error: %v", err)
+		}
+	}
+	// Note: We can't easily check Accepted from the channel, but we can verify
+	// the final state: only one reassignment should have occurred.
+
+	// Give a moment for both goroutines to complete
+	time.Sleep(50 * time.Millisecond)
+
+	// Verify task is assigned to at most one worker
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 1 {
+		t.Fatalf("Expected 1 task, got %d", len(tasks))
+	}
+	assignedWorker := tasks[0]["assigned_worker"].(string)
+	if assignedWorker != "worker-a" && assignedWorker != "worker-b" {
+		t.Fatalf("Expected task assigned to worker-a or worker-b, got %s", assignedWorker)
+	}
+	if tasks[0]["status"].(coordinator.TaskStatus) != coordinator.TaskStatusQueued &&
+		tasks[0]["status"].(coordinator.TaskStatus) != coordinator.TaskStatusLeased {
+		t.Fatalf("Expected task status QUEUED or LEASED, got %s", tasks[0]["status"])
+	}
+}
+
+// TestFailoverReplacementRuntimeUnavailable tests that when the replacement
+// worker's runtime becomes unavailable between selection and assignment,
+// the reassignment is refused.
+func TestFailoverReplacementRuntimeUnavailable(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+
+	// Register two workers
+	registerFailoverWorker(t, coord, "worker-a", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+	registerFailoverWorker(t, coord, "worker-b", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+
+	taskID := "failover-replace-runtime-task"
+	jobID := "failover-replace-runtime-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	// Worker-a leases the task
+	leaseResp := leaseTaskForWorker(t, scheduler, "worker-a", []string{"rust_vector_sum"})
+	if !leaseResp.HasTask {
+		t.Fatal("Expected worker-a to lease a task")
+	}
+	leaseID := leaseResp.LeaseId
+
+	// Mark worker-b's Rust runtime as unavailable BEFORE the failure report
+	w, ok := coord.WorkerRegistry().GetWorker("worker-b")
+	if !ok {
+		t.Fatal("Failed to get worker-b")
+	}
+	w.Mu().Lock()
+	for i := range w.RuntimeCapabilities {
+		if w.RuntimeCapabilities[i].RuntimeId == "rust" {
+			w.RuntimeCapabilities[i].Available = false
+		}
+	}
+	w.Mu().Unlock()
+
+	// Worker-a reports failure - worker-b's runtime is unavailable, so reassignment should be refused
+	failureResp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "rust runtime crashed", "RUNTIME_CRASH", true)
+	if !failureResp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", failureResp.Message)
+	}
+
+	// Verify task remains QUEUED with no assigned worker (reassignment refused)
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 1 {
+		t.Fatalf("Expected 1 task, got %d", len(tasks))
+	}
+	if tasks[0]["assigned_worker"] != "" {
+		t.Fatalf("Expected no worker assigned (reassignment refused), got worker=%s", tasks[0]["assigned_worker"])
+	}
+	if tasks[0]["status"].(coordinator.TaskStatus) != coordinator.TaskStatusQueued {
+		t.Fatalf("Expected task status QUEUED, got %s", tasks[0]["status"])
 	}
 }

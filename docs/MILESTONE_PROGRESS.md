@@ -1298,6 +1298,94 @@ New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -P
 
 ---
 
+## M23 Phase 7: Critical Failover Repair and End-to-End Verification (2026-12-20)
+
+### Completed Work
+- **Atomic Failover Reassignment**: Added `FailAndRequeueTaskToWorker()` — atomic LEASED→QUEUED transition with `AssignedWorker` set to replacement worker, eliminating the intermediate unassigned QUEUED state
+- **Target Worker Revalidation**: `FailAndRequeueTaskToWorker` revalidates target worker is online, has capacity, and supports task type before committing reassignment
+- **Coordinator-Authoritative Error Classification**: `ReportTaskFailure` uses `execution.ClassifyError()` as always authoritative; worker-supplied `Retryable` is never trusted
+- **Task-Specific Compatibility**: `findCompatibleAlternativeWorkers` now takes a task ID and evaluates against the failed task's own metadata (not an arbitrary task sharing the same type)
+- **Deep Runtime Compatibility**: `RuntimeCompatibilityEngine.Evaluate()` now checks runtime availability, circuit breaker state (`Status != "open"`), memory unknown-handling (fail closed when `AvailableMemoryBytes == 0`), disk unknown-handling
+- **Compatibility Engine Fix**: `Compatible` field initialized to `true` (was defaulting to `false`)
+- **Recovery Event Accuracy**: `recordRecoveryEvent` now uses nanosecond timestamp + taskID for EventID uniqueness, stores actual error code from classified error, stores runtime ID, logs storage errors at Warn level
+
+### Files Created/Modified
+- `internal/coordinator/scheduler.go` — Coordinator-authoritative retry policy, task-specific compatibility, recovery event accuracy
+- `internal/coordinator/task_queue.go` — `FailAndRequeueTaskToWorker` with target worker revalidation
+- `internal/coordinator/runtime_compatibility.go` — Runtime availability, circuit breaker, memory/disk unknown-handling
+- `tests/unit/failover_test.go` — 17 failover tests (10 lifecycle + 7 compatibility + concurrent reports + replacement offline/full/runtime-unavailable)
+- `tests/unit/coordinator_test.go` — Updated `TestRetryLimits` for coordinator-authoritative classification
+- `docs/audits/M23_PHASE7_FAILOVER_VERIFICATION.md` — Phase 7 verification report
+
+### Tests
+- `TestFailoverFullLifecycle` — Complete end-to-end: Worker A fails → Worker B selected → reassigned → Worker B completes → Worker A stale submit rejected
+- `TestFailoverNoAlternativeWorker` — No compatible alternative → task stays QUEUED
+- `TestFailoverRetryBudgetExhausted` — Max attempts → task FAILED, WillRetry=false
+- `TestFailoverWrongLease/Worker/Duplicate` — Invalid failure reports rejected
+- `TestFailoverRejectsSecurityViolation/InputInvalid` — Fail closed, no failover
+- `TestCompatibleRustWorkerSelected` / `TestGoOnlyWorkerRejectedForRustTask` / `TestWorkerMissingRuntimeCapabilityRejected` / `TestWorkerWithUnavailableRuntimeRejected` / `TestWorkerWithOpenCircuitBreakerRejected` / `TestOfflineWorkerRejectedForFailover` — Compatibility scenarios
+- `TestWorkerWithoutMemoryRejected` / `TestWorkerWithoutGPURejected` — Resource requirement checks
+- `TestRuntimeVersionIncompatibilityRejected` — Required runtime ID check
+- `TestFailoverReplacementGoesOffline` / `TestFailoverReplacementBecomesFull` / `TestFailoverReplacementRuntimeUnavailable` — Target worker revalidation
+- `TestFailoverConcurrentReports` — Concurrent duplicate failure reports
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Race detection: SKIPPED (no 64-bit GCC on Windows)
+- Rust compilation: NOT VERIFIED (Cargo not available in dev environment)
+
+### Not Completed (M23 Phase 7 Excludes):
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work - M24)
+- Physical multi-machine validation (not performed)
+- Real Rust binary execution tests (Cargo not available in dev environment)
+
+### Honest Limitations:
+- M23 is IN PROGRESS, not complete
+- Rust runtime requires Cargo to build; not tested with real binary
+- Physical multi-machine validation NOT performed
+
+---
+
+## M23 Phase 8: Deep Correctness Audit, Failover Hardening, CI and Documentation Reconciliation (2026-12-20)
+
+### Completed Work
+- **GitHub Actions CI workflow**: `.github/workflows/ci.yml` with Go build/vet/test, Go race detector (Linux), TypeScript check + build, Rust fmt/clippy/test/build
+- **Documentation reconciliation**: README Go version (1.26+), ROADMAP Phase 7, MILESTONE_PROGRESS Phase 7+8, acceptance criteria updated, verification report test counts corrected, CHANGELOG Phase 8 entries
+
+### Files Created/Modified
+- `.github/workflows/ci.yml` — CI workflow
+- `README.md` — Go version updated to 1.26+
+- `docs/ROADMAP.md` — M23 Phase 7 status
+- `docs/MILESTONE_PROGRESS.md` — Phase 7 and Phase 8 records
+- `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` — Stale statements corrected
+- `docs/audits/M23_PHASE7_FAILOVER_VERIFICATION.md` — Test counts corrected
+- `docs/audits/M23_PHASE4_VERIFICATION_REPORT.md` — Phase 4 defect notes
+- `CHANGELOG.md` — Phase 8 entries
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+
+### Not Completed (M23 Phase 8 Excludes):
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work - M24)
+- Physical multi-machine validation (not performed)
+- Real Rust binary execution tests (Cargo not available in dev environment)
+
+### Honest Limitations:
+- M23 is IN PROGRESS, not complete
+- Rust runtime requires Cargo to build; not tested with real binary
+- Physical multi-machine validation NOT performed
+- CI workflow not yet executed on GitHub (workflow file created, awaiting push)
+
+---
+
 *This document is updated automatically as milestones are completed.*
 
 
