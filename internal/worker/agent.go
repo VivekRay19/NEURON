@@ -1014,19 +1014,24 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 		cb := a.circuitBreakers.GetOrCreate(runtimeID, 3, time.Minute, 30*time.Second, 1)
 
 		if !cb.CanExecute() {
+			cbInfo := cb.GetInfo()
 			log.Warn().
 				Str("task_id", resp.TaskId).
 				Str("runtime", runtimeID).
-				Str("circuit_state", cb.State().String()).
+				Str("circuit_state", cbInfo.State).
+				Str("cooldown_remaining", cbInfo.CooldownRemaining).
 				Msg("Circuit breaker open - rejecting task for this runtime")
+			// Report as retryable so the coordinator can reassign to another
+			// compatible worker. An open circuit is temporary runtime
+			// unavailability, not a permanent task failure.
 			client, clientErr := a.getClient()
 			if clientErr == nil {
 				_, _ = client.ReportTaskFailure(a.authContext(ctx), &v1.ReportTaskFailureRequest{
 					WorkerId:     a.config.WorkerID,
 					TaskId:       resp.TaskId,
 					LeaseId:      resp.LeaseId,
-					ErrorMessage: fmt.Sprintf("circuit breaker open for runtime %s", runtimeID),
-					Retryable:    false,
+					ErrorMessage: fmt.Sprintf("circuit breaker open for runtime %s (cooldown: %s)", runtimeID, cbInfo.CooldownRemaining),
+					Retryable:    true,
 				})
 			}
 			return
@@ -1047,6 +1052,17 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 			if classified != nil && !classified.IsSecurityViolation() && classified.Category != execution.ErrorCategoryInputInvalid {
 				cb.RecordFailure()
 			}
+
+			// Record performance telemetry for failed execution
+			a.performanceTracker.Record(&RuntimePerformanceMetric{
+				RuntimeID:     runtimeID,
+				TaskType:      execReq.TaskType,
+				DurationMs:    executionTime,
+				Success:       false,
+				WorkerID:      a.config.WorkerID,
+				Timestamp:     time.Now(),
+				ErrorCategory: string(classified.Category),
+			})
 
 			if execErr != nil {
 				if errors.Is(execErr, context.Canceled) {
@@ -1099,6 +1115,16 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 
 		// Record success in circuit breaker
 		cb.RecordSuccess()
+
+		// Record performance telemetry for successful execution
+		a.performanceTracker.Record(&RuntimePerformanceMetric{
+			RuntimeID:     runtimeID,
+			TaskType:      execReq.TaskType,
+			DurationMs:    executionTime,
+			Success:       true,
+			WorkerID:      a.config.WorkerID,
+			Timestamp:     time.Now(),
+		})
 
 		// Upload output artifacts if any
 		var outputArtifactRefs []*v1.OutputArtifactReference
