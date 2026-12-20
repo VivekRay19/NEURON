@@ -1106,6 +1106,110 @@ New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Pr
 
 ---
 
+### Phase 3: Runtime Reliability & Production Monitoring - IN PROGRESS (2026-12-20)
+
+**Task 23.16: Go-Rust Protocol Compatibility Fix** ✅ COMPLETE
+- Fixed field name mismatch: Go `json:"version"` → `json:"protocol_version"` to match Rust serde attributes
+- Fixed response field names: `json:"version"` → `json:"protocol_version"`
+- Added strict task ID validation in addition to request ID validation
+- Protocol version validated on both request and response
+- Health check validates runtime identity, version, and protocol version
+- **Files**: `internal/execution/rust_executor.go`
+
+**Task 23.17: Deadlock-Free Process Communication** ✅ COMPLETE
+- Replaced sequential stdout/stderr reading with concurrent goroutine-based draining
+- Prevents pipe deadlock when child writes to both stdout and stderr
+- Bounded output capture (10 MB response, 64 KB stderr)
+- Request size validated before process execution
+- Process terminated on cancellation, timeout, or output limit exceeded
+- All goroutines guaranteed to terminate
+- Windows-compatible process handling
+- **Files**: `internal/execution/rust_executor.go`
+
+**Task 23.18: Rust Input/Output Boundary Enforcement** ✅ COMPLETE
+- Bounded input reader uses `take()` to enforce MAX_REQUEST_BYTES during reading
+- Response size checked before serialization and writing
+- No partial JSON output that could be interpreted as valid protocol message
+- Structured size-limit failure returned when output exceeds limit
+- Input size limits (1M values max), finite number validation preserved
+- **Files**: `runtimes/rust/src/main.rs`
+
+**Task 23.19: Circuit Breaker Observation Window** ✅ COMPLETE
+- Time-windowed failure tracking: only failures within observationWindow count
+- Expired failures evicted so they don't accumulate indefinitely
+- FailureCount() returns only in-window failures
+- CooldownRemaining() reports remaining cooldown time
+- Thread-safe concurrent access verified
+- Invalid input, cancellation, security violations excluded from failure counting
+- **Files**: `internal/execution/circuit_breaker.go`, `tests/unit/circuit_breaker_test.go`
+
+**Task 23.20: Circuit Breaker Retry Semantics** ✅ COMPLETE
+- OPEN circuit now reports `Retryable: true` so coordinator can reassign to compatible worker
+- Distinguishes temporary runtime unavailability from permanent task failure
+- Security violations remain non-retryable (fail closed)
+- Coordinator-level task reassignment works through existing retry/requeue mechanism
+- **Files**: `internal/worker/agent.go`
+
+**Task 23.21: Runtime Telemetry & Recovery Persistence** ✅ COMPLETE
+- SQLite `runtime_telemetry` table with migration
+- SQLite `recovery_events` table with migration
+- `UpsertRuntimeTelemetry`, `GetRuntimeTelemetry` methods
+- `RecordRecoveryEvent`, `GetRecoveryEvents`, `CleanupOldRecoveryEvents` methods
+- Retention policies prevent unbounded growth
+- **Files**: `internal/storage/sqlite.go`, `tests/unit/storage_telemetry_test.go`
+
+**Task 23.22: Dashboard Runtime Monitoring API** ✅ COMPLETE
+- `/api/runtimes/telemetry` endpoint - real runtime telemetry from storage
+- `/api/runtimes/circuit-breakers` endpoint - circuit breaker states
+- `/api/recovery-events` endpoint - persisted recovery history with pagination
+- Handler has storage.DB access for querying telemetry and events
+- **Files**: `internal/dashboard/http.go`, `cmd/coordinator/main.go`
+
+**Task 23.23: Performance Tracking Integration** ✅ COMPLETE
+- `PerformanceTracker.Record()` connected to actual successful executions
+- `PerformanceTracker.Record()` connected to actual failed executions
+- Records runtime ID, workload type, duration, success/failure, worker ID, error category
+- Selection reasons recorded via `RuntimeSelectionRecord`
+- **Files**: `internal/worker/agent.go`
+
+**Task 23.24: Dashboard Frontend Updates** ✅ COMPLETE
+- Recovery events fetched from `/api/recovery-events` API
+- Recovery timeline displays real persisted events
+- Loading, empty, and error states handled
+- TypeScript types synchronized with backend structures
+- **Files**: `desktop/frontend/src/pages/Runtimes.tsx`
+
+**Task 23.25: Comprehensive Test Suite** ✅ COMPLETE
+- Circuit breaker: observation window, expiry, concurrent access, GetInfo
+- Storage telemetry: upsert, retrieval, pagination, cleanup
+- Rust executor: protocol validation, boundary values, negative numbers
+- Existing workload regression: all tests pass
+- **Files**: `tests/unit/circuit_breaker_test.go`, `tests/unit/storage_telemetry_test.go`, `tests/unit/rust_integration_test.go`
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Wails production build: PASS
+- Rust compilation: NOT VERIFIED (Cargo not available in dev environment)
+
+### Not Completed (M23 Phase 3 Excludes):
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work - M24)
+- Cross-runtime task failover at coordinator level (basic retry works, intelligent selection future)
+- Physical multi-machine validation (not performed)
+- Real Rust binary execution tests (Cargo not available in dev environment)
+
+### Honest Limitations:
+- M23 is IN PROGRESS, not complete
+- Rust runtime requires Cargo to build; not tested with real binary
+- Physical multi-machine validation NOT performed
+- Recovery events require worker-to-coordinator reporting to populate (API exists, events recorded via storage)
+- Dashboard circuit breaker state inferred from worker telemetry, not live circuit breaker registry
+
+---
+
 *This document is updated automatically as milestones are completed.*
 
 

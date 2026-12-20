@@ -102,7 +102,7 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 	defer procManager.Shutdown()
 	defer discoverySvc.Shutdown()
 
-	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr, "127.0.0.1:8080", "http://127.0.0.1:8080")
+	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr, nil, "127.0.0.1:8080", "http://127.0.0.1:8080")
 	mux := http.NewServeMux()
 	mux.Handle("/api/", handler)
 	server := httptest.NewServer(mux)
@@ -426,7 +426,7 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 	defer procManager2.Shutdown()
 	defer discoverySvc2.Shutdown()
 
-	handler2 := dashboard.NewHandler(coord, setupManager2, procManager2, discoverySvc2, sessionMgr2, "127.0.0.1:8080", "http://127.0.0.1:8080")
+	handler2 := dashboard.NewHandler(coord, setupManager2, procManager2, discoverySvc2, sessionMgr2, nil, "127.0.0.1:8080", "http://127.0.0.1:8080")
 	mux2 := http.NewServeMux()
 	mux2.Handle("/api/", handler2)
 	server2 := httptest.NewServer(mux2)

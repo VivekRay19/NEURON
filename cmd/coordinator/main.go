@@ -279,7 +279,7 @@ func main() {
 		// Auto-construct asset URL from HTTP listen address if not explicitly set
 		assetSvcURL = "http://" + httpListenAddr
 	}
-	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, mdnsDiscoverySvc, sessionMgr, httpListenAddr, assetSvcURL)
+	dashboardHandler := dashboard.NewHandler(coord, setupManager, procManager, mdnsDiscoverySvc, sessionMgr, db, httpListenAddr, assetSvcURL)
 
 	// Create template renderer
 	templateRenderer, err := newTemplateRenderer(webAssets)

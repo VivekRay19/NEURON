@@ -21,6 +21,7 @@ import (
 	"github.com/nexus/internal/process"
 	"github.com/nexus/internal/security"
 	"github.com/nexus/internal/setup"
+	"github.com/nexus/internal/storage"
 	"github.com/nexus/pkg/adapter"
 	"github.com/rs/zerolog/log"
 )
@@ -46,6 +47,7 @@ type Handler struct {
 	procManager      *process.ProcessManager
 	discoverySvc     *discovery.MDNSDiscoveryService
 	sessionMgr       *security.SessionManager
+	storage          *storage.DB
 	upgrader         websocket.Upgrader
 	clients          map[*wsClient]bool
 	clientsMu        sync.Mutex
@@ -55,13 +57,14 @@ type Handler struct {
 }
 
 // NewHandler creates a new dashboard handler.
-func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.MDNSDiscoveryService, sessionMgr *security.SessionManager, httpListenAddr, assetServiceURL string) *Handler {
+func NewHandler(coord *coordinator.Server, setupManager *setup.SetupManager, procManager *process.ProcessManager, discoverySvc *discovery.MDNSDiscoveryService, sessionMgr *security.SessionManager, storage *storage.DB, httpListenAddr, assetServiceURL string) *Handler {
 	h := &Handler{
 		coord:            coord,
 		setupManager:     setupManager,
 		procManager:      procManager,
 		discoverySvc:     discoverySvc,
 		sessionMgr:       sessionMgr,
+		storage:          storage,
 		httpListenAddr:   httpListenAddr,
 		assetServiceURL:  assetServiceURL,
 		upgrader: websocket.Upgrader{
@@ -176,6 +179,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleSupportedTaskTypes(w, r)
 	case "/api/runtimes":
 		h.handleRuntimes(w, r)
+	case "/api/runtimes/telemetry":
+		h.handleRuntimeTelemetry(w, r)
+	case "/api/runtimes/circuit-breakers":
+		h.handleCircuitBreakers(w, r)
+	case "/api/recovery-events":
+		h.handleRecoveryEvents(w, r)
 	case "/ws":
 		h.handleWebSocket(w, r)
 	// Auth API routes
@@ -520,7 +529,155 @@ func (h *Handler) handleRuntimes(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, map[string]any{
-		"runtimes": runtimes,
+		"runtimes":  runtimes,
+		"timestamp": time.Now().UnixMilli(),
+	})
+}
+
+// handleRuntimeTelemetry returns real runtime telemetry from the storage database.
+func (h *Handler) handleRuntimeTelemetry(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	if h.storage == nil {
+		writeError(w, http.StatusServiceUnavailable, "Storage not available")
+		return
+	}
+
+	telemetry, err := h.storage.GetRuntimeTelemetry()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to read runtime telemetry")
+		return
+	}
+
+	result := make([]map[string]any, 0, len(telemetry))
+	for _, t := range telemetry {
+		item := map[string]any{
+			"runtime_id":               t.RuntimeID,
+			"worker_id":                t.WorkerID,
+			"runtime_name":             t.RuntimeName,
+			"language":                 t.Language,
+			"runtime_version":          t.RuntimeVersion,
+			"implementation_version":   t.ImplementationVersion,
+			"worker_status":            t.WorkerStatus,
+			"runtime_health":           t.RuntimeHealth,
+			"circuit_breaker_state":    t.CircuitBreakerState,
+			"supported_workload_types": t.SupportedWorkloadTypes,
+			"recent_execution_count":   t.RecentExecutionCount,
+			"recent_failure_count":     t.RecentFailureCount,
+			"average_execution_ms":     t.AverageExecutionMs,
+			"timestamp":                t.Timestamp,
+		}
+		if t.LastSuccessfulExecution != nil {
+			item["last_successful_execution"] = *t.LastSuccessfulExecution
+		}
+		if t.LastFailure != nil {
+			item["last_failure"] = *t.LastFailure
+		}
+		result = append(result, item)
+	}
+
+	writeJSON(w, map[string]any{
+		"telemetry": result,
+		"timestamp": time.Now().UnixMilli(),
+	})
+}
+
+// handleCircuitBreakers returns circuit breaker state information.
+func (h *Handler) handleCircuitBreakers(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	if h.storage == nil {
+		writeError(w, http.StatusServiceUnavailable, "Storage not available")
+		return
+	}
+
+	telemetry, err := h.storage.GetRuntimeTelemetry()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to read circuit breaker data")
+		return
+	}
+
+	cbMap := make(map[string]map[string]any)
+	for _, t := range telemetry {
+		key := t.RuntimeID + ":" + t.WorkerID
+		if cbMap[key] == nil {
+			cbMap[key] = map[string]any{
+				"runtime_id":            t.RuntimeID,
+				"worker_id":             t.WorkerID,
+				"circuit_breaker_state": t.CircuitBreakerState,
+				"timestamp":             t.Timestamp,
+			}
+		}
+	}
+
+	result := make([]map[string]any, 0, len(cbMap))
+	for _, v := range cbMap {
+		result = append(result, v)
+	}
+
+	writeJSON(w, map[string]any{
+		"circuit_breakers": result,
+		"timestamp":        time.Now().UnixMilli(),
+	})
+}
+
+// handleRecoveryEvents returns persisted recovery events.
+func (h *Handler) handleRecoveryEvents(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	if h.storage == nil {
+		writeError(w, http.StatusServiceUnavailable, "Storage not available")
+		return
+	}
+
+	jobID := r.URL.Query().Get("job_id")
+	limitStr := r.URL.Query().Get("limit")
+	maxEvents := 100
+	if limitStr != "" {
+		if parsed, err := parsePositiveInt(limitStr); err == nil && parsed > 0 {
+			maxEvents = parsed
+		}
+		if maxEvents > 1000 {
+			maxEvents = 1000
+		}
+	}
+
+	events, err := h.storage.GetRecoveryEvents(jobID, maxEvents)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to read recovery events")
+		return
+	}
+
+	result := make([]map[string]any, 0, len(events))
+	for _, e := range events {
+		item := map[string]any{
+			"event_id":        e.EventID,
+			"job_id":          e.JobID,
+			"task_id":         e.TaskID,
+			"runtime_id":      e.RuntimeID,
+			"worker_id":       e.WorkerID,
+			"timestamp":       e.Timestamp,
+			"event_category":  e.EventCategory,
+			"recovery_action": e.RecoveryAction,
+			"result":          e.Result,
+		}
+		if e.ErrorCode != nil {
+			item["error_code"] = *e.ErrorCode
+		}
+		result = append(result, item)
+	}
+
+	writeJSON(w, map[string]any{
+		"events":   result,
 		"timestamp": time.Now().UnixMilli(),
 	})
 }

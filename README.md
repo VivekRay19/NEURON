@@ -738,10 +738,22 @@ NEXUS M23 introduces a polyglot execution architecture that enables the platform
 - Runtime selection reason recording and historical performance tracking
 - Dashboard runtime monitoring (health, circuit breaker state, recovery timeline)
 
+**M23 Phase 3 Features** (Runtime Reliability & Production Monitoring):
+- Fixed Go-Rust protocol field name compatibility (protocol_version)
+- Deadlock-free concurrent stdout/stderr process communication
+- Bounded Rust input/output enforcement (10 MB request/response limits)
+- Circuit breaker observation window with time-windowed failure tracking
+- Circuit breaker retry semantics for coordinator-level reassignment
+- Runtime telemetry persistence (SQLite runtime_telemetry table)
+- Recovery event persistence (SQLite recovery_events table)
+- Dashboard monitoring API (/api/runtimes/telemetry, /api/runtimes/circuit-breakers, /api/recovery-events)
+- Performance tracking connected to actual executions
+- Comprehensive test suite (circuit breaker, storage telemetry, protocol validation)
+
 See [docs/architecture/M23_POLYGLOT_ARCHITECTURE.md](docs/architecture/M23_POLYGLOT_ARCHITECTURE.md) for details.
 
-**M23 Status**: IN PROGRESS (Foundation + Phase 2 Complete)
-- Not yet complete: C++ runtime, WebAssembly, ML-based selection, runtime failover, physical multi-machine validation
+**M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 Complete)
+- Not yet complete: C++ runtime, WebAssembly, ML-based selection, intelligent cross-runtime failover, physical multi-machine validation
 - Rust binary execution not verified (Cargo not available in dev environment)
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.

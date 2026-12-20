@@ -617,6 +617,26 @@
 - **Security Hardening**: Process isolation, controlled environments, fail-closed security violations
 - **Go RustExecutor Bridge**: Process management, protocol validation, timeout/cancellation support
 
+**Phase 2 Delivered (Runtime Hardening & Recovery):**
+
+- **Protocol Compatibility**: Fixed Go-Rust field name mismatch (protocol_version); strict request/response validation
+- **Deadlock-Free Process Communication**: Concurrent stdout/stderr draining; bounded output capture
+- **Circuit Breakers**: Three-state machine (CLOSED/OPEN/HALF_OPEN) with observation window, cooldown, thread-safe transitions
+- **Error Classification Integration**: Structured classification integrated into worker execution path
+- **Runtime Selection & Performance Tracking**: Selection reason recording; PerformanceTracker connected to executions
+- **Dashboard Runtime Monitoring**: Runtime health, circuit breaker state, recovery timeline; /api/runtimes endpoint
+
+**Phase 3 Delivered (Runtime Reliability & Production Monitoring):**
+
+- **Protocol Compatibility Fix**: Go-Rust field name alignment; task ID validation; health check consistency
+- **Deadlock-Free Process I/O**: Concurrent pipe draining; bounded response enforcement; cancellation safety
+- **Rust Input/Output Limits**: Bounded reader for input; response size enforcement before writing
+- **Circuit Breaker Observation Window**: Time-windowed failure tracking; expired failure eviction
+- **Circuit Breaker Retry Semantics**: OPEN circuit as retryable for coordinator reassignment
+- **Runtime Telemetry & Recovery Persistence**: SQLite runtime_telemetry and recovery_events tables with migrations
+- **Dashboard Monitoring API**: /api/runtimes/telemetry, /api/runtimes/circuit-breakers, /api/recovery-events
+- **Performance Tracking Integration**: Connected to actual successful and failed executions
+
 **Architecture Documents:**
 - `docs/architecture/M23_LANGUAGE_EVALUATION.md`
 - `docs/architecture/M23_POLYGLOT_ARCHITECTURE.md`
@@ -631,23 +651,21 @@
 | Language | Role | Status |
 |----------|------|--------|
 | Go | Control plane, coordination, scheduling | ✅ Complete (existing) |
-| Rust | Native execution runtime | ✅ Foundation Complete |
+| Rust | Native execution runtime | ✅ Foundation + Phase 2 + Phase 3 Complete |
 | Python | AI/ML inference, scientific computing | ✅ Complete (M19-M22) |
 | TypeScript | Desktop UI, dashboard | ✅ Complete (existing) |
 | C/C++ | Native performance (evaluated) | ⏸️ Not implemented |
 | WebAssembly | Plugin isolation (evaluated) | ⏸️ Not implemented |
 
-**Not Included in M23 Foundation:**
+**Not Included in M23:**
 - C++ execution runtime (evaluated only)
 - WebAssembly plugin isolation (evaluated only)
-- ML-based runtime selection (future work)
-- Circuit breakers (future work)
-- Cross-runtime task migration (future work)
-- Historical performance tracking (future work)
-- Dashboard runtime monitoring (future work)
+- ML-based runtime selection (future work - M24)
+- Intelligent cross-runtime failover (future work - M24)
 - Physical multi-machine validation (not performed)
+- Real Rust binary execution tests (Cargo not available in dev environment)
 
-**Status**: M23 foundation is complete, but M23 is NOT complete. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
+**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), and Phase 3 (Reliability & Monitoring) are complete. M23 is NOT yet fully complete. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
 
 ---
 

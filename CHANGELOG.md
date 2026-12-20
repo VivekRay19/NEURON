@@ -27,6 +27,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dashboard Runtime Monitoring** (`internal/dashboard/http.go`, `desktop/frontend/src/pages/Runtimes.tsx`): Runtime health status (healthy/degraded/unavailable); circuit breaker state display; worker compatibility table; /api/runtimes endpoint; recovery timeline section
 - **Integration Tests** (`tests/unit/rust_integration_test.go`): Go-to-Rust interoperability tests with fake binary; vector sum/dot/scale execution; invalid payload rejection; unsupported task type; context cancellation; missing runtime error; concurrent executions
 
+### Added - Milestone 23 Phase 3: Runtime Reliability & Production Monitoring
+
+- **Go-Rust Protocol Compatibility**: Fixed field name mismatch (Go `json:"version"` → `json:"protocol_version"` to match Rust serde); added strict task ID validation; health check validates runtime identity, version, and protocol version
+- **Deadlock-Free Process Communication**: Concurrent goroutine-based stdout/stderr draining; bounded output capture (10 MB response, 64 KB stderr); request size validated before execution; process terminated on cancellation/timeout/limit exceeded
+- **Rust Input/Output Boundaries**: Bounded input reader enforces MAX_REQUEST_BYTES during reading; response size checked before writing; no partial JSON output; structured size-limit failure
+- **Circuit Breaker Observation Window**: Time-windowed failure tracking; expired failures evicted; FailureCount() returns in-window failures; CooldownRemaining() reports remaining cooldown; thread-safe concurrent access
+- **Circuit Breaker Retry Semantics**: OPEN circuit reports Retryable: true for coordinator reassignment; security violations remain non-retryable
+- **Runtime Telemetry & Recovery Persistence**: SQLite `runtime_telemetry` and `recovery_events` tables with migrations; Upsert/GetRuntimeTelemetry; Record/GetRecoveryEvents with pagination; CleanupOldRecoveryEvents with retention
+- **Dashboard Monitoring API**: `/api/runtimes/telemetry`, `/api/runtimes/circuit-breakers`, `/api/recovery-events` endpoints
+- **Performance Tracking Integration**: PerformanceTracker.Record() connected to successful and failed executions; records runtime ID, workload type, duration, success/failure, worker ID, error category
+- **Storage & Telemetry Tests** (`tests/unit/storage_telemetry_test.go`): Telemetry upsert/retrieval; recovery event persistence/pagination/cleanup
+- **Circuit Breaker Tests** (`tests/unit/circuit_breaker_test.go`): Observation window, expiry, concurrent access, GetInfo, cooldown tracking
+
 ### Fixed - Milestone 22 Stabilization
 
 - **Task Type Dispatch**: Fixed distributed inference tasks to use `python_ai_inference_distributed` task type instead of `python_ai_inference`

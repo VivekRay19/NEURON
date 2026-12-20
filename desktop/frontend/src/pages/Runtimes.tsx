@@ -123,7 +123,7 @@ export function Runtimes() {
   const [runtimes, setRuntimes] = useState<RuntimeInfo[]>([])
   const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealth[]>([])
   const [workers, setWorkersState] = useState<WorkerCompatibility[]>([])
-  const [recoveryEvents] = useState<RecoveryEvent[]>([])
+  const [recoveryEvents, setRecoveryEvents] = useState<RecoveryEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [selectedRuntime, setSelectedRuntime] = useState<RuntimeInfo | null>(null)
@@ -179,6 +179,28 @@ export function Runtimes() {
         console.debug('Runtime health API unavailable:', e)
       }
 
+      // Fetch recovery events from dashboard API
+      let recoveryData: RecoveryEvent[] = []
+      try {
+        const recoveryResp = await fetch('/api/recovery-events?limit=50')
+        if (recoveryResp.ok) {
+          const recoveryJson = await recoveryResp.json()
+          const events = recoveryJson.events || []
+          recoveryData = events.map((e: any) => ({
+            taskId: e.task_id,
+            runtimeId: e.runtime_id || 'unknown',
+            workerId: e.worker_id || 'unknown',
+            failureCategory: e.event_category || 'unknown',
+            recoveryLevel: 'unknown',
+            recoveryAction: e.recovery_action || 'unknown',
+            outcome: e.result === 'recovered' ? 'recovered' : 'failed',
+            timestamp: new Date(e.timestamp).toISOString(),
+          }))
+        }
+      } catch (e) {
+        console.debug('Recovery events API unavailable:', e)
+      }
+
       if (adapters) {
         setAdapters(adapters)
         // Transform adapters to runtime info
@@ -193,6 +215,7 @@ export function Runtimes() {
       }
 
       setRuntimeHealth(healthData)
+      setRecoveryEvents(recoveryData)
     } catch (error) {
       console.error('Failed to load runtimes:', error)
     } finally {

@@ -134,7 +134,7 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	defer procManager.Shutdown()
 	defer discoverySvc.Shutdown()
 
-	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr, "127.0.0.1:8080", "http://127.0.0.1:8080")
+	handler := dashboard.NewHandler(coord, setupManager, procManager, discoverySvc, sessionMgr, nil, "127.0.0.1:8080", "http://127.0.0.1:8080")
 	mux := http.NewServeMux()
 	mux.Handle("/api/", handler)
 	server := httptest.NewServer(mux)
