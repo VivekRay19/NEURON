@@ -19,12 +19,24 @@ import (
 type PythonExecutor struct {
 	mu      sync.RWMutex
 	running map[string]context.CancelFunc
+	// runnerScriptPath optionally overrides inference runner script discovery.
+	// When set, it takes precedence over environment and path-based discovery.
+	runnerScriptPath string
 }
 
 // NewPythonExecutor creates a new Python executor.
 func NewPythonExecutor() *PythonExecutor {
 	return &PythonExecutor{
 		running: make(map[string]context.CancelFunc),
+	}
+}
+
+// NewPythonExecutorWithRunner creates a Python executor with an explicit
+// inference runner script path. Intended for tests and packaged deployments.
+func NewPythonExecutorWithRunner(runnerScriptPath string) *PythonExecutor {
+	return &PythonExecutor{
+		running:          make(map[string]context.CancelFunc),
+		runnerScriptPath: runnerScriptPath,
 	}
 }
 
@@ -324,9 +336,17 @@ func (e *PythonExecutor) executeAIInference(ctx context.Context, req *ExecutionR
 		}, nil
 	}
 
+	// Record device metadata truthfully: requested device is what the workload
+	// asked for; actual device/provider are what the runner really used.
 	inferenceResult.ModelFile = payload.ModelFile
 	inferenceResult.Framework = payload.Framework
-	inferenceResult.Device = payload.Device
+	inferenceResult.RequestedDevice = payload.Device
+	if inferenceResult.ActualDevice == "" {
+		// Runner did not report an actual device; do not claim the requested one.
+		inferenceResult.ActualDevice = "unknown"
+	}
+	inferenceResult.CPUFallback = payload.Device != "" && payload.Device != "cpu" && inferenceResult.ActualDevice == "cpu"
+	inferenceResult.Device = inferenceResult.ActualDevice
 	inferenceResult.InferenceTimeMs = executionTimeMs
 
 	resultBytes, _ := json.Marshal(inferenceResult)
@@ -462,6 +482,17 @@ func (e *PythonExecutor) executeAIInferenceDistributed(ctx context.Context, req 
 		}, nil
 	}
 
+	// Strict GPU mode: reject CPU fallback when a non-CPU device was required.
+	if payload.StrictGPU && payload.Device != "" && payload.Device != "cpu" &&
+		(inferenceResult.ActualDevice == "cpu" || inferenceResult.ActualDevice == "") {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("strict GPU mode: requested device %q but actual execution device is %q", payload.Device, inferenceResult.ActualDevice),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
 	// Verify output file exists
 	outputFile := filepath.Join(outputDir, "output.json")
 	if _, err := os.Stat(outputFile); err != nil {
@@ -473,9 +504,17 @@ func (e *PythonExecutor) executeAIInferenceDistributed(ctx context.Context, req 
 		}, nil
 	}
 
+	// Record device metadata truthfully: requested device is what the workload
+	// asked for; actual device/provider are what the runner really used.
 	inferenceResult.ModelFile = payload.ModelFile
 	inferenceResult.Framework = payload.Framework
-	inferenceResult.Device = payload.Device
+	inferenceResult.RequestedDevice = payload.Device
+	if inferenceResult.ActualDevice == "" {
+		// Runner did not report an actual device; do not claim the requested one.
+		inferenceResult.ActualDevice = "unknown"
+	}
+	inferenceResult.CPUFallback = payload.Device != "" && payload.Device != "cpu" && inferenceResult.ActualDevice == "cpu"
+	inferenceResult.Device = inferenceResult.ActualDevice
 	inferenceResult.InferenceTimeMs = executionTimeMs
 
 	resultBytes, _ := json.Marshal(inferenceResult)
@@ -630,7 +669,16 @@ type PythonAIInferenceResult struct {
 	ModelFile       string `json:"model_file"`
 	Framework       string `json:"framework"`
 	Device          string `json:"device"`
-	Error           string `json:"error,omitempty"`
+	// RequestedDevice is the device requested by the workload submission.
+	RequestedDevice string `json:"requested_device,omitempty"`
+	// ActualDevice is the device the model actually executed on, as reported
+	// by the inference runner. Never assume this equals the requested device.
+	ActualDevice string `json:"actual_device,omitempty"`
+	// ActualProvider is the execution provider actually used (e.g. CUDAExecutionProvider).
+	ActualProvider string `json:"actual_provider,omitempty"`
+	// CPUFallback indicates the model requested a non-CPU device but executed on CPU.
+	CPUFallback bool `json:"cpu_fallback,omitempty"`
+	Error       string `json:"error,omitempty"`
 }
 
 // PythonMLTrainPayload represents the payload for an ML training task.
@@ -727,6 +775,9 @@ type PythonAIInferenceDistributedPayload struct {
 	MinPythonVersion string   `json:"min_python_version,omitempty"`
 	MaxPythonVersion string   `json:"max_python_version,omitempty"`
 	VirtualEnv       bool     `json:"virtual_env,omitempty"`
+	// StrictGPU requires the requested non-CPU device to be actually available.
+	// When true, CPU fallback is rejected and the task fails instead.
+	StrictGPU bool `json:"strict_gpu,omitempty"`
 }
 
 // PythonAIInferenceDistributedResult represents the result of a distributed AI inference task.
@@ -738,7 +789,16 @@ type PythonAIInferenceDistributedResult struct {
 	ModelFile        string `json:"model_file"`
 	Framework        string `json:"framework"`
 	Device           string `json:"device"`
-	Error            string `json:"error,omitempty"`
+	// RequestedDevice is the device requested by the workload submission.
+	RequestedDevice string `json:"requested_device,omitempty"`
+	// ActualDevice is the device the model actually executed on, as reported
+	// by the inference runner. Never assume this equals the requested device.
+	ActualDevice string `json:"actual_device,omitempty"`
+	// ActualProvider is the execution provider actually used (e.g. CUDAExecutionProvider).
+	ActualProvider string `json:"actual_provider,omitempty"`
+	// CPUFallback indicates the model requested a non-CPU device but executed on CPU.
+	CPUFallback bool `json:"cpu_fallback,omitempty"`
+	Error       string `json:"error,omitempty"`
 }
 
 // resolveInputFile finds the input file from the downloaded artifacts.
@@ -761,15 +821,47 @@ func (e *PythonExecutor) resolveInputFile(inputArtifacts map[string]string, file
 }
 
 // findInferenceRunner locates the static inference runner script.
+//
+// Resolution order:
+//  1. Explicit runnerScriptPath override (tests, packaged deployments)
+//  2. NEXUS_PYTHON_RUNNER environment variable
+//  3. python_runner/ next to the executable (production packaging)
+//  4. Repository-relative paths from the working directory (development)
 func (e *PythonExecutor) findInferenceRunner() string {
-	// Check common locations
-	possiblePaths := []string{
-		filepath.Join("internal", "execution", "python_runner", "inference_runner.py"),
-		filepath.Join("..", "internal", "execution", "python_runner", "inference_runner.py"),
-		filepath.Join("..", "..", "internal", "execution", "python_runner", "inference_runner.py"),
-		"internal/execution/python_runner/inference_runner.py",
+	const relPath = "python_runner" + string(os.PathSeparator) + "inference_runner.py"
+
+	// 1. Explicit override
+	if e.runnerScriptPath != "" {
+		if absPath, err := filepath.Abs(e.runnerScriptPath); err == nil {
+			if _, err := os.Stat(absPath); err == nil {
+				return absPath
+			}
+		}
 	}
 
+	// 2. Environment variable override
+	if envPath := os.Getenv("NEXUS_PYTHON_RUNNER"); envPath != "" {
+		if absPath, err := filepath.Abs(envPath); err == nil {
+			if _, err := os.Stat(absPath); err == nil {
+				return absPath
+			}
+		}
+	}
+
+	// 3. Packaged alongside the executable
+	if execPath, err := os.Executable(); err == nil {
+		packagedPath := filepath.Join(filepath.Dir(execPath), relPath)
+		if _, err := os.Stat(packagedPath); err == nil {
+			return packagedPath
+		}
+	}
+
+	// 4. Repository-relative paths (development)
+	possiblePaths := []string{
+		filepath.Join("internal", "execution", relPath),
+		filepath.Join("..", "internal", "execution", relPath),
+		filepath.Join("..", "..", "internal", "execution", relPath),
+	}
 	for _, p := range possiblePaths {
 		absPath, err := filepath.Abs(p)
 		if err != nil {
@@ -778,15 +870,6 @@ func (e *PythonExecutor) findInferenceRunner() string {
 		if _, err := os.Stat(absPath); err == nil {
 			return absPath
 		}
-	}
-
-	// Check if it's embedded in the binary (for production)
-	// In production, the script should be copied to the working directory
-	execDir, _ := os.Executable()
-	execDir = filepath.Dir(execDir)
-	embeddedPath := filepath.Join(execDir, "python_runner", "inference_runner.py")
-	if _, err := os.Stat(embeddedPath); err == nil {
-		return embeddedPath
 	}
 
 	return ""

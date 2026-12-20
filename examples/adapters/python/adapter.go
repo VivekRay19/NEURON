@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -575,16 +576,18 @@ func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.Wor
 		return adapter.WorkloadPlan{}, fmt.Errorf("input file not found: %s", inputFile)
 	}
 
-	modelFileName := filepath.Base(modelFile)
-	inputFileName := filepath.Base(inputFile)
+	// Use unique deterministic logical artifact names instead of bare
+	// file basenames, which can collide across source directories.
+	modelLogicalName := fmt.Sprintf("model_%s", filepath.Base(modelFile))
+	inputLogicalName := fmt.Sprintf("input_%08d_%s", 0, filepath.Base(inputFile))
 	outputFileName := filepath.Base(outputFile)
-	if outputFileName == "" {
+	if outputFileName == "" || outputFileName == "." {
 		outputFileName = fmt.Sprintf("%s_output.json", request.WorkloadID)
 	}
 
 	payload := PythonAIInferencePayload{
-		ModelFile:        modelFileName,
-		InputFile:        inputFileName,
+		ModelFile:        modelLogicalName,
+		InputFile:        inputLogicalName,
 		OutputFile:       outputFileName,
 		Framework:        framework,
 		Device:           device,
@@ -619,17 +622,19 @@ func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.Wor
 			ShareWeight:   request.ShareWeight,
 			TaskBatchSize: 1,
 			Config: map[string]any{
-				"python_path":        pythonPath,
-				"model_file":         modelFileName,
-				"input_file":         inputFileName,
-				"output_file":        outputFileName,
-				"framework":          framework,
-				"device":             device,
-				"batch_size":         batchSize,
-				"requirements_file":  requirementsFile,
-				"min_python_version": minPythonVersion,
-				"max_python_version": maxPythonVersion,
-				"virtual_env":        virtualEnv,
+				"python_path":         pythonPath,
+				"model_file":          modelFile,
+				"model_logical_name":  modelLogicalName,
+				"input_file":          inputFile,
+				"input_logical_name":  inputLogicalName,
+				"output_file":         outputFileName,
+				"framework":           framework,
+				"device":              device,
+				"batch_size":          batchSize,
+				"requirements_file":   requirementsFile,
+				"min_python_version":  minPythonVersion,
+				"max_python_version":  maxPythonVersion,
+				"virtual_env":         virtualEnv,
 			},
 		},
 		Tasks: []adapter.TaskDefinition{
@@ -651,14 +656,14 @@ func (a *PythonAdapter) planAIInference(ctx context.Context, request adapter.Wor
 		},
 		InputDependencies: []adapter.InputDependency{
 			{
-				Name:      modelFileName,
+				Name:      modelLogicalName,
 				Path:      modelFile,
 				SHA256:    "",
 				SizeBytes: 0,
 				Required:  true,
 			},
 			{
-				Name:      inputFileName,
+				Name:      inputLogicalName,
 				Path:      inputFile,
 				SHA256:    "",
 				SizeBytes: 0,
@@ -765,7 +770,17 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 		return adapter.WorkloadPlan{}, fmt.Errorf("model file not found: %s", modelFile)
 	}
 
-	modelFileName := filepath.Base(modelFile)
+	// Strict GPU mode: reject CPU fallback when a non-CPU device was requested.
+	strictGPU, _ := request.Config["strict_gpu"].(bool)
+
+	// Use unique deterministic logical artifact names instead of bare
+	// file basenames, which can collide when different source directories
+	// contain files with identical names.
+	modelLogicalName := fmt.Sprintf("model_%s", filepath.Base(modelFile))
+	inputLogicalNames := make([]string, len(inputFiles))
+	for idx, f := range inputFiles {
+		inputLogicalNames[idx] = fmt.Sprintf("input_%08d_%s", idx, filepath.Base(f))
+	}
 
 	// Create tasks - one task per batch of input files
 	var tasks []adapter.TaskDefinition
@@ -775,22 +790,21 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 		if end > len(inputFiles) {
 			end = len(inputFiles)
 		}
-		batchFiles := inputFiles[i:end]
 
 		taskID := fmt.Sprintf("%s-inference-%d", request.WorkloadID, taskIndex)
 		taskIndex++
 
-		// Create payload for this batch
-		batchInputFiles := make([]string, len(batchFiles))
-		batchInputIndices := make([]int, len(batchFiles))
-		for j, f := range batchFiles {
-			batchInputFiles[j] = filepath.Base(f)
+		// Create payload for this batch using logical artifact names
+		batchInputFiles := make([]string, len(inputFiles[i:end]))
+		batchInputIndices := make([]int, len(inputFiles[i:end]))
+		for j, idx := range inputRange(i, end) {
+			batchInputFiles[j] = inputLogicalNames[idx]
 			// Track original global input index
-			batchInputIndices[j] = i + j
+			batchInputIndices[j] = idx
 		}
 
 		payload := PythonAIInferenceDistributedPayload{
-			ModelFile:        modelFileName,
+			ModelFile:        modelLogicalName,
 			InputFiles:       batchInputFiles,
 			InputIndices:     batchInputIndices,
 			OutputDir:        outputDir,
@@ -800,6 +814,7 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 			MinPythonVersion: minPythonVersion,
 			MaxPythonVersion: maxPythonVersion,
 			VirtualEnv:       virtualEnv,
+			StrictGPU:        strictGPU,
 		}
 		payloadBytes, _ := json.Marshal(payload)
 
@@ -846,8 +861,10 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 			TaskBatchSize: 1,
 			Config: map[string]any{
 				"python_path":        pythonPath,
-				"model_file":         modelFileName,
+				"model_file":         modelFile,
+				"model_logical_name": modelLogicalName,
 				"input_files":        inputFiles,
+				"input_logical_names": inputLogicalNames,
 				"output_dir":         outputDir,
 				"framework":          framework,
 				"device":             device,
@@ -856,22 +873,23 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 				"min_python_version": minPythonVersion,
 				"max_python_version": maxPythonVersion,
 				"virtual_env":        virtualEnv,
+				"strict_gpu":         strictGPU,
 			},
 		},
 		Tasks: tasks,
 		InputDependencies: func() []adapter.InputDependency {
 			deps := []adapter.InputDependency{
 				{
-					Name:      modelFileName,
+					Name:      modelLogicalName,
 					Path:      modelFile,
 					SHA256:    "",
 					SizeBytes: 0,
 					Required:  true,
 				},
 			}
-			for _, f := range inputFiles {
+			for idx, f := range inputFiles {
 				deps = append(deps, adapter.InputDependency{
-					Name:      filepath.Base(f),
+					Name:      inputLogicalNames[idx],
 					Path:      f,
 					SHA256:    "",
 					SizeBytes: 0,
@@ -890,8 +908,8 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 		},
 		AggregationStrategy: "merge",
 		CompatibilityRequirements: adapter.CompatibilityRequirements{
-			RequiredTaskTypes:    []string{"python_ai_inference"},
-			RequiredCapabilities: []string{"python_ai_inference"},
+			RequiredTaskTypes:    []string{"python_ai_inference_distributed"},
+			RequiredCapabilities: []string{"python_ai_inference_distributed"},
 		},
 		CheckpointPolicy: adapter.CheckpointPolicy{
 			Enabled: false,
@@ -901,6 +919,15 @@ func (a *PythonAdapter) planAIInferenceDistributed(ctx context.Context, request 
 	}
 
 	return plan, nil
+}
+
+// inputRange returns the half-open integer range [start, end).
+func inputRange(start, end int) []int {
+	r := make([]int, 0, end-start)
+	for i := start; i < end; i++ {
+		r = append(r, i)
+	}
+	return r
 }
 
 // planMLTrain creates a plan for ML training workloads.
@@ -1506,80 +1533,132 @@ func (a *PythonAdapter) aggregateAIInference(ctx context.Context, plan adapter.W
 func (a *PythonAdapter) aggregateAIInferenceDistributed(ctx context.Context, plan adapter.WorkloadPlan, results []adapter.TaskResult) (adapter.ApplicationResult, error) {
 	var (
 		completedResults []map[string]any
-		completed        int
-		failed           int
+		completedTasks   int
+		failedTasks      int
+		malformedTasks   int
 		totalTime        int64
-		totalInputs      int
 		modelFile        string
 		framework        string
 		device           string
 		// Track all seen input indices for duplicate/missing detection
-		seenIndices     = make(map[int]bool)
-		duplicateCount  int
-		missingCount    int
+		seenIndices    = make(map[int]bool)
+		duplicateCount int
+		invalidIndices []int
 	)
 
 	// Get expected total inputs from plan config
 	expectedInputs := 0
-	if inputFilesRaw, ok := plan.JobConfig.Config["input_files"].([]any); ok {
-		expectedInputs = len(inputFilesRaw)
-	} else if inputFilesRaw, ok := plan.JobConfig.Config["input_files"].([]string); ok {
-		expectedInputs = len(inputFilesRaw)
+	switch v := plan.JobConfig.Config["input_files"].(type) {
+	case []any:
+		expectedInputs = len(v)
+	case []string:
+		expectedInputs = len(v)
 	}
+
+	// Parse and validate all task results first
+	type parsedResult struct {
+		taskID   string
+		result   PythonAIInferenceDistributedResult
+	}
+	var parsed []parsedResult
 
 	for _, result := range results {
 		if result.Status != adapter.TaskResultStatusCompleted {
-			failed++
+			failedTasks++
 			continue
 		}
 
 		var inferenceResult PythonAIInferenceDistributedResult
 		if err := json.Unmarshal(result.Result, &inferenceResult); err != nil {
+			malformedTasks++
 			continue
 		}
 
-		// Check for duplicate input indices
+		// Reject results with missing input indices metadata
+		if len(inferenceResult.InputIndices) == 0 {
+			malformedTasks++
+			continue
+		}
+
+		// Validate indices are within the expected range
+		indexValid := true
 		for _, idx := range inferenceResult.InputIndices {
+			if idx < 0 || (expectedInputs > 0 && idx >= expectedInputs) {
+				indexValid = false
+				invalidIndices = append(invalidIndices, idx)
+			}
+		}
+		if !indexValid {
+			malformedTasks++
+			continue
+		}
+
+		parsed = append(parsed, parsedResult{taskID: result.TaskID, result: inferenceResult})
+	}
+
+	// Sort parsed results by their lowest input index for deterministic ordering
+	sort.Slice(parsed, func(i, j int) bool {
+		if len(parsed[i].result.InputIndices) == 0 {
+			return false
+		}
+		if len(parsed[j].result.InputIndices) == 0 {
+			return true
+		}
+		return parsed[i].result.InputIndices[0] < parsed[j].result.InputIndices[0]
+	})
+
+	// Build ordered results and count inputs
+	var completedInputs int
+	for _, p := range parsed {
+		// Check for duplicate input indices
+		for _, idx := range p.result.InputIndices {
 			if seenIndices[idx] {
 				duplicateCount++
 			} else {
 				seenIndices[idx] = true
+				completedInputs++
 			}
 		}
 
 		completedResults = append(completedResults, map[string]any{
-			"task_id":           result.TaskID,
-			"output_file":       inferenceResult.OutputFile,
-			"predictions":       inferenceResult.Predictions,
-			"inference_time_ms": inferenceResult.InferenceTimeMs,
-			"input_indices":     inferenceResult.InputIndices,
+			"task_id":           p.taskID,
+			"output_file":       p.result.OutputFile,
+			"predictions":       p.result.Predictions,
+			"inference_time_ms": p.result.InferenceTimeMs,
+			"input_indices":     p.result.InputIndices,
 		})
-		totalTime += inferenceResult.InferenceTimeMs
-		totalInputs += len(inferenceResult.InputIndices)
-		modelFile = inferenceResult.ModelFile
-		framework = inferenceResult.Framework
-		device = inferenceResult.Device
-		completed++
+		totalTime += p.result.InferenceTimeMs
+		modelFile = p.result.ModelFile
+		framework = p.result.Framework
+		device = p.result.ActualDevice
+		if device == "" {
+			device = p.result.Device
+		}
+		completedTasks++
 	}
 
 	// Check for missing input indices
-	for i := 0; i < expectedInputs; i++ {
-		if !seenIndices[i] {
-			missingCount++
+	missingCount := 0
+	if expectedInputs > 0 {
+		for i := 0; i < expectedInputs; i++ {
+			if !seenIndices[i] {
+				missingCount++
+			}
 		}
 	}
 
 	status := adapter.ApplicationResultStatusCompleted
-	if completed == 0 && failed > 0 {
-		status = adapter.ApplicationResultStatusFailed
-	} else if failed > 0 || duplicateCount > 0 || missingCount > 0 {
+	if expectedInputs > 0 && completedInputs < expectedInputs {
+		// Some inputs missing or duplicate
 		status = adapter.ApplicationResultStatusPartial
+	} else if failedTasks == len(results) {
+		status = adapter.ApplicationResultStatusFailed
 	}
 
 	aggOutput := PythonAIInferenceDistributedAggregatedOutput{
-		TotalInputs:       totalInputs,
-		CompletedInputs:   completed,
-		FailedInputs:      failed,
+		TotalInputs:       expectedInputs,
+		CompletedInputs:   completedInputs,
+		FailedInputs:      missingCount + duplicateCount,
 		TotalTimeMs:       totalTime,
 		Results:           completedResults,
 		ModelFile:         modelFile,
@@ -1605,8 +1684,8 @@ func (a *PythonAdapter) aggregateAIInferenceDistributed(ctx context.Context, pla
 		CompletedAt: time.Now(),
 		Statistics: adapter.WorkloadStatistics{
 			TotalTasks:       len(plan.Tasks),
-			CompletedTasks:   completed,
-			FailedTasks:      failed,
+			CompletedTasks:   completedTasks,
+			FailedTasks:      failedTasks + malformedTasks,
 			TotalDuration:    0,
 			TotalComputeTime: time.Duration(totalTime) * time.Millisecond,
 			DataTransferred:  0,
@@ -1760,18 +1839,29 @@ type PythonAIInferenceDistributedPayload struct {
 	MinPythonVersion string   `json:"min_python_version,omitempty"`
 	MaxPythonVersion string   `json:"max_python_version,omitempty"`
 	VirtualEnv       bool     `json:"virtual_env,omitempty"`
+	// StrictGPU requires the requested non-CPU device to be actually available.
+	StrictGPU bool `json:"strict_gpu,omitempty"`
 }
 
 // PythonAIInferenceDistributedResult represents the result of a distributed AI inference task.
 type PythonAIInferenceDistributedResult struct {
-	OutputFile       string   `json:"output_file,omitempty"`
-	Predictions      any      `json:"predictions,omitempty"`
-	InferenceTimeMs  int64    `json:"inference_time_ms"`
-	InputIndices     []int    `json:"input_indices"`
-	ModelFile        string   `json:"model_file"`
-	Framework        string   `json:"framework"`
-	Device           string   `json:"device"`
-	Error            string   `json:"error,omitempty"`
+	OutputFile       string `json:"output_file,omitempty"`
+	Predictions      any    `json:"predictions,omitempty"`
+	InferenceTimeMs  int64  `json:"inference_time_ms"`
+	InputIndices     []int  `json:"input_indices"`
+	ModelFile        string `json:"model_file"`
+	Framework        string `json:"framework"`
+	Device           string `json:"device"`
+	// RequestedDevice is the device requested by the workload submission.
+	RequestedDevice string `json:"requested_device,omitempty"`
+	// ActualDevice is the device the model actually executed on, as reported
+	// by the inference runner.
+	ActualDevice string `json:"actual_device,omitempty"`
+	// ActualProvider is the execution provider actually used.
+	ActualProvider string `json:"actual_provider,omitempty"`
+	// CPUFallback indicates a non-CPU device was requested but CPU was used.
+	CPUFallback bool `json:"cpu_fallback,omitempty"`
+	Error       string `json:"error,omitempty"`
 }
 
 // PythonAIInferenceDistributedAggregatedOutput represents aggregated distributed AI inference output.

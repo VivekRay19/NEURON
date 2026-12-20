@@ -670,6 +670,36 @@ sys.exit(0)
 			t.Fatalf("expected 2 tasks for distributed inference (4 inputs, batch_size 2), got %d", len(plan.Tasks))
 		}
 
+		// Verify all tasks use the distributed task type, not single inference
+		for i, task := range plan.Tasks {
+			if task.TaskType != "python_ai_inference_distributed" {
+				t.Fatalf("task %d: expected python_ai_inference_distributed task type, got %s", i, task.TaskType)
+			}
+		}
+
+		// Verify compatibility requirements advertise distributed inference
+		foundDistributed := false
+		for _, tt := range plan.CompatibilityRequirements.RequiredTaskTypes {
+			if tt == "python_ai_inference_distributed" {
+				foundDistributed = true
+			}
+		}
+		if !foundDistributed {
+			t.Fatalf("expected python_ai_inference_distributed in required task types, got %v", plan.CompatibilityRequirements.RequiredTaskTypes)
+		}
+
+		// Verify input dependency names are unique (no bare basename collisions)
+		depNames := make(map[string]bool)
+		for _, dep := range plan.InputDependencies {
+			if depNames[dep.Name] {
+				t.Fatalf("duplicate input dependency name: %s", dep.Name)
+			}
+			depNames[dep.Name] = true
+			if dep.Name == "input.npy" || dep.Name == "model.onnx" {
+				t.Fatalf("bare basename %q used as logical name", dep.Name)
+			}
+		}
+
 		if err := pythonAdapter.Validate(ctx, plan); err != nil {
 			t.Fatalf("validate plan: %v", err)
 		}
