@@ -332,3 +332,367 @@ func TestConcurrentTaskCompletion(t *testing.T) {
 		t.Fatalf("expected 3 completed tasks, got %d", completed)
 	}
 }
+
+// TestConcurrentPriorityAndShareWeightUpdates exercises concurrent calls to
+// UpdateJobPriority and UpdateJobShareWeight while tasks are being completed.
+// These functions previously self-deadlocked because they held job.mu while
+// calling persistJob (which re-acquires job.mu).
+func TestConcurrentPriorityAndShareWeightUpdates(t *testing.T) {
+	coord, _, cleanup := createTestCoordinatorWithConfig(t, coordinator.Config{
+		AuthToken:              "test-token",
+		HeartbeatInterval:      5 * time.Second,
+		LeaseDuration:          20 * time.Second,
+		MaxRetries:             3,
+		WorkerSuspectThreshold: 10 * time.Second,
+		WorkerOfflineThreshold: 15 * time.Second,
+		SchedulingPolicy:       coordinator.SchedulingPolicyFairShare,
+		DefaultShareWeight:     1,
+		MaxShareWeight:         10,
+		PriorityAgingInterval:  30 * time.Second,
+	})
+	defer cleanup()
+
+	_, err := coord.WorkerRegistry().RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:            "w1",
+		Hostname:            "w1",
+		CpuCores:            4,
+		MaxConcurrentTasks:  10,
+		AuthToken:           "test-token",
+		SupportedWorkloadTypes: []string{"monte_carlo_pi"},
+		RuntimeCapabilities: []*v1.RuntimeCapability{
+			{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("register worker w1: %v", err)
+	}
+
+	jobID := "race-priority-shareweight"
+	mustCreateJobViaScheduler(t, coord, jobID, int64(6*1000000), 1000000)
+
+	// Lease all 6 tasks to the single worker
+	var leases []*v1.LeaseTaskResponse
+	for i := 0; i < 6; i++ {
+		resp := leaseTaskForWorker(t, coord.Scheduler(), "w1", []string{"monte_carlo_pi"})
+		if !resp.HasTask {
+			t.Fatalf("worker did not get task %d", i)
+		}
+		leases = append(leases, resp)
+	}
+
+	// Concurrently update priority and share weight while completing tasks
+	var wg sync.WaitGroup
+
+	// Goroutine 1: repeatedly update share weight
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 1; i <= 5; i++ {
+			coord.Scheduler().UpdateJobShareWeight(jobID, i)
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+
+	// Goroutine 2: repeatedly update priority
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 1; i <= 5; i++ {
+			coord.Scheduler().UpdateJobPriority(jobID, i)
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+
+	// Goroutine 3: complete all tasks
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for _, lr := range leases {
+			result, _ := proto.Marshal(&v1.MonteCarloPiResult{
+				PointsInside: 785398,
+				TotalSamples: 1000000,
+			})
+			_, err := coord.Scheduler().SubmitResult(context.Background(), &v1.SubmitResultRequest{
+				WorkerId:    "w1",
+				TaskId:      lr.TaskId,
+				LeaseId:     lr.LeaseId,
+				Result:      result,
+				ExecutionTimeMs: 100,
+			})
+			if err != nil {
+				t.Logf("submit error for %s: %v", lr.TaskId, err)
+			}
+		}
+	}()
+
+	wg.Wait()
+
+	// Verify all tasks completed and job is in a consistent state
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 6 {
+		t.Fatalf("expected 6 tasks, got %d", len(tasks))
+	}
+	completed := 0
+	for _, tsk := range tasks {
+		status := fmt.Sprint(tsk["status"])
+		if status == "COMPLETED" {
+			completed++
+		}
+	}
+	if completed != 6 {
+		t.Fatalf("expected 6 completed tasks, got %d", completed)
+	}
+
+	// Verify job fields are consistent (not zeroed or corrupted)
+	job, ok := coord.Aggregator().GetJob(jobID)
+	if !ok {
+		t.Fatal("job not found")
+	}
+	job.Mu().Lock()
+	if job.Status != coordinator.JobStatusCompleted {
+		t.Fatalf("expected job status COMPLETED, got %s", job.Status)
+	}
+	if job.CompletedTasks != 6 {
+		t.Fatalf("expected CompletedTasks=6, got %d", job.CompletedTasks)
+	}
+	if job.ShareWeight < 1 || job.ShareWeight > 10 {
+		t.Fatalf("share weight out of range: %d", job.ShareWeight)
+	}
+	if job.EffectivePriority < 0 || job.EffectivePriority > 10 {
+		t.Fatalf("effective priority out of range: %d", job.EffectivePriority)
+	}
+	job.Mu().Unlock()
+}
+
+// TestConcurrentReconcileAndCompletion exercises concurrent job
+// reconciliation (ReconcileJobs) against task completion. ReconcileJobs
+// repairs job counters from persisted task states and must not corrupt
+// concurrent task completion state.
+func TestConcurrentReconcileAndCompletion(t *testing.T) {
+	coord, _, cleanup := createTestCoordinatorWithConfig(t, coordinator.Config{
+		AuthToken:              "test-token",
+		HeartbeatInterval:      5 * time.Second,
+		LeaseDuration:          20 * time.Second,
+		MaxRetries:             3,
+		WorkerSuspectThreshold: 10 * time.Second,
+		WorkerOfflineThreshold: 15 * time.Second,
+		SchedulingPolicy:       coordinator.SchedulingPolicyFairShare,
+		DefaultShareWeight:     1,
+		MaxShareWeight:         10,
+		PriorityAgingInterval:  30 * time.Second,
+	})
+	defer cleanup()
+
+	_, err := coord.WorkerRegistry().RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:            "w1",
+		Hostname:            "w1",
+		CpuCores:            4,
+		MaxConcurrentTasks:  10,
+		AuthToken:           "test-token",
+		SupportedWorkloadTypes: []string{"monte_carlo_pi"},
+		RuntimeCapabilities: []*v1.RuntimeCapability{
+			{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("register worker w1: %v", err)
+	}
+
+	jobID := "race-reconcile"
+	mustCreateJobViaScheduler(t, coord, jobID, int64(4*1000000), 1000000)
+
+	// Lease all 4 tasks
+	var leases []*v1.LeaseTaskResponse
+	for i := 0; i < 4; i++ {
+		resp := leaseTaskForWorker(t, coord.Scheduler(), "w1", []string{"monte_carlo_pi"})
+		if !resp.HasTask {
+			t.Fatalf("worker did not get task %d", i)
+		}
+		leases = append(leases, resp)
+	}
+
+	var wg sync.WaitGroup
+
+	// Goroutine 1: repeatedly reconcile jobs
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 5; i++ {
+			coord.Aggregator().ReconcileJobs()
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+
+	// Goroutine 2: complete all tasks
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for _, lr := range leases {
+			result, _ := proto.Marshal(&v1.MonteCarloPiResult{
+				PointsInside: 785398,
+				TotalSamples: 1000000,
+			})
+			_, err := coord.Scheduler().SubmitResult(context.Background(), &v1.SubmitResultRequest{
+				WorkerId:    "w1",
+				TaskId:      lr.TaskId,
+				LeaseId:     lr.LeaseId,
+				Result:      result,
+				ExecutionTimeMs: 100,
+			})
+			if err != nil {
+				t.Logf("submit error for %s: %v", lr.TaskId, err)
+			}
+		}
+	}()
+
+	wg.Wait()
+
+	// Final reconciliation to ensure persisted state matches
+	coord.Aggregator().ReconcileJobs()
+
+	// Verify all tasks completed and job is terminal
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 4 {
+		t.Fatalf("expected 4 tasks, got %d", len(tasks))
+	}
+	completed := 0
+	for _, tsk := range tasks {
+		status := fmt.Sprint(tsk["status"])
+		if status == "COMPLETED" {
+			completed++
+		}
+	}
+	if completed != 4 {
+		t.Fatalf("expected 4 completed tasks, got %d", completed)
+	}
+
+	job, ok := coord.Aggregator().GetJob(jobID)
+	if !ok {
+		t.Fatal("job not found")
+	}
+	job.Mu().Lock()
+	if job.Status != coordinator.JobStatusCompleted {
+		t.Fatalf("expected job status COMPLETED, got %s", job.Status)
+	}
+	if job.CompletedTasks != 4 {
+		t.Fatalf("expected CompletedTasks=4, got %d", job.CompletedTasks)
+	}
+	job.Mu().Unlock()
+}
+
+// TestConcurrentJobReadsAndWrites exercises multiple goroutines reading job
+// state via GetJob/GetJobs while other goroutines complete tasks. This
+// verifies that jobToMap and GetAllJobs observe a consistent snapshot under
+// job.mu.
+func TestConcurrentJobReadsAndWrites(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	_, err := coord.WorkerRegistry().RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:            "w1",
+		Hostname:            "w1",
+		CpuCores:            4,
+		MaxConcurrentTasks:  10,
+		AuthToken:           "test-token",
+		SupportedWorkloadTypes: []string{"monte_carlo_pi"},
+		RuntimeCapabilities: []*v1.RuntimeCapability{
+			{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("register worker w1: %v", err)
+	}
+
+	jobID := "race-reads-writes"
+	mustCreateJobViaScheduler(t, coord, jobID, int64(4*1000000), 1000000)
+
+	// Lease all 4 tasks
+	var leases []*v1.LeaseTaskResponse
+	for i := 0; i < 4; i++ {
+		resp := leaseTaskForWorker(t, coord.Scheduler(), "w1", []string{"monte_carlo_pi"})
+		if !resp.HasTask {
+			t.Fatalf("worker did not get task %d", i)
+		}
+		leases = append(leases, resp)
+	}
+
+	var wg sync.WaitGroup
+	readErrors := make([]error, 0)
+
+	// Goroutine 1: repeatedly read job state via GetJob
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 20; i++ {
+			job, ok := coord.Aggregator().GetJob(jobID)
+			if !ok {
+				continue
+			}
+			job.Mu().Lock()
+			_ = job.Status
+			_ = job.CompletedTasks
+			_ = job.FailedTasks
+			_ = job.Result
+			_ = job.LastError
+			job.Mu().Unlock()
+			time.Sleep(1 * time.Millisecond)
+		}
+	}()
+
+	// Goroutine 2: repeatedly read all jobs via GetJobs
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 20; i++ {
+			jobs := coord.GetJobs()
+			_ = jobs
+			time.Sleep(2 * time.Millisecond)
+		}
+	}()
+
+	// Goroutine 3: complete all tasks
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for _, lr := range leases {
+			result, _ := proto.Marshal(&v1.MonteCarloPiResult{
+				PointsInside: 785398,
+				TotalSamples: 1000000,
+			})
+			_, err := coord.Scheduler().SubmitResult(context.Background(), &v1.SubmitResultRequest{
+				WorkerId:    "w1",
+				TaskId:      lr.TaskId,
+				LeaseId:     lr.LeaseId,
+				Result:      result,
+				ExecutionTimeMs: 100,
+			})
+			if err != nil {
+				t.Logf("submit error for %s: %v", lr.TaskId, err)
+			}
+		}
+	}()
+
+	wg.Wait()
+
+	// Verify no read errors and all tasks completed
+	if len(readErrors) > 0 {
+		for _, err := range readErrors {
+			t.Errorf("read error: %v", err)
+		}
+	}
+
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 4 {
+		t.Fatalf("expected 4 tasks, got %d", len(tasks))
+	}
+	completed := 0
+	for _, tsk := range tasks {
+		status := fmt.Sprint(tsk["status"])
+		if status == "COMPLETED" {
+			completed++
+		}
+	}
+	if completed != 4 {
+		t.Fatalf("expected 4 completed tasks, got %d", completed)
+	}
+}

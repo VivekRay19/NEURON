@@ -1723,7 +1723,6 @@ func (s *Scheduler) updateFairShareState(job *Job) {
 	}
 
 	job.mu.Lock()
-	defer job.mu.Unlock()
 
 	if job.ShareWeight <= 0 {
 		job.ShareWeight = 1
@@ -1738,6 +1737,8 @@ func (s *Scheduler) updateFairShareState(job *Job) {
 	baseQuantum := int64(1_000_000) // 1ms in nanoseconds
 	job.VirtualRuntime += baseQuantum * int64(s.server.config.MaxShareWeight) / int64(job.ShareWeight)
 	job.LastScheduledAt = time.Now()
+
+	job.mu.Unlock()
 
 	log.Debug().
 		Str("job_id", job.JobID).
