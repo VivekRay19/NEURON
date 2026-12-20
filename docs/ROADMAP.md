@@ -675,7 +675,7 @@
 - Physical multi-machine validation (not performed)
 - Real Rust binary execution tests (Cargo not available in dev environment)
 
-**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), Phase 3 (Reliability & Monitoring), Phase 4 (Final Implementation & Production Hardening), Phase 7 (Critical Failover Repair & End-to-End Verification), and Phase 8 (Final Implementation & Production Hardening) are complete. M23 is NOT yet fully complete as a milestone. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
+**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), Phase 3 (Reliability & Monitoring), Phase 4 (Final Implementation & Production Hardening), Phase 7 (Critical Failover Repair & End-to-End Verification), Phase 8 (Deep Correctness Audit & CI Repair), and Phase 8.5 (CI Repair and Final Failover Correctness) are complete. M23 is NOT yet fully complete as a milestone. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
 
 ---
 

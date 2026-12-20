@@ -32,7 +32,7 @@
 | **M20** | **Distributed 3D Rendering using Blender** | **[DONE]** | **2026-12-18** | **Frame-based and tile-based distributed rendering, Blender adapter, Blender executor, Asset pipeline integration, Output artifact persistence** |
 | **M21** | **Distributed Video Processing using FFmpeg** | **[DONE]** | **2026-12-18** | **FFmpeg adapter with transcode, segment, audio, probe, concat; FFmpeg executor with asset pipeline; Mathematically correct segment decomposition; Actual video assembly via concat demuxer; FFprobe verification** |
 | **M22** | **Distributed AI Computing** | **[DONE]** | **2026-12-18** | **Python adapter with distributed inference (python_ai_inference_distributed), static inference runner, ONNX/PyTorch/TensorFlow backends, asset pipeline integration, model caching, batch decomposition** |
-| **M23** | **Polyglot Runtime, Security & Fault-Tolerant Execution** | **[IN PROGRESS]** | - | **Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 + Phase 8 complete: Rust runtime, execution contract, error classification, runtime registry, security hardening, circuit breakers, dashboard monitoring, durable telemetry, coordinator failover with atomic reassignment, project rebranding. Failover lifecycle verified with 10 end-to-end integration tests. NOT complete: C++ runtime, WebAssembly, ML selection, physical multi-machine validation** |
+| **M23** | **Polyglot Runtime, Security & Fault-Tolerant Execution** | **[IN PROGRESS]** | - | **Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 + Phase 8 + Phase 8.5 complete: Rust runtime, execution contract, error classification, runtime registry, security hardening, circuit breakers, dashboard monitoring, durable telemetry, coordinator failover with atomic reassignment, project rebranding, CI repair, deadlock-free job persistence, concurrency tests. Failover lifecycle verified with 10 end-to-end integration tests. NOT complete: C++ runtime, WebAssembly, ML selection, physical multi-machine validation** |
 | M24 | Zero-CLI Desktop Experience | [PLANNED] | - | Guided setup, process management, installer |
 
 ---
@@ -1383,6 +1383,42 @@ New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -P
 - Rust runtime requires Cargo to build; not tested with real binary
 - Physical multi-machine validation NOT performed
 - CI workflow not yet executed on GitHub (workflow file created, awaiting push)
+
+---
+
+## M23 Phase 8.5: CI Repair and Final Failover Correctness (2026-12-21)
+
+### Completed Work
+- **Deadlock Fix: job.mu vs persistJob** (`internal/coordinator/aggregator.go`): `persistJob()` now acquires `job.mu`, copies fields, releases lock, then performs DB I/O. `OnTaskCompleted`/`OnTaskFailed` explicitly unlock `job.mu` before calling `persistJob()`. Removed `defer job.mu.Unlock()` to avoid holding job lock during slow database writes.
+- **Deadlock Fix: UpdateJobShareWeight/UpdateJobPriority** (`internal/coordinator/scheduler.go`): Both functions now release `job.mu` (and `aggregator.mu`) before calling `persistJob()`, preventing self-deadlock on non-reentrant `sync.Mutex`.
+- **Concurrency Tests** (`tests/unit/aggregator_concurrency_test.go`): 3 new tests:
+  - `TestConcurrentLeaseAndCompletionDoNotDeadlock`: 4 workers, 4 jobs, 40 tasks concurrent lease+submit — verifies no deadlock and all tasks complete
+  - `TestConcurrentTaskCompletionAndFail`: concurrent success+failure for same job — verifies consistent terminal state
+  - `TestConcurrentTaskCompletion`: 3 concurrent completions — verifies all tasks reach COMPLETED status
+- **Full Validation**: `go build ./...` PASS, `go vet ./...` PASS, `go test ./... -count=1` PASS (37s)
+
+### Files Created/Modified
+- `internal/coordinator/aggregator.go` — Deadlock fix: persistJob lock management
+- `internal/coordinator/scheduler.go` — Deadlock fix: release locks before persistJob
+- `tests/unit/aggregator_concurrency_test.go` — New concurrency tests
+- `docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md` — SHA update to `641c0de8efd52797dbcba4b6804b0220f4c101b2`
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Commit: `641c0de8efd52797dbcba4b6804b0220f4c101b2`
+
+### Not Completed (M23 Phase 8.5 Excludes):
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work - M24)
+- Physical multi-machine validation (not performed)
+- Real Rust binary execution tests (Cargo not available in dev environment)
+
+### Honest Limitations:
+- M23 is IN PROGRESS, not complete
+- Rust runtime requires Cargo to build; not tested with real binary
+- Physical multi-machine validation NOT performed
 
 ---
 

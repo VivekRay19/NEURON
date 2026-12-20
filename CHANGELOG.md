@@ -84,7 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed - Milestone 23 Phase 8.5: CI Repair and Final Failover Correctness
 
 - **Linux Foreground App Detection Test Fix** (`internal/distribution/host_protection_test.go`): Fixed `TestHostProtectionForegroundAppDetection` to be platform-aware. On non-Windows, `ForegroundApp` is correctly empty (no desktop API available). On Windows, `ForegroundApp` may be populated if there's an active foreground window.
-- **Audit Report SHA** (`docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md`): Updated final SHA to `9d6ffd91e7f77ae21a73da792992822ed9b5b57a`; marked status as VERIFIED.
+- **Audit Report SHA** (`docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md`): Updated final SHA to `641c0de8efd52797dbcba4b6804b0220f4c101b2`; marked status as VERIFIED.
 
 ### Fixed - Milestone 23 Phase 8.3: CI Repair and Final Failover Correctness
 
