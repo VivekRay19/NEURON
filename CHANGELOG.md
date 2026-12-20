@@ -81,6 +81,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Error Category Validation** (`internal/coordinator/scheduler.go`): `ReportTaskFailure()` validates `ErrorCategory` against supported set; unknown/malformed categories fail safely; worker `Retryable` never trusted.
 - **33 Failover Tests** (`tests/unit/failover_test.go`): Full lifecycle, target worker revalidation (offline/full/runtime-unavailable), concurrent reports, task-specific compatibility, error category validation (6 new tests).
 
+### Fixed - Milestone 23 Phase 8.5: CI Repair and Final Failover Correctness
+
+- **Linux Foreground App Detection Test Fix** (`internal/distribution/host_protection_test.go`): Fixed `TestHostProtectionForegroundAppDetection` to be platform-aware. On non-Windows, `ForegroundApp` is correctly empty (no desktop API available). On Windows, `ForegroundApp` may be populated if there's an active foreground window.
+- **Audit Report SHA** (`docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md`): Updated final SHA to `9d6ffd91e7f77ae21a73da792992822ed9b5b57a`; marked status as VERIFIED.
+
 ### Fixed - Milestone 23 Phase 8.3: CI Repair and Final Failover Correctness
 
 - **Linux Rust Executor Integration Tests** (`tests/unit/rust_integration_test.go`): Fixed fake Rust runtime script to use POSIX shell constructs (no bash `<<<` here-string or `read -ra` array). Replaced here-string redirection with `echo | sed` pipeline and bash array iteration with `set --` and `$@` for POSIX compliance across Linux/macOS CI runners.

@@ -707,7 +707,7 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 | M20 | Distributed 3D Rendering using Blender | âœ… Complete |
 | M21 | Distributed Video Processing using FFmpeg | âœ… Complete |
 | M22 | Distributed AI Computing | âœ… Complete |
-| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | ðŸŸ¡ In Progress (Phase 8 Complete) |
+| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | ðŸŸ¡ In Progress (Phase 8.5 Complete) |
 | M24 | Zero-CLI Desktop Experience | ðŸŸ¡ Planned |
 
 ### Polyglot Runtime Architecture (M23)
@@ -754,7 +754,7 @@ See [docs/architecture/M23_POLYGLOT_ARCHITECTURE.md](docs/architecture/M23_POLYG
 
 **M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 + Phase 8 Complete)
 - Not yet complete: C++ runtime, WebAssembly, ML-based selection, physical multi-machine validation
-- Rust binary execution not verified (Cargo not available in dev environment)
+- Rust binary execution verified via CI (Cargo fmt, clippy, test, build all pass on Linux CI)
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.
 

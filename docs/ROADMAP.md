@@ -26,7 +26,7 @@
 | M20 | Distributed 3D Rendering using Blender | ✅ Complete |
 | M21 | Distributed Video Processing using FFmpeg | ✅ Complete |
 | M22 | Distributed AI Computing | ✅ Complete |
-| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | 🟡 In Progress (Phase 7 Complete) |
+| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | 🟡 In Progress (Phase 8.5 Complete) |
 | M24 | Zero-CLI Desktop Experience | 🟡 Planned |
 
 ---
@@ -603,7 +603,7 @@
 
 ---
 
-### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS (Phase 7 Complete)
+### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS (Phase 8.5 Complete)
 
 **Objective:** Enable NEURON to use appropriate programming languages for different responsibilities while operating through a unified execution architecture.
 
@@ -675,7 +675,7 @@
 - Physical multi-machine validation (not performed)
 - Real Rust binary execution tests (Cargo not available in dev environment)
 
-**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), Phase 3 (Reliability & Monitoring), Phase 4 (Final Implementation & Production Hardening), and Phase 7 (Critical Failover Repair & End-to-End Verification) are complete. M23 is NOT yet fully complete as a milestone. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
+**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), Phase 3 (Reliability & Monitoring), Phase 4 (Final Implementation & Production Hardening), Phase 7 (Critical Failover Repair & End-to-End Verification), and Phase 8 (Final Implementation & Production Hardening) are complete. M23 is NOT yet fully complete as a milestone. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
 
 ---
 

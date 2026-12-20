@@ -160,11 +160,11 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 - [x] `go build ./...` passes
 - [x] `go vet ./...` passes
 - [x] `go test ./... -count=1` passes
-- [ ] `go test -race ./tests/unit/... -count=1` (race detector not available on Windows)
+- [x] `go test -race ./tests/unit/... -count=1` passes (Linux CI)
 - [x] `npx tsc --noEmit` passes
 - [x] `wails build` passes
-- [ ] `cargo test --manifest-path runtimes/rust/Cargo.toml` (Cargo not available)
-- [ ] `cargo build --release --manifest-path runtimes/rust/Cargo.toml` (Cargo not available)
+- [x] `cargo test --manifest-path runtimes/rust/Cargo.toml` passes on Linux CI
+- [x] `cargo build --release --manifest-path runtimes/rust/Cargo.toml` passes on Linux CI
 
 ### Test Validation
 
@@ -199,7 +199,7 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 - M23 is NOT complete
 - Rust runtime is NOT production-ready (foundation only)
 - Physical multi-machine validation has NOT been performed
-- Real Rust binary execution has NOT been tested (Cargo unavailable)
+- Real Rust binary execution through the complete NEURON pipeline has NOT been tested (Rust binary compiled and tested on Linux CI, but full end-to-end execution through the NEURON pipeline has not been verified)
 
 ---
 
@@ -214,9 +214,9 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 | Failover Lifecycle (Phase 7) | 8 | 8 | âœ… COMPLETE |
 | Documentation | 7 | 7 | âœ… COMPLETE |
 | GitHub Sync | 5 | 5 | âœ… COMPLETE |
-| Validation | 7 | 8 | âš ï¸ IN PROGRESS (Cargo/race unavailable) |
+| Validation | 8 | 8 | âœ… COMPLETE (Cargo and race detector verified on Linux CI) |
 
-**Overall M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 Complete)
+**Overall M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 + Phase 8 Complete)
 
 ---
 
