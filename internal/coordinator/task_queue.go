@@ -1,6 +1,7 @@
 ﻿package coordinator
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -971,6 +972,33 @@ func (q *TaskQueue) FailAndRequeueTaskToWorker(taskID, leaseID, targetWorkerID, 
 			Str("task_type", task.TaskType).
 			Msg("Failover target worker does not support task type, refusing reassignment")
 		return "", false
+	}
+
+	// Deep compatibility check using the task's PortableTaskSpec if available.
+	// This validates required runtime ID, availability, circuit breaker state,
+	// required capabilities, CPU/memory/GPU/disk requirements, OS/arch,
+	// checkpoint requirements, and security/trust requirements.
+	if task.Metadata != nil {
+		if specJSON, ok := task.Metadata["portable_task_spec"]; ok && specJSON != "" {
+			var spec adapter.PortableTaskSpec
+			if err := json.Unmarshal([]byte(specJSON), &spec); err == nil {
+				ctx := context.Background()
+				result, err := q.server.scheduler.RuntimeCompatibility().Evaluate(
+					ctx, targetWorkerID, &spec,
+					q.server.scheduler.NetworkMonitor(),
+					q.server.scheduler.HostProtection(),
+				)
+				if err != nil || !result.Compatible {
+					q.mu.Unlock()
+					log.Warn().
+						Str("task_id", taskID).
+						Str("target_worker", targetWorkerID).
+						Str("reason", result.Explanation).
+						Msg("Failover target worker failed deep compatibility check, refusing reassignment")
+					return "", false
+				}
+			}
+		}
 	}
 
 	previousLeaseID := task.LeaseID

@@ -8,6 +8,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -45,12 +46,19 @@ type Scheduler struct {
 	reaperTicker *time.Ticker
 	reaperDone   chan struct{}
 	wg           sync.WaitGroup
+
+	// failedOverTasks tracks tasks that have been failed over to a replacement
+	// worker, so that recovery events can accurately reflect replacement
+	// execution outcomes.
+	failedOverTasks map[string]bool
+	failedOverMu    sync.Mutex
 }
 
 // NewScheduler creates a new scheduler.
 func NewScheduler(server *Server) *Scheduler {
 	s := &Scheduler{server: server}
 	s.runtimeCompat = NewRuntimeCompatibilityEngine(server)
+	s.failedOverTasks = make(map[string]bool)
 	return s
 }
 
@@ -833,7 +841,39 @@ func (s *Scheduler) SubmitResult(ctx context.Context, req *v1.SubmitResultReques
 		return &v1.SubmitResultResponse{Accepted: false, Message: err.Error()}, nil
 	}
 
+	// Record recovery execution succeeded if this task was previously failed over
+	// to a replacement worker.
+	s.failedOverMu.Lock()
+	_, wasFailedOver := s.failedOverTasks[req.TaskId]
+	s.failedOverMu.Unlock()
+	if wasFailedOver {
+		resultStr := ""
+		if req.Result != nil {
+			resultStr = string(req.Result)
+		}
+		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
+			"", resultStr, "", "recovery_execution_succeeded",
+			"recovery_execution_succeeded", "RUNTIME_SUCCESS")
+		deleteFailedOverTask(s, req.TaskId)
+	}
+
 	return &v1.SubmitResultResponse{Accepted: true, Message: "Result accepted"}, nil
+}
+
+// deleteFailedOverTask removes a task from the failed-over tracking map.
+func deleteFailedOverTask(s *Scheduler, taskID string) {
+	s.failedOverMu.Lock()
+	delete(s.failedOverTasks, taskID)
+	s.failedOverMu.Unlock()
+}
+
+// budgetExhausted reports whether the task has used all its retry attempts.
+func budgetExhausted(s *Scheduler, taskID string) bool {
+	task, ok := s.server.taskQueue.GetTask(taskID)
+	if !ok {
+		return false
+	}
+	return task.Attempt >= task.MaxAttempts
 }
 
 // ReportTaskFailure handles a worker's task failure report.
@@ -864,34 +904,51 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 	// Coordinator-authoritative error classification. The worker-supplied
 	// Retryable field is never trusted: a compromised or misconfigured worker
 	// cannot force arbitrary retries by setting Retryable=true, nor suppress
-	// legitimate recovery by setting Retryable=false. The coordinator's
-	// classification from execution.ClassifyError() is always authoritative.
+	// legitimate recovery by setting Retryable=false.
+	//
+	// The supplied ErrorCategory is validated against the supported category
+	// set. When valid, it is used as the authoritative category (coordinator
+	// does not rely exclusively on error-message substring matching). When
+	// empty, message-based classification is used as fallback (backward
+	// compatible). Unknown or malformed categories fail safely (not retryable).
 	classified := execution.ClassifyError(execution.ExecutionStatusFailed, req.ErrorMessage)
+	normalizedCategory, categoryValid := normalizeErrorCategory(req.ErrorCategory)
 
 	// Apply explicit retry policy for all supported error categories.
-	// Unknown or unrecognized categories fail safely (not retryable).
-	retryable := classified.RetryEligible
-	switch classified.Category {
-	case execution.ErrorCategorySecurityViolation,
-		execution.ErrorCategoryInputInvalid,
-		execution.ErrorCategoryCapabilityMismatch,
-		execution.ErrorCategoryAssetIntegrityFailure:
-		// Fail closed: never retry these categories automatically.
+	// When a category is explicitly provided but invalid, fail safely.
+	var retryable bool
+	if categoryValid {
+		// Worker-supplied category is authoritative when recognized.
+		classified.Category = execution.ErrorCategory(normalizedCategory)
+		switch classified.Category {
+		case execution.ErrorCategorySecurityViolation,
+			execution.ErrorCategoryInputInvalid,
+			execution.ErrorCategoryCapabilityMismatch,
+			execution.ErrorCategoryAssetIntegrityFailure:
+			// Fail closed: never retry these categories automatically.
+			retryable = false
+		case execution.ErrorCategoryCancelled:
+			// Cancellation is intentional; never retry.
+			retryable = false
+		case execution.ErrorCategoryRuntimeUnavailable:
+			// Runtime won't appear spontaneously; fail safe.
+			retryable = false
+		case execution.ErrorCategoryInternalError:
+			// Conservative: do not retry internal errors.
+			retryable = false
+		default:
+			// For all other categories (including RUNTIME_CRASH, WORKER_UNAVAILABLE,
+			// RESOURCE_EXHAUSTED, TIMEOUT, OUTPUT_INVALID), preserve the classified
+			// retry eligibility. The coordinator may still decide not to retry based
+			// on budget or compatibility.
+			retryable = classified.RetryEligible
+		}
+	} else if req.ErrorCategory != "" {
+		// Explicitly provided but unrecognized category - fail safely.
 		retryable = false
-	case execution.ErrorCategoryCancelled:
-		// Cancellation is intentional; never retry.
-		retryable = false
-	case execution.ErrorCategoryRuntimeUnavailable:
-		// Runtime won't appear spontaneously; fail safe.
-		retryable = false
-	case execution.ErrorCategoryInternalError:
-		// Conservative: do not retry internal errors.
-		retryable = false
-	default:
-		// For all other categories (including RUNTIME_CRASH, WORKER_UNAVAILABLE,
-		// RESOURCE_EXHAUSTED, TIMEOUT, OUTPUT_INVALID), preserve the classified
-		// retry eligibility. The coordinator may still decide not to retry based
-		// on budget or compatibility.
+	} else {
+		// No category supplied - fall back to message-based classification
+		// for backward compatibility with legacy workers.
 		retryable = classified.RetryEligible
 	}
 
@@ -930,6 +987,8 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 			_, reassigned := s.server.taskQueue.FailAndRequeueTaskToWorker(
 				req.TaskId, req.LeaseId, altWorker, req.ErrorMessage)
 			if reassigned {
+				// Track that this task was failed over to a replacement worker.
+				s.failedOverTasks[req.TaskId] = true
 				// Record recovery event with failover info.
 				s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
 					altWorker, req.ErrorMessage, string(classified.Code),
@@ -963,6 +1022,18 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 		}, nil
 	}
 
+	// Record recovery_failed if a previously failed-over task fails again.
+	s.failedOverMu.Lock()
+	_, wasFailedOver := s.failedOverTasks[req.TaskId]
+	s.failedOverMu.Unlock()
+	if wasFailedOver {
+		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
+			"", req.ErrorMessage, string(classified.Code),
+			"worker_failover",
+			"recovery_failed", string(classified.Category))
+		deleteFailedOverTask(s, req.TaskId)
+	}
+
 	// No compatible alternative or reassignment failed; record standard
 	// recovery event. The task remains QUEUED for general retry.
 	if canRetry {
@@ -970,6 +1041,14 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 			"", req.ErrorMessage, string(classified.Code),
 			"worker_failover",
 			"recovery_no_alternative", string(classified.Category))
+	}
+
+	// Record retry_budget_exhausted when the task can no longer be retried.
+	if !willRetry && !canRetry && budgetExhausted(s, req.TaskId) {
+		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
+			"", req.ErrorMessage, string(classified.Code),
+			"worker_failover",
+			"retry_budget_exhausted", string(classified.Category))
 	}
 
 	message := "Failure recorded"
@@ -1036,6 +1115,39 @@ func (s *Scheduler) recordRecoveryEvent(taskID, leaseID, workerID, runtimeID, er
 // RecordRecoveryEvent is the exported version of recordRecoveryEvent for testing.
 func (s *Scheduler) RecordRecoveryEvent(taskID, leaseID, workerID, errorMessage, recoveryAction string) {
 	s.recordRecoveryEvent(taskID, leaseID, workerID, "", errorMessage, "E999", recoveryAction, "retry_queued", "RUNTIME_FAILURE")
+}
+
+// validErrorCategories is the set of coordinator-recognized error categories.
+// Worker-supplied categories are validated against this set; unknown or
+// malformed categories fail safely (not retryable).
+var validErrorCategories = map[string]bool{
+	string(execution.ErrorCategorySecurityViolation):      true,
+	string(execution.ErrorCategoryInputInvalid):           true,
+	string(execution.ErrorCategoryCapabilityMismatch):     true,
+	string(execution.ErrorCategoryAssetIntegrityFailure):  true,
+	string(execution.ErrorCategoryRuntimeUnavailable):     true,
+	string(execution.ErrorCategoryRuntimeCrash):           true,
+	string(execution.ErrorCategoryWorkerUnavailable):      true,
+	string(execution.ErrorCategoryResourceExhausted):      true,
+	string(execution.ErrorCategoryTimeout):                true,
+	string(execution.ErrorCategoryCancelled):              true,
+	string(execution.ErrorCategoryOutputInvalid):          true,
+	string(execution.ErrorCategoryInternalError):          true,
+}
+
+// normalizeErrorCategory trims and validates the worker-supplied error category
+// against the supported set. Returns the normalized category and whether it is
+// recognized. Unknown or empty categories return the raw value with ok=false,
+// causing the coordinator to fail safely (not retryable).
+func normalizeErrorCategory(cat string) (string, bool) {
+	cat = strings.TrimSpace(cat)
+	if cat == "" {
+		return "", false
+	}
+	if validErrorCategories[cat] {
+		return cat, true
+	}
+	return cat, false
 }
 
 // findCompatibleAlternativeWorkers returns workers that are genuinely

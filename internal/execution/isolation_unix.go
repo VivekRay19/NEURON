@@ -7,11 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
-	"runtime"
 	"syscall"
-	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -92,13 +91,11 @@ func ExecuteWithRLimits(ctx context.Context, spec ExecutionSpec, limits Resource
 	}
 
 	workingDir := spec.WorkingDir
-	cleanup := false
 	if workingDir == "" {
 		workingDir, err = os.MkdirTemp("", "neuron-exec-*")
 		if err != nil {
 			return nil, fmt.Errorf("create working dir: %w", err)
 		}
-		cleanup = true
 		defer os.RemoveAll(workingDir)
 	}
 
@@ -202,7 +199,8 @@ func ExecuteWithRLimits(ctx context.Context, spec ExecutionSpec, limits Resource
 }
 
 // readLimitedPipe reads from a pipe with a size limit.
-func readLimitedPipe(pipe *os.File, maxSize int64, out chan<- []byte, errCh chan<- error) {
+func readLimitedPipe(pipe io.ReadCloser, maxSize int64, out chan<- []byte, errCh chan<- error) {
+	defer pipe.Close()
 	buf := make([]byte, 0, maxSize+1)
 	tmp := make([]byte, 32*1024)
 

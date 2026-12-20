@@ -168,7 +168,6 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 		AvailableMemoryBytes:   worker.AvailableMemoryBytes,
 		TotalDiskBytes:         worker.TotalDiskBytes,
 		AvailableDiskBytes:     worker.AvailableDiskBytes,
-		GPUs:                   worker.GPUs,
 		OS:                     worker.OS,
 		Arch:                   worker.Arch,
 		MaxConcurrentTasks:     worker.MaxConcurrentTasks,
@@ -177,6 +176,15 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 		RuntimeCapabilities:    worker.RuntimeCapabilities,
 		LastUpdated:            time.Now(),
 	}
+
+	// Deep-copy slice fields to prevent data races if the original slices
+	// are mutated after the snapshot lock is released. Strings and GPUInfo
+	// fields are value types (immutable or copy-on-write), so a shallow copy
+	// of the slice header with new backing array is sufficient.
+	snapshot.GPUs = append([]*v1.GPUInfo(nil), worker.GPUs...)
+	snapshot.SupportedWorkloadTypes = append([]string(nil), worker.SupportedWorkloadTypes...)
+	snapshot.RuntimeCapabilities = append([]*v1.RuntimeCapability(nil), worker.RuntimeCapabilities...)
+
 	worker.mu.RUnlock()
 
 	result := &CompatibilityResult{

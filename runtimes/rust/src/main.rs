@@ -122,14 +122,22 @@ fn execute_vector_sum(req: &RuntimeRequest) -> RuntimeResponse {
     let values = match req.payload.get("values") {
         Some(v) => v,
         None => {
-            return RuntimeResponse::error(&req.request_id, &req.task_id, "missing 'values' in payload".to_string());
+            return RuntimeResponse::error(
+                &req.request_id,
+                &req.task_id,
+                "missing 'values' in payload".to_string(),
+            );
         }
     };
 
     let arr = match values.as_array() {
         Some(a) => a,
         None => {
-            return RuntimeResponse::error(&req.request_id, &req.task_id, "'values' must be an array".to_string());
+            return RuntimeResponse::error(
+                &req.request_id,
+                &req.task_id,
+                "'values' must be an array".to_string(),
+            );
         }
     };
 
@@ -137,7 +145,11 @@ fn execute_vector_sum(req: &RuntimeRequest) -> RuntimeResponse {
         return RuntimeResponse::error(
             &req.request_id,
             &req.task_id,
-            format!("input too large: {} values (max {})", arr.len(), MAX_INPUT_VALUES),
+            format!(
+                "input too large: {} values (max {})",
+                arr.len(),
+                MAX_INPUT_VALUES
+            ),
         );
     }
 
@@ -146,7 +158,11 @@ fn execute_vector_sum(req: &RuntimeRequest) -> RuntimeResponse {
         let num = match v.as_f64() {
             Some(n) if n.is_finite() => n,
             _ => {
-                return RuntimeResponse::error(&req.request_id, &req.task_id, "all values in 'values' must be finite numbers".to_string());
+                return RuntimeResponse::error(
+                    &req.request_id,
+                    &req.task_id,
+                    "all values in 'values' must be finite numbers".to_string(),
+                );
             }
         };
         sum += n;
@@ -167,14 +183,22 @@ fn execute_vector_dot(req: &RuntimeRequest) -> RuntimeResponse {
     let a = match req.payload.get("a").and_then(|v| v.as_array()) {
         Some(a) => a,
         None => {
-            return RuntimeResponse::error(&req.request_id, &req.task_id, "missing or invalid 'a' array in payload".to_string());
+            return RuntimeResponse::error(
+                &req.request_id,
+                &req.task_id,
+                "missing or invalid 'a' array in payload".to_string(),
+            );
         }
     };
 
     let b = match req.payload.get("b").and_then(|v| v.as_array()) {
         Some(b) => b,
         None => {
-            return RuntimeResponse::error(&req.request_id, &req.task_id, "missing or invalid 'b' array in payload".to_string());
+            return RuntimeResponse::error(
+                &req.request_id,
+                &req.task_id,
+                "missing or invalid 'b' array in payload".to_string(),
+            );
         }
     };
 
@@ -182,7 +206,11 @@ fn execute_vector_dot(req: &RuntimeRequest) -> RuntimeResponse {
         return RuntimeResponse::error(
             &req.request_id,
             &req.task_id,
-            format!("vector length mismatch: a has {} elements, b has {} elements", a.len(), b.len()),
+            format!(
+                "vector length mismatch: a has {} elements, b has {} elements",
+                a.len(),
+                b.len()
+            ),
         );
     }
 
@@ -190,7 +218,11 @@ fn execute_vector_dot(req: &RuntimeRequest) -> RuntimeResponse {
         return RuntimeResponse::error(
             &req.request_id,
             &req.task_id,
-            format!("input too large: {} values (max {})", a.len(), MAX_INPUT_VALUES),
+            format!(
+                "input too large: {} values (max {})",
+                a.len(),
+                MAX_INPUT_VALUES
+            ),
         );
     }
 
@@ -199,13 +231,21 @@ fn execute_vector_dot(req: &RuntimeRequest) -> RuntimeResponse {
         let na = match va.as_f64() {
             Some(n) if n.is_finite() => n,
             _ => {
-                return RuntimeResponse::error(&req.request_id, &req.task_id, "all values in 'a' must be finite numbers".to_string());
+                return RuntimeResponse::error(
+                    &req.request_id,
+                    &req.task_id,
+                    "all values in 'a' must be finite numbers".to_string(),
+                );
             }
         };
         let nb = match vb.as_f64() {
             Some(n) if n.is_finite() => n,
             _ => {
-                return RuntimeResponse::error(&req.request_id, &req.task_id, "all values in 'b' must be finite numbers".to_string());
+                return RuntimeResponse::error(
+                    &req.request_id,
+                    &req.task_id,
+                    "all values in 'b' must be finite numbers".to_string(),
+                );
             }
         };
         dot += na * nb;
@@ -226,14 +266,22 @@ fn execute_vector_scale(req: &RuntimeRequest) -> RuntimeResponse {
     let values = match req.payload.get("values").and_then(|v| v.as_array()) {
         Some(a) => a,
         None => {
-            return RuntimeResponse::error(&req.request_id, &req.task_id, "missing or invalid 'values' array in payload".to_string());
+            return RuntimeResponse::error(
+                &req.request_id,
+                &req.task_id,
+                "missing or invalid 'values' array in payload".to_string(),
+            );
         }
     };
 
     let factor = match req.payload.get("factor").and_then(|v| v.as_f64()) {
         Some(f) if f.is_finite() => f,
         _ => {
-            return RuntimeResponse::error(&req.request_id, &req.task_id, "missing or invalid 'factor' in payload".to_string());
+            return RuntimeResponse::error(
+                &req.request_id,
+                &req.task_id,
+                "missing or invalid 'factor' in payload".to_string(),
+            );
         }
     };
 
@@ -241,7 +289,11 @@ fn execute_vector_scale(req: &RuntimeRequest) -> RuntimeResponse {
         return RuntimeResponse::error(
             &req.request_id,
             &req.task_id,
-            format!("input too large: {} values (max {})", values.len(), MAX_INPUT_VALUES),
+            format!(
+                "input too large: {} values (max {})",
+                values.len(),
+                MAX_INPUT_VALUES
+            ),
         );
     }
 
@@ -250,7 +302,11 @@ fn execute_vector_scale(req: &RuntimeRequest) -> RuntimeResponse {
         match v.as_f64() {
             Some(n) if n.is_finite() => {}
             _ => {
-                return RuntimeResponse::error(&req.request_id, &req.task_id, "all values must be finite numbers".to_string());
+                return RuntimeResponse::error(
+                    &req.request_id,
+                    &req.task_id,
+                    "all values must be finite numbers".to_string(),
+                );
             }
         }
     }
@@ -258,7 +314,9 @@ fn execute_vector_scale(req: &RuntimeRequest) -> RuntimeResponse {
     let scaled: Vec<serde_json::Value> = values
         .iter()
         .map(|v| {
-            serde_json::Value::Number(serde_json::Number::from_f64(v.as_f64().unwrap() * factor).unwrap())
+            serde_json::Value::Number(
+                serde_json::Number::from_f64(v.as_f64().unwrap() * factor).unwrap(),
+            )
         })
         .collect();
 
@@ -276,17 +334,25 @@ fn execute_vector_scale(req: &RuntimeRequest) -> RuntimeResponse {
 fn execute_request(req: &RuntimeRequest) -> RuntimeResponse {
     // Validate protocol version
     if req.version != PROTOCOL_VERSION {
-        return RuntimeResponse::error(&req.request_id, &req.task_id, format!(
-            "unsupported protocol version: {} (expected {})",
-            req.version, PROTOCOL_VERSION
-        ));
+        return RuntimeResponse::error(
+            &req.request_id,
+            &req.task_id,
+            format!(
+                "unsupported protocol version: {} (expected {})",
+                req.version, PROTOCOL_VERSION
+            ),
+        );
     }
 
     match req.operation.as_str() {
         "rust_vector_sum" => execute_vector_sum(req),
         "rust_vector_dot" => execute_vector_dot(req),
         "rust_vector_scale" => execute_vector_scale(req),
-        _ => RuntimeResponse::error(&req.request_id, &req.task_id, format!("unsupported operation: {}", req.operation)),
+        _ => RuntimeResponse::error(
+            &req.request_id,
+            &req.task_id,
+            format!("unsupported operation: {}", req.operation),
+        ),
     }
 }
 
@@ -299,11 +365,15 @@ fn main() {
 
     // Health check mode
     if args.len() > 1 && args[1] == "--health" {
-        println!("{}", serde_json::to_string(&serde_json::json!({
-            "runtime": RUNTIME_ID,
-            "version": RUNTIME_VERSION,
-            "protocol": PROTOCOL_VERSION,
-        })).unwrap());
+        println!(
+            "{}",
+            serde_json::to_string(&serde_json::json!({
+                "runtime": RUNTIME_ID,
+                "version": RUNTIME_VERSION,
+                "protocol": PROTOCOL_VERSION,
+            }))
+            .unwrap()
+        );
         process::exit(0);
     }
 
@@ -343,7 +413,11 @@ fn main() {
             let resp = RuntimeResponse::error(
                 "",
                 "",
-                format!("request too large: {} bytes (max {})", line.len(), MAX_REQUEST_BYTES),
+                format!(
+                    "request too large: {} bytes (max {})",
+                    line.len(),
+                    MAX_REQUEST_BYTES
+                ),
             );
             let _ = writeln!(stdout_lock, "{}", resp.to_json());
             let _ = stdout_lock.flush();
@@ -378,7 +452,11 @@ fn main() {
             let size_err = RuntimeResponse::error(
                 &resp.request_id,
                 &resp.task_id,
-                format!("response too large: {} bytes (max {})", resp_json.len(), MAX_RESPONSE_BYTES),
+                format!(
+                    "response too large: {} bytes (max {})",
+                    resp_json.len(),
+                    MAX_RESPONSE_BYTES
+                ),
             );
             let size_err_json = serde_json::to_string(&size_err).unwrap_or_else(|_| {
                 r#"{"protocol_version":1,"request_id":"","task_id":"","status":"error","result":null,"error":"response too large"}"#.to_string()
@@ -408,7 +486,12 @@ mod tests {
         };
         let resp = execute_request(&req);
         assert_eq!(resp.status, "success");
-        let sum = resp.result.as_ref().and_then(|v| v.get("sum")).and_then(|v| v.as_f64()).unwrap();
+        let sum = resp
+            .result
+            .as_ref()
+            .and_then(|v| v.get("sum"))
+            .and_then(|v| v.as_f64())
+            .unwrap();
         assert!((sum - 6.0).abs() < 1e-9);
     }
 
@@ -423,7 +506,12 @@ mod tests {
         };
         let resp = execute_request(&req);
         assert_eq!(resp.status, "success");
-        let dot = resp.result.as_ref().and_then(|v| v.get("dot")).and_then(|v| v.as_f64()).unwrap();
+        let dot = resp
+            .result
+            .as_ref()
+            .and_then(|v| v.get("dot"))
+            .and_then(|v| v.as_f64())
+            .unwrap();
         assert!((dot - 11.0).abs() < 1e-9);
     }
 
@@ -438,7 +526,12 @@ mod tests {
         };
         let resp = execute_request(&req);
         assert_eq!(resp.status, "success");
-        let values = resp.result.as_ref().and_then(|v| v.get("values")).and_then(|v| v.as_array()).unwrap();
+        let values = resp
+            .result
+            .as_ref()
+            .and_then(|v| v.get("values"))
+            .and_then(|v| v.as_array())
+            .unwrap();
         assert_eq!(values.len(), 2);
         assert!((values[0].as_f64().unwrap() - 3.0).abs() < 1e-9);
         assert!((values[1].as_f64().unwrap() - 6.0).abs() < 1e-9);
@@ -483,7 +576,12 @@ mod tests {
         };
         let resp = execute_request(&req);
         assert_eq!(resp.status, "success");
-        let sum = resp.result.as_ref().and_then(|v| v.get("sum")).and_then(|v| v.as_f64()).unwrap();
+        let sum = resp
+            .result
+            .as_ref()
+            .and_then(|v| v.get("sum"))
+            .and_then(|v| v.as_f64())
+            .unwrap();
         assert!((sum - 0.0).abs() < 1e-9);
     }
 
@@ -585,7 +683,12 @@ mod tests {
         };
         let resp = execute_request(&req);
         assert_eq!(resp.status, "success");
-        let sum = resp.result.as_ref().and_then(|v| v.get("sum")).and_then(|v| v.as_f64()).unwrap();
+        let sum = resp
+            .result
+            .as_ref()
+            .and_then(|v| v.get("sum"))
+            .and_then(|v| v.as_f64())
+            .unwrap();
         assert!((sum - (-6.0)).abs() < 1e-9);
     }
 
@@ -600,7 +703,12 @@ mod tests {
         };
         let resp = execute_request(&req);
         assert_eq!(resp.status, "success");
-        let sum = resp.result.as_ref().and_then(|v| v.get("sum")).and_then(|v| v.as_f64()).unwrap();
+        let sum = resp
+            .result
+            .as_ref()
+            .and_then(|v| v.get("sum"))
+            .and_then(|v| v.as_f64())
+            .unwrap();
         assert!((sum - 3e15).abs() < 1e-6);
     }
 
@@ -617,7 +725,12 @@ mod tests {
         };
         let resp = execute_request(&req);
         assert_eq!(resp.status, "success");
-        let sum = resp.result.as_ref().and_then(|v| v.get("sum")).and_then(|v| v.as_f64()).unwrap();
+        let sum = resp
+            .result
+            .as_ref()
+            .and_then(|v| v.get("sum"))
+            .and_then(|v| v.as_f64())
+            .unwrap();
         assert!((sum - (MAX_INPUT_VALUES as f64)).abs() < 1e-3);
     }
 }

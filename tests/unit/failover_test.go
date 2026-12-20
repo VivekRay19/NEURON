@@ -913,13 +913,12 @@ func TestWorkerWithoutMemoryRejected(t *testing.T) {
 	}
 }
 
-// TestRuntimeVersionIncompatibilityRejected tests that runtime version
-// constraints are checked for compatibility.
-// Note: The current PortableTaskSpec schema does not include a
-// RequiredRuntimeVersion field, so this test verifies that a worker
-// advertising the required runtime ID IS compatible. True version-range
-// enforcement is not yet implemented in the PortableTaskSpec contract.
-func TestRuntimeVersionIncompatibilityRejected(t *testing.T) {
+// TestRequiredRuntimeIDCompatibility verifies that a worker advertising the
+// required runtime ID is compatible with a task that specifies that runtime.
+// Note: The PortableTaskSpec schema does not include a RequiredRuntimeVersion
+// field, so version-range enforcement is not implemented. This test verifies
+// runtime ID matching only, not version range matching.
+func TestRequiredRuntimeIDCompatibility(t *testing.T) {
 	coord, _, cleanup := createTestCoordinator(t)
 	defer cleanup()
 
@@ -1047,6 +1046,145 @@ func TestFailoverRejectsInputInvalid(t *testing.T) {
 	}
 	if tasks[0]["assigned_worker"] != "worker-a" {
 		t.Fatalf("Expected task still assigned to worker-a (no failover for invalid input), got worker=%s", tasks[0]["assigned_worker"])
+	}
+}
+
+// setupFailoverTask creates a job, registers two compatible workers, enqueues
+// a task, leases it to worker-a, and returns the task ID, job ID, and lease ID.
+func setupFailoverTask(t *testing.T, coord *coordinator.Server, scheduler *coordinator.Scheduler) (string, string, string) {
+	registerFailoverWorker(t, coord, "worker-a", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+	registerFailoverWorker(t, coord, "worker-b", []string{"rust_vector_sum"}, []*v1.RuntimeCapability{
+		{RuntimeId: "rust", Language: "Rust", RuntimeVersion: "1.75", SupportedTaskTypes: []string{"rust_vector_sum"}, Available: true},
+	}, 8*1024*1024*1024, nil, "linux", "amd64")
+
+	taskID := "cat-test-task"
+	jobID := "cat-test-job"
+	enqueueTaskWithJob(t, coord, taskID, jobID, "rust_vector_sum", 0, 3)
+
+	leaseResp := leaseTaskForWorker(t, scheduler, "worker-a", []string{"rust_vector_sum"})
+	if !leaseResp.HasTask {
+		t.Fatal("Expected worker-a to lease a task")
+	}
+	return taskID, jobID, leaseResp.LeaseId
+}
+
+// TestReportTaskFailureRuntimeCrashRetryableFalse verifies that a RUNTIME_CRASH
+// failure is still retryable even when the worker supplies Retryable=false.
+// The coordinator's classification is authoritative; the worker's boolean is ignored.
+func TestReportTaskFailureRuntimeCrashRetryableFalse(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+	taskID, _, leaseID := setupFailoverTask(t, coord, scheduler)
+
+	// RUNTIME_CRASH is retryable per coordinator policy, even if worker says false
+	resp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "runtime crashed", "RUNTIME_CRASH", false)
+	if !resp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", resp.Message)
+	}
+	if !resp.WillRetry {
+		t.Fatal("Expected WillRetry=true for RUNTIME_CRASH even with Retryable=false")
+	}
+}
+
+// TestReportTaskFailureUnknownCategory verifies that an unknown error category
+// fails safely (not retryable).
+func TestReportTaskFailureUnknownCategory(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+	taskID, _, leaseID := setupFailoverTask(t, coord, scheduler)
+
+	// Unknown category should fail safely (not retryable)
+	resp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "some error", "UNKNOWN_CATEGORY", true)
+	if !resp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", resp.Message)
+	}
+	if resp.WillRetry {
+		t.Fatal("Expected WillRetry=false for unknown error category")
+	}
+}
+
+// TestReportTaskFailureEmptyCategory verifies that an empty error category
+// falls back to message-based classification (backward compatible).
+func TestReportTaskFailureEmptyCategory(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+	taskID, _, leaseID := setupFailoverTask(t, coord, scheduler)
+
+	// Empty category: message-based classification applies (RUNTIME_CRASH is retryable)
+	resp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "runtime crashed", "", true)
+	if !resp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", resp.Message)
+	}
+	if !resp.WillRetry {
+		t.Fatal("Expected WillRetry=true for empty category with RUNTIME_CRASH message")
+	}
+}
+
+// TestReportTaskFailureMalformedCategory verifies that a malformed category
+// fails safely (not retryable).
+func TestReportTaskFailureMalformedCategory(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+	taskID, _, leaseID := setupFailoverTask(t, coord, scheduler)
+
+	// Malformed category (lowercase, not matching valid set) should fail safely
+	resp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "runtime crashed", "runtime_crash", true)
+	if !resp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", resp.Message)
+	}
+	if resp.WillRetry {
+		t.Fatal("Expected WillRetry=false for malformed category")
+	}
+}
+
+// TestReportTaskFailureCategoryAndMessageDisagree verifies that the
+// coordinator-authoritative category takes precedence over a misleading
+// error message.
+func TestReportTaskFailureCategoryAndMessageDisagree(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+	taskID, _, leaseID := setupFailoverTask(t, coord, scheduler)
+
+	// Message says "runtime crashed" (would be retryable) but category says
+	// SECURITY_VIOLATION (not retryable). Category takes precedence.
+	resp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "runtime crashed", "SECURITY_VIOLATION", true)
+	if !resp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", resp.Message)
+	}
+	if resp.WillRetry {
+		t.Fatal("Expected WillRetry=false when category is SECURITY_VIOLATION despite misleading message")
+	}
+}
+
+// TestReportTaskFailureMisleadingMessage verifies that a worker cannot force
+// retries by using misleading error-message text with Retryable=true.
+func TestReportTaskFailureMisleadingMessage(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+	taskID, _, leaseID := setupFailoverTask(t, coord, scheduler)
+
+	// Message says "runtime crashed" (sounds retryable) but category is
+	// SECURITY_VIOLATION (not retryable). Category takes precedence.
+	resp := reportTaskFailure(t, scheduler, "worker-a", taskID, leaseID, "runtime crashed due to security violation", "SECURITY_VIOLATION", true)
+	if !resp.Accepted {
+		t.Fatalf("Expected failure report accepted, got: %s", resp.Message)
+	}
+	if resp.WillRetry {
+		t.Fatal("Expected WillRetry=false when category is SECURITY_VIOLATION despite misleading message")
 	}
 }
 

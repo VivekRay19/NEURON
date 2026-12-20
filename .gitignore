@@ -2,6 +2,7 @@
 bin/
 *.exe
 build/
+runtimes/rust/target/
 
 # Go
 vendor/
