@@ -146,15 +146,16 @@ func (a *Aggregator) OnTaskCompleted(jobID string, task *Task) {
 	counts := a.taskCounts(jobID)
 
 	job.mu.Lock()
-	defer job.mu.Unlock()
-
 	if job.Status == JobStatusCancelled {
+		job.mu.Unlock()
 		return
 	}
 
 	a.aggregateTaskResult(job, task)
 	a.refreshJobCountsLocked(job, counts)
 	a.maybeCompleteJobLocked(job)
+
+	job.mu.Unlock()
 
 	if err := a.persistJob(job); err != nil {
 		log.Error().Err(err).Str("job_id", jobID).Msg("Failed to persist job progress")
@@ -176,9 +177,8 @@ func (a *Aggregator) OnTaskFailed(jobID string, task *Task) {
 	counts := a.taskCounts(jobID)
 
 	job.mu.Lock()
-	defer job.mu.Unlock()
-
 	if job.Status == JobStatusCancelled {
+		job.mu.Unlock()
 		return
 	}
 
@@ -187,6 +187,8 @@ func (a *Aggregator) OnTaskFailed(jobID string, task *Task) {
 	}
 	a.refreshJobCountsLocked(job, counts)
 	a.maybeCompleteJobLocked(job)
+
+	job.mu.Unlock()
 
 	if err := a.persistJob(job); err != nil {
 		log.Error().Err(err).Str("job_id", jobID).Msg("Failed to persist job failure")
@@ -378,6 +380,7 @@ func (a *Aggregator) completeJobLocked(job *Job) {
 
 // persistJob saves job progress to the database.
 func (a *Aggregator) persistJob(job *Job) error {
+	job.mu.Lock()
 	resultJSON, _ := json.Marshal(job.Result)
 
 	var completedAt any
@@ -388,13 +391,22 @@ func (a *Aggregator) persistJob(job *Job) error {
 	if !job.LastScheduledAt.IsZero() {
 		lastScheduledAt = job.LastScheduledAt.UnixMilli()
 	}
+	status := job.Status
+	completedTasks := job.CompletedTasks
+	failedTasks := job.FailedTasks
+	lastError := job.LastError
+	shareWeight := job.ShareWeight
+	virtualRuntime := job.VirtualRuntime
+	effectivePriority := job.EffectivePriority
+	jobID := job.JobID
+	job.mu.Unlock()
 
 	_, err := a.server.db.Exec(`
 		UPDATE jobs SET status=?, completed_tasks=?, failed_tasks=?, result_json=?, last_error=?, completed_at=?,
 		                 share_weight=?, virtual_runtime=?, effective_priority=?, last_scheduled_at=?
 		WHERE job_id=?
-	`, job.Status, job.CompletedTasks, job.FailedTasks, string(resultJSON), job.LastError, completedAt,
-		job.ShareWeight, job.VirtualRuntime, job.EffectivePriority, lastScheduledAt, job.JobID)
+	`, status, completedTasks, failedTasks, string(resultJSON), lastError, completedAt,
+		shareWeight, virtualRuntime, effectivePriority, lastScheduledAt, jobID)
 
 	return err
 }

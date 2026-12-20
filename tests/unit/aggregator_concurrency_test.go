@@ -118,4 +118,217 @@ func TestConcurrentLeaseAndCompletionDoNotDeadlock(t *testing.T) {
 	}
 }
 
+// TestConcurrentTaskCompletionAndFail exercises concurrent task completion
+// and failure for the same job, exposing the race between task completion
+// (which mutates job fields under job.mu) and persistJob (which reads job
+// fields without holding job.mu).
+func TestConcurrentTaskCompletionAndFail(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
 
+	scheduler := coord.Scheduler()
+
+	_, err := coord.WorkerRegistry().RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:            "w1",
+		Hostname:            "w1",
+		CpuCores:            4,
+		MaxConcurrentTasks:  2,
+		AuthToken:           "test-token",
+		SupportedWorkloadTypes: []string{"monte_carlo_pi"},
+		RuntimeCapabilities: []*v1.RuntimeCapability{
+			{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("register worker w1: %v", err)
+	}
+	_, err = coord.WorkerRegistry().RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:            "w2",
+		Hostname:            "w2",
+		CpuCores:            4,
+		MaxConcurrentTasks:  2,
+		AuthToken:           "test-token",
+		SupportedWorkloadTypes: []string{"monte_carlo_pi"},
+		RuntimeCapabilities: []*v1.RuntimeCapability{
+			{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("register worker w2: %v", err)
+	}
+
+	jobID := "race-complete-fail"
+	enqueueTaskWithJob(t, coord, jobID+"-a", jobID, "monte_carlo_pi", 0, 3)
+	enqueueTaskWithJob(t, coord, jobID+"-b", jobID, "monte_carlo_pi", 0, 3)
+	enqueueTaskWithJob(t, coord, jobID+"-c", jobID, "monte_carlo_pi", 0, 3)
+
+	// Lease both tasks to different workers
+	lease1 := leaseTaskForWorker(t, scheduler, "w1", []string{"monte_carlo_pi"})
+	if !lease1.HasTask {
+		t.Fatal("w1 did not get a task")
+	}
+	lease2 := leaseTaskForWorker(t, scheduler, "w2", []string{"monte_carlo_pi"})
+	if !lease2.HasTask {
+		t.Fatal("w2 did not get a task")
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	// w1 completes its task successfully
+	go func() {
+		defer wg.Done()
+		result, _ := proto.Marshal(&v1.MonteCarloPiResult{
+			PointsInside: 785398,
+			TotalSamples: 1000000,
+		})
+		_, err := coord.Scheduler().SubmitResult(context.Background(), &v1.SubmitResultRequest{
+			WorkerId:    "w1",
+			TaskId:      lease1.TaskId,
+			LeaseId:     lease1.LeaseId,
+			Result:      result,
+		})
+		if err != nil {
+			t.Logf("w1 submit error: %v", err)
+		}
+	}()
+
+	// w2 fails its task
+	go func() {
+		defer wg.Done()
+		_, err := coord.Scheduler().ReportTaskFailure(context.Background(), &v1.ReportTaskFailureRequest{
+			WorkerId:    "w2",
+			TaskId:      lease2.TaskId,
+			LeaseId:     lease2.LeaseId,
+			ErrorMessage: "simulated failure",
+			Retryable:    false,
+		})
+		if err != nil {
+			t.Logf("w2 failure report error: %v", err)
+		}
+	}()
+
+	wg.Wait()
+
+	// Verify the job is in a consistent state
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 3 {
+		t.Fatalf("expected 3 tasks, got %d", len(tasks))
+	}
+
+	jobTasks := make(map[string]string)
+	for _, tsk := range tasks {
+		status := fmt.Sprint(tsk["status"])
+		jobTasks[fmt.Sprint(tsk["task_id"])] = status
+	}
+
+	completed := 0
+	failed := 0
+	for _, status := range jobTasks {
+		if status == "COMPLETED" {
+			completed++
+		} else if status == "FAILED" {
+			failed++
+		}
+	}
+	if completed == 0 {
+		t.Fatal("expected at least 1 completed task")
+	}
+	if failed == 0 {
+		t.Fatal("expected at least 1 failed task")
+	}
+}
+
+// TestConcurrentTaskCompletion exercises concurrent completion of multiple
+// tasks for the same job, exposing the race between task completion
+// (which mutates job.CompletedTasks and job.Result under job.mu) and
+// persistJob (which reads those fields without holding job.mu).
+func TestConcurrentTaskCompletion(t *testing.T) {
+	coord, _, cleanup := createTestCoordinator(t)
+	defer cleanup()
+
+	scheduler := coord.Scheduler()
+
+	_, err := coord.WorkerRegistry().RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:            "w1",
+		Hostname:            "w1",
+		CpuCores:            4,
+		MaxConcurrentTasks:  2,
+		AuthToken:           "test-token",
+		SupportedWorkloadTypes: []string{"monte_carlo_pi"},
+		RuntimeCapabilities: []*v1.RuntimeCapability{
+			{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("register worker w1: %v", err)
+	}
+	_, err = coord.WorkerRegistry().RegisterWorker(context.Background(), &v1.RegisterWorkerRequest{
+		WorkerId:            "w2",
+		Hostname:            "w2",
+		CpuCores:            4,
+		MaxConcurrentTasks:  2,
+		AuthToken:           "test-token",
+		SupportedWorkloadTypes: []string{"monte_carlo_pi"},
+		RuntimeCapabilities: []*v1.RuntimeCapability{
+			{RuntimeId: "go", Language: "Go", RuntimeVersion: "1.21", SupportedTaskTypes: []string{"monte_carlo_pi"}, Available: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("register worker w2: %v", err)
+	}
+
+	jobID := "race-concurrent-complete"
+	enqueueTaskWithJob(t, coord, jobID+"-a", jobID, "monte_carlo_pi", 0, 3)
+	enqueueTaskWithJob(t, coord, jobID+"-b", jobID, "monte_carlo_pi", 0, 3)
+	enqueueTaskWithJob(t, coord, jobID+"-c", jobID, "monte_carlo_pi", 0, 3)
+
+	// Lease all 3 tasks to workers
+	var leases []*v1.LeaseTaskResponse
+	for i := 0; i < 3; i++ {
+		resp := leaseTaskForWorker(t, scheduler, fmt.Sprintf("w%d", i%2+1), []string{"monte_carlo_pi"})
+		if !resp.HasTask {
+			t.Fatal("worker did not get a task")
+		}
+		leases = append(leases, resp)
+	}
+
+	// Complete all tasks concurrently
+	var wg sync.WaitGroup
+	for i, lr := range leases {
+		wg.Add(1)
+		go func(lr *v1.LeaseTaskResponse) {
+			defer wg.Done()
+			result, _ := proto.Marshal(&v1.MonteCarloPiResult{
+				PointsInside: 785398,
+				TotalSamples: 1000000,
+			})
+			_, err := coord.Scheduler().SubmitResult(context.Background(), &v1.SubmitResultRequest{
+				WorkerId:    fmt.Sprintf("w%d", i%2+1),
+				TaskId:      lr.TaskId,
+				LeaseId:     lr.LeaseId,
+				Result:      result,
+			})
+			if err != nil {
+				t.Logf("submit error for %s: %v", lr.TaskId, err)
+			}
+		}(lr)
+	}
+	wg.Wait()
+
+	// Verify all 3 tasks are completed
+	tasks := coord.GetJobTasks(jobID)
+	if len(tasks) != 3 {
+		t.Fatalf("expected 3 tasks, got %d", len(tasks))
+	}
+	completed := 0
+	for _, tsk := range tasks {
+		status := fmt.Sprint(tsk["status"])
+		if status == "COMPLETED" {
+			completed++
+		}
+	}
+	if completed != 3 {
+		t.Fatalf("expected 3 completed tasks, got %d", completed)
+	}
+}

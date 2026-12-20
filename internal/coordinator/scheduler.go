@@ -1795,16 +1795,14 @@ func (s *Scheduler) IsWorkerEligibleForTest(workerID string, supportedTypes []st
 // UpdateJobShareWeight updates the share weight of a job.
 func (s *Scheduler) UpdateJobShareWeight(jobID string, weight int) {
 	s.server.aggregator.mu.Lock()
-	defer s.server.aggregator.mu.Unlock()
 
 	job, ok := s.server.aggregator.jobs[jobID]
 	if !ok {
+		s.server.aggregator.mu.Unlock()
 		return
 	}
 
 	job.mu.Lock()
-	defer job.mu.Unlock()
-
 	if weight < 1 {
 		weight = 1
 	}
@@ -1812,23 +1810,25 @@ func (s *Scheduler) UpdateJobShareWeight(jobID string, weight int) {
 		weight = s.server.config.MaxShareWeight
 	}
 	job.ShareWeight = weight
+	job.mu.Unlock()
 
+	s.server.aggregator.mu.Unlock()
+
+	// persistJob acquires job.mu internally, so we must not hold it here.
 	_ = s.server.aggregator.persistJob(job)
 }
 
 // UpdateJobPriority updates the priority of a job.
 func (s *Scheduler) UpdateJobPriority(jobID string, priority int) {
 	s.server.aggregator.mu.Lock()
-	defer s.server.aggregator.mu.Unlock()
 
 	job, ok := s.server.aggregator.jobs[jobID]
 	if !ok {
+		s.server.aggregator.mu.Unlock()
 		return
 	}
 
 	job.mu.Lock()
-	defer job.mu.Unlock()
-
 	if priority < 0 {
 		priority = 0
 	}
@@ -1837,7 +1837,11 @@ func (s *Scheduler) UpdateJobPriority(jobID string, priority int) {
 	}
 	job.Priority = priority
 	job.EffectivePriority = priority
+	job.mu.Unlock()
 
+	s.server.aggregator.mu.Unlock()
+
+	// persistJob acquires job.mu internally, so we must not hold it here.
 	_ = s.server.aggregator.persistJob(job)
 }
 
