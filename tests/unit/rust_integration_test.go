@@ -17,7 +17,8 @@ import (
 
 // writeFakeRustRuntime creates a fake Rust runtime executable that simulates
 // the JSON-lines protocol contract without requiring the actual Rust binary.
-// Skipped on Windows due to shell script limitations.
+// The script uses POSIX shell constructs only for portability across Linux
+// and macOS CI runners (where /bin/sh may not be bash).
 func writeFakeRustRuntime(t *testing.T) string {
 	t.Helper()
 
@@ -31,9 +32,10 @@ func writeFakeRustRuntime(t *testing.T) string {
 	script := `#!/bin/sh
 # Fake Rust runtime for testing - simulates JSON-lines protocol
 # Reads JSON-lines requests from stdin, writes JSON-lines responses to stdout
+# Uses POSIX shell constructs only (no bashisms).
 
 if [ "$1" = "--health" ]; then
-    echo '{"runtime":"rust","version":"0.1.0","protocol":1}'
+    printf '{"runtime":"rust","version":"0.1.0","protocol":1}\n'
     exit 0
 fi
 
@@ -44,7 +46,7 @@ fi
 
 # Process JSON-lines requests from stdin
 while IFS= read -r line; do
-    # Trim whitespace
+    # Trim leading/trailing whitespace
     line=$(echo "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
     [ -z "$line" ] && continue
 
@@ -59,21 +61,27 @@ while IFS= read -r line; do
 
     case "$operation" in
         rust_vector_sum)
-            # Extract values array
+            # Extract values array (comma-separated numbers inside brackets)
             values_str=$(echo "$line" | sed -n 's/.*"values":[[:space:]]*\[\([^]]*\)\].*/\1/p')
             sum=0
             count=0
             if [ -n "$values_str" ]; then
-                IFS=',' read -ra values <<< "$values_str"
-                for v in "${values[@]}"; do
+                # Split on commas using POSIX-compatible approach
+                old_ifs="$IFS"
+                IFS=","
+                set -- $values_str
+                IFS="$old_ifs"
+                for v in "$@"; do
+                    # Trim whitespace
                     v=$(echo "$v" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-                    if [ -n "$v" ] 2>/dev/null; then
-                        sum=$(echo "$sum + $v" | bc -l 2>/dev/null || echo "0")
+                    if [ -n "$v" ]; then
+                        # Integer arithmetic only; values are floats but sum is integer in test
+                        sum=$(echo "$sum + $v" | bc -l 2>/dev/null || echo "$sum")
                         count=$((count + 1))
                     fi
                 done
             fi
-            echo "{\"protocol_version\":1,\"request_id\":\"$request_id\",\"task_id\":\"$task_id\",\"status\":\"success\",\"result\":{\"sum\":$sum,\"count\":$count},\"error\":null}"
+            printf '{"protocol_version":1,"request_id":"%s","task_id":"%s","status":"success","result":{"sum":%s,"count":%d},"error":null}\n' "$request_id" "$task_id" "$sum" "$count"
             ;;
         rust_vector_dot)
             echo "{\"protocol_version\":1,\"request_id\":\"$request_id\",\"task_id\":\"$task_id\",\"status\":\"success\",\"result\":{\"dot\":11.0,\"length\":2},\"error\":null}"
