@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package nexus.v1;
 
-option go_package = "github.com/nexus/api/nexus/v1";
+option go_package = "github.com/VivekRay19/NEURON/api/neuron/v1";
 
 import "workload.proto";
 
@@ -51,6 +51,27 @@ message ReportRuntimeTelemetryRequest {
   int32 recent_failure_count = 14;
   int32 average_execution_ms = 15;
   int64 timestamp = 16;
+  // Per-runtime telemetry records for workers running multiple runtimes.
+  // When populated, takes precedence over the single-record fields above.
+  repeated RuntimeTelemetryRecord runtime_telemetry_records = 17;
+}
+
+// A single runtime telemetry record for one runtime on a worker.
+message RuntimeTelemetryRecord {
+  string runtime_id = 1;
+  string runtime_name = 2;
+  string language = 3;
+  string runtime_version = 4;
+  string implementation_version = 5;
+  string runtime_health = 6;
+  string circuit_breaker_state = 7;
+  repeated string supported_workload_types = 8;
+  int64 last_successful_execution = 9;
+  int64 last_failure = 10;
+  int32 recent_execution_count = 11;
+  int32 recent_failure_count = 12;
+  int32 average_execution_ms = 13;
+  int64 timestamp = 14;
 }
 
 message ReportRuntimeTelemetryResponse {
@@ -252,6 +273,13 @@ message ReportTaskFailureRequest {
   string lease_id = 3;
   string error_message = 4;
   bool retryable = 5;
+  // Structured error classification (M23)
+  string error_category = 6;          // e.g., RUNTIME_CRASH, INPUT_INVALID, SECURITY_VIOLATION
+  string error_code = 7;              // e.g., E101, E104, E108
+  string failed_runtime_id = 8;       // Runtime that failed (e.g., "rust", "python")
+  string failed_worker_id = 9;        // Worker that experienced the failure
+  string attempt_id = 10;             // Unique attempt identifier for idempotency
+  bool checkpoint_available = 11;     // Whether checkpoint data exists for recovery
 }
 
 message ReportTaskFailureResponse {

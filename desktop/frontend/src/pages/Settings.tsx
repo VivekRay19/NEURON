@@ -35,22 +35,7 @@ export function Settings() {
   const loadSettings = async () => {
     setLoading(true)
     try {
-      const mockSettings = {
-        theme: 'system',
-        startMinimized: false,
-        autoStart: false,
-        closeToTray: true,
-        notifications: true,
-        checkUpdates: true,
-        updateChannel: 'stable',
-        hostWorkerEnabled: true,
-        hostWorkerSlots: 2,
-        hostWorkerTaskTypes: 'monte_carlo_pi,mandelbrot,batch-text-analysis-task',
-        hostWorkerCpuPercent: 50,
-        requireMtls: true,
-        insecureDevMode: false,
-      }
-      setLocalSettings(mockSettings)
+      setLocalSettings({})
       setSaved(false)
     } catch (error) {
       console.error('Failed to load settings:', error)

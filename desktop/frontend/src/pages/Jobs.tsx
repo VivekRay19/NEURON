@@ -10,8 +10,13 @@ import {
   XCircle,
 } from 'lucide-react'
 import { cn, getStatusColor, getStatusIcon } from '../lib/utils'
+import { useAppStore } from '../store/appStore'
 
 export function Jobs() {
+  const {
+    GetJobs,
+  } = useAppStore()
+
   const [allJobs, setAllJobs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -30,16 +35,11 @@ export function Jobs() {
     else setLoading(true)
 
     try {
-      // Mock data
-      const mockJobs = [
-        { job_id: 'job-1', job_type: 'monte_carlo_pi', status: 'COMPLETED', priority: 5, total_tasks: 10, completed_tasks: 10, failed_tasks: 0, created_at: Date.now() - 1800000, completed_at: Date.now() - 600000, config: { samples: 10000000 } },
-        { job_id: 'job-2', job_type: 'mandelbrot', status: 'RUNNING', priority: 3, total_tasks: 20, completed_tasks: 8, failed_tasks: 0, created_at: Date.now() - 300000, config: { width: 1920, height: 1080 } },
-        { job_id: 'job-3', job_type: 'batch-text-analysis', status: 'QUEUED', priority: 1, total_tasks: 5, completed_tasks: 0, failed_tasks: 0, created_at: Date.now() - 60000, config: { input_directory: '/data/text' } },
-        { job_id: 'job-4', job_type: 'monte_carlo_pi', status: 'FAILED', priority: 2, total_tasks: 5, completed_tasks: 2, failed_tasks: 3, created_at: Date.now() - 7200000, completed_at: Date.now() - 3600000, config: { samples: 5000000 } },
-      ]
-      setAllJobs(mockJobs)
+      const jobs = await GetJobs()
+      setAllJobs(jobs || [])
     } catch (error) {
       console.error('Failed to load jobs:', error)
+      setAllJobs([])
     } finally {
       setLoading(false)
       setRefreshing(false)

@@ -3327,7 +3327,7 @@ const file_workload_proto_rawDesc = "" +
 	"\x1fVALIDATION_SEVERITY_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19VALIDATION_SEVERITY_ERROR\x10\x01\x12\x1f\n" +
 	"\x1bVALIDATION_SEVERITY_WARNING\x10\x02\x12\x1c\n" +
-	"\x18VALIDATION_SEVERITY_INFO\x10\x03B\x1fZ\x1dgithub.com/nexus/api/nexus/v1b\x06proto3"
+	"\x18VALIDATION_SEVERITY_INFO\x10\x03B,Z*github.com/VivekRay19/NEURON/api/neuron/v1b\x06proto3"
 
 var (
 	file_workload_proto_rawDescOnce sync.Once

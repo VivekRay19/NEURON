@@ -6,8 +6,13 @@ import {
   Search,
 } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { useAppStore } from '../store/appStore'
 
 export function Activity() {
+  const {
+    GetActivity,
+  } = useAppStore()
+
   const [activities, setActivities] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -28,22 +33,11 @@ export function Activity() {
     else setLoading(true)
 
     try {
-      // Mock data
-      const mockActivities = [
-        { kind: 'job', severity: 'info', message: 'Job job-1 completed successfully', timestamp: Date.now() - 300000 },
-        { kind: 'worker', severity: 'info', message: 'Worker worker-1 joined the cluster', timestamp: Date.now() - 600000 },
-        { kind: 'worker', severity: 'warning', message: 'Worker worker-2 marked as suspect', timestamp: Date.now() - 900000 },
-        { kind: 'job', severity: 'error', message: 'Job job-4 failed: worker disconnected', timestamp: Date.now() - 1800000 },
-        { kind: 'system', severity: 'info', message: 'Coordinator started', timestamp: Date.now() - 3600000 },
-        { kind: 'checkpoint', severity: 'info', message: 'Checkpoint saved for job job-2 task-5', timestamp: Date.now() - 120000 },
-        { kind: 'worker', severity: 'info', message: 'Worker worker-1 heartbeat received', timestamp: Date.now() - 30000 },
-        { kind: 'security', severity: 'warning', message: 'Failed authentication attempt from 192.168.1.50', timestamp: Date.now() - 7200000 },
-        { kind: 'job', severity: 'info', message: 'Job job-3 queued with 5 tasks', timestamp: Date.now() - 180000 },
-        { kind: 'checkpoint', severity: 'info', message: 'Checkpoint saved for job job-1 task-3', timestamp: Date.now() - 240000 },
-      ]
-      setActivities(mockActivities)
+      const activities = await GetActivity(pageSize)
+      setActivities(activities || [])
     } catch (error) {
       console.error('Failed to load activity:', error)
+      setActivities([])
     } finally {
       setLoading(false)
       setRefreshing(false)

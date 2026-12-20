@@ -386,9 +386,12 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 	}
 	stdoutCh := make(chan pipeResult, 1)
 	stderrCh := make(chan pipeResult, 1)
+	doneCh := make(chan struct{}, 1)
 
-	// Read stdout with a bounded reader (enforces maxRustResponseBytes).
+	// Read stdout with a bounded reader and timeout (enforces maxRustResponseBytes).
+	// Prevents indefinite blocking if the process writes without a newline.
 	go func() {
+		defer func() { doneCh <- struct{}{} }()
 		reader := bufio.NewReader(io.LimitReader(stdout, maxRustResponseBytes))
 		data, err := reader.ReadBytes('\n')
 		stdoutCh <- pipeResult{data: data, err: err}
@@ -396,6 +399,7 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 
 	// Read stderr with a bounded reader (enforces 64 KB diagnostic limit).
 	go func() {
+		defer func() { doneCh <- struct{}{} }()
 		data, err := io.ReadAll(io.LimitReader(stderr, 64*1024))
 		stderrCh <- pipeResult{data: data, err: err}
 	}()
@@ -417,7 +421,21 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 			// Cancellation or timeout: terminate the process and drain pipes.
 			cmd.Process.Kill()
 			<-processDone // Ensure process is reaped
-			// Drain remaining pipe output so goroutines can exit.
+
+			// Wait for pipe reader goroutines to finish with a timeout.
+			doneTimeout := time.After(5 * time.Second)
+			for i := 0; i < 2; i++ {
+				select {
+				case <-doneCh:
+					// Goroutine finished
+				case <-doneTimeout:
+					// Goroutine still blocked; force close pipes to unblock.
+					stdout.Close()
+					stderr.Close()
+				}
+			}
+
+			// Drain any remaining pipe output.
 			select {
 			case r := <-stdoutCh:
 				if responseLine == nil {

@@ -870,8 +870,42 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 		}, nil
 	}
 
-	// Record recovery event for cross-runtime failover tracking
-	if willRetry && req.Retryable {
+	// Check if this is a runtime failure (not input/security error) that should
+	// trigger cross-runtime failover to a compatible alternative worker.
+	if willRetry && req.Retryable && req.ErrorCategory != "" &&
+		req.ErrorCategory != "INPUT_INVALID" && req.ErrorCategory != "SECURITY_VIOLATION" &&
+		req.ErrorCategory != "CAPABILITY_MISMATCH" && req.ErrorCategory != "ASSET_INTEGRITY_FAILURE" {
+
+		// Get the task to find its type for compatibility checking
+		task, ok := s.server.taskQueue.GetTask(req.TaskId)
+		if ok && task.Status == TaskStatusQueued {
+			alternativeWorkers := s.findCompatibleAlternativeWorkers(task.TaskType, req.WorkerId)
+			if len(alternativeWorkers) > 0 {
+				// Reassign to the first compatible alternative worker
+				altWorker := alternativeWorkers[0]
+				_, requeued := s.server.taskQueue.RequeueTaskToWorker(
+					req.TaskId, req.LeaseId, altWorker, req.ErrorMessage)
+				if requeued {
+					// Record recovery event with failover info
+					s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
+						req.ErrorMessage, fmt.Sprintf("runtime_failover_to_%s", altWorker))
+					log.Info().
+						Str("task_id", req.TaskId).
+						Str("job_id", task.JobID).
+						Str("failed_worker", req.WorkerId).
+						Str("alternative_worker", altWorker).
+						Str("task_type", task.TaskType).
+						Msg("Task failed over to alternative runtime worker")
+					return &v1.ReportTaskFailureResponse{
+						Accepted:  true,
+						Message:   "Failure recorded; task failed over to alternative worker",
+						WillRetry: true,
+					}, nil
+				}
+			}
+		}
+
+		// Record standard recovery event (no alternative available or requeue failed)
 		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId, req.ErrorMessage, "worker_failover")
 	}
 
@@ -925,6 +959,11 @@ func (s *Scheduler) recordRecoveryEvent(taskID, leaseID, workerID, errorMessage,
 		Msg("Task failure recovery event recorded")
 }
 
+// RecordRecoveryEvent is the exported version of recordRecoveryEvent for testing.
+func (s *Scheduler) RecordRecoveryEvent(taskID, leaseID, workerID, errorMessage, recoveryAction string) {
+	s.recordRecoveryEvent(taskID, leaseID, workerID, errorMessage, recoveryAction)
+}
+
 // findCompatibleAlternativeWorkers returns workers that can execute the given
 // task type, excluding the specified worker and those with open circuit
 // breakers for the required runtime.
@@ -962,6 +1001,13 @@ func (s *Scheduler) findCompatibleAlternativeWorkers(taskType string, excludeWor
 	}
 
 	return compatible
+}
+
+// FindCompatibleAlternativeWorkers returns workers that can execute the given
+// task type, excluding the specified worker. This is the exported version of
+// findCompatibleAlternativeWorkers for testing and external use.
+func (s *Scheduler) FindCompatibleAlternativeWorkers(taskType string, excludeWorkerID string) []string {
+	return s.findCompatibleAlternativeWorkers(taskType, excludeWorkerID)
 }
 
 // CreateJob creates a new computational job and divides it into tasks.

@@ -56,18 +56,18 @@ interface CoordinatorState {
   queued_tasks: number
 }
 
-interface MockStatus {
-  version: string
-  uptime_seconds: number
-  coordinator_state: CoordinatorState
-  workers: Worker[]
-  jobs: Job[]
-}
-
 export function Overview() {
-  const {  } = useAppStore()
+  const {
+    GetClusterStatus,
+    GetWorkers,
+    GetJobs,
+  } = useAppStore()
 
-  const [status, setStatus] = useState<MockStatus | null>(null)
+  const [status, setStatus] = useState<{
+    coordinator_state: CoordinatorState
+    workers: Worker[]
+    jobs: Job[]
+  } | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -80,32 +80,17 @@ export function Overview() {
     setLoading(true)
 
     try {
-      const mockStatus: MockStatus = {
-        version: '0.13.0',
-        uptime_seconds: 3600,
-        coordinator_state: {
-          total_workers: 3,
-          online_workers: 2,
-          offline_workers: 1,
-          total_slots: 6,
-          available_slots: 4,
-          active_jobs: 1,
-          completed_jobs: 5,
-          failed_jobs: 0,
-          queued_tasks: 3,
-        },
-        workers: [
-          { worker_id: 'host-worker', hostname: 'localhost', cpu_cores: 8, max_concurrent_tasks: 2, status: 'ONLINE', last_heartbeat: Date.now(), available_slots: 2, active_tasks: 1, cpu_utilization: 15.5, memory_utilization: 45.2, registered_at: Date.now() - 3600000, is_host_worker: true },
-          { worker_id: 'worker-1', hostname: 'laptop-1', cpu_cores: 4, max_concurrent_tasks: 2, status: 'ONLINE', last_heartbeat: Date.now() - 30000, available_slots: 1, active_tasks: 1, cpu_utilization: 25.3, memory_utilization: 60.1, registered_at: Date.now() - 7200000, is_host_worker: false },
-          { worker_id: 'worker-2', hostname: 'laptop-2', cpu_cores: 8, max_concurrent_tasks: 2, status: 'OFFLINE', last_heartbeat: Date.now() - 3600000, available_slots: 2, active_tasks: 0, cpu_utilization: 0, memory_utilization: 0, registered_at: Date.now() - 86400000, is_host_worker: false },
-        ],
-        jobs: [
-          { job_id: 'job-1', job_type: 'monte_carlo_pi', status: 'COMPLETED', priority: 5, total_tasks: 10, completed_tasks: 10, failed_tasks: 0, created_at: Date.now() - 1800000, completed_at: Date.now() - 600000, config: { samples: 10000000 } },
-          { job_id: 'job-2', job_type: 'mandelbrot', status: 'RUNNING', priority: 3, total_tasks: 20, completed_tasks: 8, failed_tasks: 0, created_at: Date.now() - 300000, config: { width: 1920, height: 1080 } },
-          { job_id: 'job-3', job_type: 'batch-text-analysis', status: 'QUEUED', priority: 1, total_tasks: 5, completed_tasks: 0, failed_tasks: 0, created_at: Date.now() - 60000, config: { input_directory: '/data/text' } },
-        ],
-      }
-      setStatus(mockStatus)
+      const [clusterStatus, workers, jobs] = await Promise.all([
+        GetClusterStatus(),
+        GetWorkers(),
+        GetJobs(),
+      ])
+
+      setStatus({
+        coordinator_state: clusterStatus,
+        workers: workers || [],
+        jobs: jobs || [],
+      })
     } catch (error) {
       console.error('Failed to load data:', error)
     } finally {

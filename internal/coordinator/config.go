@@ -50,6 +50,9 @@ type Config struct {
 	SecureCookies   bool          // Use secure cookies (requires HTTPS)
 	RequireMTLS     bool          // Require mutual TLS for workers
 	InsecureDevMode bool          // Allow plaintext on non-loopback (DEV ONLY)
+
+	// Recovery event retention (M23)
+	RecoveryEventRetention time.Duration // How long to keep recovery events before cleanup
 }
 
 // DefaultConfig returns a configuration with secure defaults.
@@ -76,6 +79,7 @@ func DefaultConfig() Config {
 		SecureCookies:          false, // Set to true when HTTPS is configured
 		RequireMTLS:            true,
 		InsecureDevMode:        false,
+		RecoveryEventRetention: 30 * 24 * time.Hour, // 30 days
 	}
 }
 

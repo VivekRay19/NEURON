@@ -561,7 +561,14 @@ func (h *Handler) handleRuntimeTelemetry(w http.ResponseWriter, r *http.Request)
 	}
 
 	result := make([]map[string]any, 0, len(telemetry))
+	now := time.Now().UnixMilli()
+	staleThreshold := now - 5*60*1000 // 5 minutes
 	for _, t := range telemetry {
+		health := t.RuntimeHealth
+		// Mark as stale if timestamp is older than threshold
+		if t.Timestamp > 0 && t.Timestamp < staleThreshold {
+			health = "stale"
+		}
 		item := map[string]any{
 			"runtime_id":               t.RuntimeID,
 			"worker_id":                t.WorkerID,
@@ -570,13 +577,14 @@ func (h *Handler) handleRuntimeTelemetry(w http.ResponseWriter, r *http.Request)
 			"runtime_version":          t.RuntimeVersion,
 			"implementation_version":   t.ImplementationVersion,
 			"worker_status":            t.WorkerStatus,
-			"runtime_health":           t.RuntimeHealth,
+			"runtime_health":           health,
 			"circuit_breaker_state":    t.CircuitBreakerState,
 			"supported_workload_types": t.SupportedWorkloadTypes,
 			"recent_execution_count":   t.RecentExecutionCount,
 			"recent_failure_count":     t.RecentFailureCount,
 			"average_execution_ms":     t.AverageExecutionMs,
 			"timestamp":                t.Timestamp,
+			"stale":                    t.Timestamp > 0 && t.Timestamp < staleThreshold,
 		}
 		if t.LastSuccessfulExecution != nil {
 			item["last_successful_execution"] = *t.LastSuccessfulExecution
@@ -612,14 +620,22 @@ func (h *Handler) handleCircuitBreakers(w http.ResponseWriter, r *http.Request) 
 	}
 
 	cbMap := make(map[string]map[string]any)
+	now := time.Now().UnixMilli()
+	staleThreshold := now - 5*60*1000 // 5 minutes
 	for _, t := range telemetry {
 		key := t.RuntimeID + ":" + t.WorkerID
 		if cbMap[key] == nil {
+			state := t.CircuitBreakerState
+			// Mark as stale if timestamp is older than threshold
+			if t.Timestamp > 0 && t.Timestamp < staleThreshold {
+				state = "stale"
+			}
 			cbMap[key] = map[string]any{
 				"runtime_id":            t.RuntimeID,
 				"worker_id":             t.WorkerID,
-				"circuit_breaker_state": t.CircuitBreakerState,
+				"circuit_breaker_state": state,
 				"timestamp":             t.Timestamp,
+				"stale":                 t.Timestamp > 0 && t.Timestamp < staleThreshold,
 			}
 		}
 	}
@@ -660,6 +676,15 @@ func (h *Handler) handleRecoveryEvents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	jobID := r.URL.Query().Get("job_id")
+
+	// Non-admin users must specify a job_id to scope their query
+	if jobID == "" && userID != "" {
+		session, _ := h.sessionMgr.GetSessionFromRequest(r)
+		if session == nil || session.Role != security.RoleAdmin {
+			writeError(w, http.StatusForbidden, "job_id is required for non-admin users")
+			return
+		}
+	}
 
 	// If job_id is specified, verify the user owns the job
 	if jobID != "" && userID != "" {

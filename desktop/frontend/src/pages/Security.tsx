@@ -14,8 +14,13 @@ import {
   Users,
 } from 'lucide-react'
 import { cn, getStatusColor, getStatusIcon } from '../lib/utils'
+import { useAppStore } from '../store/appStore'
 
 export function Security() {
+  const {
+    GetSecurityStatus,
+    GetAuditEvents,
+  } = useAppStore()
   const [status, setStatus] = useState<any>(null)
   const [auditEvents, setAuditEvents] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -33,39 +38,27 @@ export function Security() {
     else setLoading(true)
 
     try {
-      // Mock data
-      const mockStatus = {
-        tls: {
-          enabled: true,
-          mtls: true,
-          dev_mode: false,
-          cert_file: './certs/coordinator.crt',
-          ca_file: './certs/ca.crt',
-        },
-        workers: [
-          { worker_id: 'host-worker', status: 'ONLINE', cert_verified: true },
-          { worker_id: 'worker-1', status: 'ONLINE', cert_verified: true },
-          { worker_id: 'worker-2', status: 'OFFLINE', cert_verified: false },
-        ],
-        adapters: [
-          { id: 'com.neuron.example.batch-text-analysis', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'read_input_assets', 'remote_execution'] },
-          { id: 'com.neuron.builtin.monte-carlo-pi', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'remote_execution'] },
-          { id: 'com.neuron.builtin.mandelbrot', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'remote_execution'] },
-        ],
-        audit_enabled: true,
-      }
-      setStatus(mockStatus)
+      const [securityStatus, auditEvents] = await Promise.all([
+        GetSecurityStatus(),
+        GetAuditEvents(50),
+      ])
 
-      // Mock audit events
-      const mockAuditEvents = [
-        { event_id: 'evt-1', timestamp: Date.now() - 3600000, actor: 'admin', actor_type: 'admin', action: 'login', target: 'dashboard', success: true, source_ip: '127.0.0.1' },
-        { event_id: 'evt-2', timestamp: Date.now() - 7200000, actor: 'worker-1', actor_type: 'worker', action: 'worker_enroll', target: 'cluster:main', success: true, source_ip: '192.168.1.10' },
-        { event_id: 'evt-3', timestamp: Date.now() - 10800000, actor: 'admin', actor_type: 'admin', action: 'adapter_trust_change', target: 'adapter:com.neuron.example.batch-text-analysis', success: true, reason: 'Enabled adapter' },
-        { event_id: 'evt-4', timestamp: Date.now() - 14400000, actor: 'unknown', actor_type: 'worker', action: 'tls_auth_fail', target: 'coordinator', success: false, reason: 'Certificate expired', source_ip: '192.168.1.50' },
-      ]
-      setAuditEvents(mockAuditEvents)
+      setStatus(securityStatus || {
+        tls: { enabled: false, mtls: false, dev_mode: false },
+        workers: [],
+        adapters: [],
+        audit_enabled: false,
+      })
+      setAuditEvents(auditEvents || [])
     } catch (error) {
       console.error('Failed to load security data:', error)
+      setStatus({
+        tls: { enabled: false, mtls: false, dev_mode: false },
+        workers: [],
+        adapters: [],
+        audit_enabled: false,
+      })
+      setAuditEvents([])
     } finally {
       setLoading(false)
       setRefreshing(false)

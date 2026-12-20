@@ -25,6 +25,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 )
 
@@ -57,6 +58,7 @@ type Server struct {
 
 	mu      sync.Mutex
 	started bool
+	shutdownCh chan struct{}
 }
 
 // NewServer creates a new coordinator server.
@@ -95,10 +97,11 @@ func NewServer(config Config, db *storage.DB) *Server {
 	}
 
 	s := &Server{
-		config:         config,
-		db:             db,
-		activity:       NewActivityLog(200),
+		config:       config,
+		db:           db,
+		activity:     NewActivityLog(200),
 		supportedTypes: []compute.TaskType{compute.TaskTypeMonteCarloPi},
+		shutdownCh:   make(chan struct{}),
 	}
 
 	s.workerRegistry = NewWorkerRegistry(s)
@@ -240,7 +243,50 @@ func (s *Server) Start() error {
 		})
 	}
 
+	// Start scheduled cleanup of old recovery events
+	if s.config.RecoveryEventRetention > 0 {
+		go s.cleanupRecoveryEventsLoop()
+	}
+
 	log.Info().Msg("Coordinator server started")
+	return nil
+}
+
+// cleanupRecoveryEventsLoop periodically removes old recovery events.
+func (s *Server) cleanupRecoveryEventsLoop() {
+	ticker := time.NewTicker(1 * time.Hour)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			if err := s.cleanupRecoveryEvents(); err != nil {
+				log.Error().Err(err).Msg("Failed to cleanup old recovery events")
+			}
+		case <-s.shutdownCh:
+			return
+		}
+	}
+}
+
+// cleanupRecoveryEvents removes recovery events older than the retention period.
+func (s *Server) cleanupRecoveryEvents() error {
+	if s.db == nil {
+		return fmt.Errorf("database not initialized")
+	}
+
+	cutoff := time.Now().Add(-s.config.RecoveryEventRetention).UnixMilli()
+	deleted, err := s.db.CleanupOldRecoveryEvents(cutoff)
+	if err != nil {
+		return fmt.Errorf("cleanup old recovery events: %w", err)
+	}
+
+	if deleted > 0 {
+		log.Info().
+			Int64("deleted", deleted).
+			Msg("Cleaned up old recovery events")
+	}
+
 	return nil
 }
 
@@ -252,6 +298,9 @@ func (s *Server) Shutdown() {
 	if !s.started {
 		return
 	}
+
+	// Signal shutdown to background goroutines
+	close(s.shutdownCh)
 
 	if s.workloadRuntime != nil {
 		s.workloadRuntime.Stop()
@@ -332,16 +381,71 @@ type PeerIdentity struct {
 }
 
 // extractPeerIdentity extracts the client certificate identity from the gRPC context.
+// When mTLS is enabled, it extracts the peer certificate from the TLS connection
+// state and maps the certificate subject to a worker identity.
 func (s *Server) extractPeerIdentity(ctx context.Context) (PeerIdentity, bool) {
-	// In a real implementation, this would use grpc.Peer and tls.ConnectionState
-	// For now, we return a placeholder
-	return PeerIdentity{}, false
+	peerInfo, ok := peer.FromContext(ctx)
+	if !ok {
+		return PeerIdentity{}, false
+	}
+
+	tlsInfo, ok := peerInfo.AuthInfo.(credentials.TLSInfo)
+	if !ok {
+		return PeerIdentity{}, false
+	}
+
+	if len(tlsInfo.State.PeerCertificates) == 0 {
+		return PeerIdentity{}, false
+	}
+
+	// Use the leaf (first) certificate
+	cert := tlsInfo.State.PeerCertificates[0]
+
+	// Extract the worker ID from the certificate subject's Common Name
+	// or from a custom OID if configured
+	workerID := cert.Subject.CommonName
+
+	// Extract serial number for additional identification
+	serialNumber := cert.SerialNumber.String()
+
+	// Extract the full subject string
+	subject := cert.Subject.String()
+
+	// Get the certificate expiry
+	notAfter := cert.NotAfter
+
+	return PeerIdentity{
+		WorkerID:     workerID,
+		ClusterID:    "", // ClusterID not set in server config; populated from certificate if needed
+		SerialNumber: serialNumber,
+		Subject:      subject,
+		NotAfter:     notAfter,
+	}, true
 }
 
 // GetPeerIdentity returns the peer identity from context.
 func GetPeerIdentity(ctx context.Context) (PeerIdentity, bool) {
 	ident, ok := ctx.Value(peerIdentityKey{}).(PeerIdentity)
 	return ident, ok
+}
+
+// validateWorkerIdentity checks that the worker ID in the request matches the
+// authenticated peer identity from mTLS. Returns false if there's a mismatch
+// and mTLS peer identity is available.
+func (s *Server) validateWorkerIdentity(ctx context.Context, workerID string) bool {
+	peerID, ok := GetPeerIdentity(ctx)
+	if !ok || peerID.WorkerID == "" {
+		// No mTLS peer identity available; fall back to token-based auth
+		return true
+	}
+	if peerID.WorkerID != workerID {
+		log.Warn().
+			Str("worker_id", workerID).
+			Str("peer_id", peerID.WorkerID).
+			Msg("Worker ID mismatch with mTLS peer identity")
+		return false
+	}
+	return true
 }
 
 // RegisterWorker registers a new worker.
@@ -351,31 +455,68 @@ func (s *Server) RegisterWorker(ctx context.Context, req *v1.RegisterWorkerReque
 
 // Heartbeat processes a worker heartbeat.
 func (s *Server) Heartbeat(ctx context.Context, req *v1.HeartbeatRequest) (*v1.HeartbeatResponse, error) {
+	if !s.validateWorkerIdentity(ctx, req.WorkerId) {
+		return &v1.HeartbeatResponse{
+			Success:      false,
+			RetryDelayMs: 5000,
+		}, nil
+	}
 	return s.workerRegistry.Heartbeat(ctx, req)
 }
 
 // LeaseTask allows a worker to request a task.
 func (s *Server) LeaseTask(ctx context.Context, req *v1.LeaseTaskRequest) (*v1.LeaseTaskResponse, error) {
+	if !s.validateWorkerIdentity(ctx, req.WorkerId) {
+		return &v1.LeaseTaskResponse{
+			HasTask:      false,
+			RetryDelayMs: 5000,
+		}, nil
+	}
 	return s.scheduler.LeaseTask(ctx, req)
 }
 
 // SubmitResult accepts a task result from a worker.
 func (s *Server) SubmitResult(ctx context.Context, req *v1.SubmitResultRequest) (*v1.SubmitResultResponse, error) {
+	if !s.validateWorkerIdentity(ctx, req.WorkerId) {
+		return &v1.SubmitResultResponse{
+			Accepted: false,
+			Message:  "worker ID mismatch with authenticated identity",
+		}, nil
+	}
 	return s.scheduler.SubmitResult(ctx, req)
 }
 
 // ReportTaskFailure handles a task failure report.
 func (s *Server) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFailureRequest) (*v1.ReportTaskFailureResponse, error) {
+	if !s.validateWorkerIdentity(ctx, req.WorkerId) {
+		return &v1.ReportTaskFailureResponse{
+			Accepted:  false,
+			Message:   "worker ID mismatch with authenticated identity",
+			WillRetry: false,
+		}, nil
+	}
 	return s.scheduler.ReportTaskFailure(ctx, req)
 }
 
 // UnregisterWorker gracefully unregisters a worker.
 func (s *Server) UnregisterWorker(ctx context.Context, req *v1.UnregisterWorkerRequest) (*v1.UnregisterWorkerResponse, error) {
+	if !s.validateWorkerIdentity(ctx, req.WorkerId) {
+		return &v1.UnregisterWorkerResponse{
+			Success: false,
+			Message: "worker ID mismatch with authenticated identity",
+		}, nil
+	}
 	return s.workerRegistry.UnregisterWorker(ctx, req)
 }
 
 // SaveCheckpoint saves a task checkpoint from a worker.
 func (s *Server) SaveCheckpoint(ctx context.Context, req *v1.SaveCheckpointRequest) (*v1.SaveCheckpointResponse, error) {
+	if !s.validateWorkerIdentity(ctx, req.WorkerId) {
+		return &v1.SaveCheckpointResponse{
+			Accepted: false,
+			Message:  "worker ID mismatch with authenticated identity",
+		}, nil
+	}
 	// Validate authentication is done by interceptor
 	if req.WorkerId == "" || req.TaskId == "" || req.LeaseId == "" {
 		return &v1.SaveCheckpointResponse{
@@ -466,7 +607,7 @@ func (s *Server) ReportRuntimeTelemetry(ctx context.Context, req *v1.ReportRunti
 		}, nil
 	}
 
-	// Validate worker identity from auth context
+	// Validate worker identity from auth context - fail closed on mismatch
 	peerID, ok := GetPeerIdentity(ctx)
 	if ok && peerID.WorkerID != "" && peerID.WorkerID != req.WorkerId {
 		log.Warn().
@@ -479,54 +620,138 @@ func (s *Server) ReportRuntimeTelemetry(ctx context.Context, req *v1.ReportRunti
 		}, nil
 	}
 
-	// Persist telemetry to storage
-	telemetry := &storage.RuntimeTelemetry{
-		RuntimeID:              req.RuntimeId,
-		WorkerID:               req.WorkerId,
-		RuntimeName:            req.RuntimeName,
-		Language:               req.Language,
-		RuntimeVersion:         req.RuntimeVersion,
-		ImplementationVersion:  req.ImplementationVersion,
-		WorkerStatus:           req.WorkerStatus,
-		RuntimeHealth:          req.RuntimeHealth,
-		CircuitBreakerState:    req.CircuitBreakerState,
-		SupportedWorkloadTypes: strings.Join(req.SupportedWorkloadTypes, ","),
-		LastSuccessfulExecution: func() *int64 {
-			if req.LastSuccessfulExecution != 0 {
-				return &req.LastSuccessfulExecution
+	now := time.Now().UnixMilli()
+	staleThreshold := now - 24*60*60*1000 // 24 hours
+
+	// Collect records from either the repeated field or the legacy single record
+	var records []*storage.RuntimeTelemetry
+
+	if len(req.RuntimeTelemetryRecords) > 0 {
+		for _, rec := range req.RuntimeTelemetryRecords {
+			if rec.RuntimeId == "" {
+				continue // skip invalid records
 			}
-			return nil
-		}(),
-		LastFailure: func() *int64 {
-			if req.LastFailure != 0 {
-				return &req.LastFailure
+			// Validate timestamp
+			ts := rec.Timestamp
+			if ts == 0 {
+				ts = now
 			}
-			return nil
-		}(),
-		RecentExecutionCount:   int(req.RecentExecutionCount),
-		RecentFailureCount:     int(req.RecentFailureCount),
-		AverageExecutionMs:     int(req.AverageExecutionMs),
-		Timestamp:              req.Timestamp,
+			if ts > now+60*60*1000 || ts < staleThreshold {
+				log.Warn().
+					Str("worker_id", req.WorkerId).
+					Str("runtime_id", rec.RuntimeId).
+					Int64("timestamp", ts).
+					Msg("Telemetry timestamp out of acceptable range")
+				continue
+			}
+
+			telemetry := &storage.RuntimeTelemetry{
+				RuntimeID:              rec.RuntimeId,
+				WorkerID:               req.WorkerId,
+				RuntimeName:            rec.RuntimeName,
+				Language:               rec.Language,
+				RuntimeVersion:         rec.RuntimeVersion,
+				ImplementationVersion:  rec.ImplementationVersion,
+				WorkerStatus:           req.WorkerStatus,
+				RuntimeHealth:          rec.RuntimeHealth,
+				CircuitBreakerState:    rec.CircuitBreakerState,
+				SupportedWorkloadTypes: strings.Join(rec.SupportedWorkloadTypes, ","),
+				LastSuccessfulExecution: func() *int64 {
+					if rec.LastSuccessfulExecution != 0 {
+						return &rec.LastSuccessfulExecution
+					}
+					return nil
+				}(),
+				LastFailure: func() *int64 {
+					if rec.LastFailure != 0 {
+						return &rec.LastFailure
+					}
+					return nil
+				}(),
+				RecentExecutionCount:   int(rec.RecentExecutionCount),
+				RecentFailureCount:     int(rec.RecentFailureCount),
+				AverageExecutionMs:     int(rec.AverageExecutionMs),
+				Timestamp:              ts,
+			}
+			records = append(records, telemetry)
+		}
+	} else {
+		// Legacy single-record path (backward compatibility)
+		if req.RuntimeId == "" {
+			return &v1.ReportRuntimeTelemetryResponse{
+				Accepted: false,
+				Message:  "missing runtime ID",
+			}, nil
+		}
+
+		ts := req.Timestamp
+		if ts == 0 {
+			ts = now
+		}
+		if ts > now+60*60*1000 || ts < staleThreshold {
+			log.Warn().
+				Str("worker_id", req.WorkerId).
+				Str("runtime_id", req.RuntimeId).
+				Int64("timestamp", ts).
+				Msg("Telemetry timestamp out of acceptable range")
+			return &v1.ReportRuntimeTelemetryResponse{
+				Accepted: false,
+				Message:  "timestamp out of range",
+			}, nil
+		}
+
+		telemetry := &storage.RuntimeTelemetry{
+			RuntimeID:              req.RuntimeId,
+			WorkerID:               req.WorkerId,
+			RuntimeName:            req.RuntimeName,
+			Language:               req.Language,
+			RuntimeVersion:         req.RuntimeVersion,
+			ImplementationVersion:  req.ImplementationVersion,
+			WorkerStatus:           req.WorkerStatus,
+			RuntimeHealth:          req.RuntimeHealth,
+			CircuitBreakerState:    req.CircuitBreakerState,
+			SupportedWorkloadTypes: strings.Join(req.SupportedWorkloadTypes, ","),
+			LastSuccessfulExecution: func() *int64 {
+				if req.LastSuccessfulExecution != 0 {
+					return &req.LastSuccessfulExecution
+				}
+				return nil
+			}(),
+			LastFailure: func() *int64 {
+				if req.LastFailure != 0 {
+					return &req.LastFailure
+				}
+				return nil
+			}(),
+			RecentExecutionCount:   int(req.RecentExecutionCount),
+			RecentFailureCount:     int(req.RecentFailureCount),
+			AverageExecutionMs:     int(req.AverageExecutionMs),
+			Timestamp:              ts,
+		}
+		records = append(records, telemetry)
 	}
 
-	if err := s.db.UpsertRuntimeTelemetry(telemetry); err != nil {
-		log.Error().
-			Err(err).
+	// Persist all telemetry records
+	for _, telemetry := range records {
+		if err := s.db.UpsertRuntimeTelemetry(telemetry); err != nil {
+			log.Error().
+				Err(err).
+				Str("worker_id", req.WorkerId).
+				Str("runtime_id", telemetry.RuntimeID).
+				Msg("Failed to persist runtime telemetry")
+			return &v1.ReportRuntimeTelemetryResponse{
+				Accepted: false,
+				Message:  "failed to persist telemetry",
+			}, nil
+		}
+
+		log.Debug().
 			Str("worker_id", req.WorkerId).
-			Str("runtime_id", req.RuntimeId).
-			Msg("Failed to persist runtime telemetry")
-		return &v1.ReportRuntimeTelemetryResponse{
-			Accepted: false,
-			Message:  "failed to persist telemetry",
-		}, nil
+			Str("runtime_id", telemetry.RuntimeID).
+			Str("health", telemetry.RuntimeHealth).
+			Str("circuit_breaker", telemetry.CircuitBreakerState).
+			Msg("Runtime telemetry received")
 	}
-
-	log.Debug().
-		Str("worker_id", req.WorkerId).
-		Str("runtime_id", req.RuntimeId).
-		Str("health", req.RuntimeHealth).
-		Str("circuit_breaker", req.CircuitBreakerState).
-		Msg("Runtime telemetry received")
 
 	return &v1.ReportRuntimeTelemetryResponse{
 		Accepted: true,

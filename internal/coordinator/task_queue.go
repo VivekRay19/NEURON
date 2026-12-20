@@ -150,6 +150,11 @@ func (q *TaskQueue) DequeueTask(workerID string, supportedTypes []string, leaseD
 			continue
 		}
 
+		// Skip tasks assigned to a specific worker for failover (not this worker)
+		if task.AssignedWorker != "" && task.AssignedWorker != workerID {
+			continue
+		}
+
 		// Check runtime compatibility - MANDATORY, always runs if runtime capabilities provided
 		if len(runtimeCapabilities) > 0 {
 			if compat := q.checkRuntimeCompatibility(task, runtimeCapabilities); !compat {
@@ -818,6 +823,63 @@ func (q *TaskQueue) RequeueTask(taskID, reason string) (TaskStatus, bool) {
 	}
 
 	// Release the lease-specific reservation for this worker using captured original values
+	if originalWorker != "" && originalLeaseID != "" {
+		q.server.workerRegistry.ReleaseLease(originalWorker, originalLeaseID)
+	}
+
+	if !requeued {
+		q.server.aggregator.OnTaskFailed(snapshot.JobID, snapshot)
+	}
+	return snapshot.Status, requeued
+}
+
+// RequeueTaskToWorker requeues a leased task and assigns it to a specific
+// worker for failover. It is used when a task fails on one runtime and needs
+// to be reassigned to a compatible alternative. The task is marked as Queued
+// with AssignedWorker set to the target worker, so only that worker can lease it.
+func (q *TaskQueue) RequeueTaskToWorker(taskID, leaseID, targetWorkerID, reason string) (TaskStatus, bool) {
+	q.mu.Lock()
+
+	task, ok := q.tasks[taskID]
+	if !ok {
+		q.mu.Unlock()
+		return "", false
+	}
+	if task.Status != TaskStatusLeased {
+		status := task.Status
+		q.mu.Unlock()
+		return status, false
+	}
+	if task.LeaseID != leaseID {
+		q.mu.Unlock()
+		return "", false
+	}
+
+	originalWorker := task.AssignedWorker
+	originalLeaseID := task.LeaseID
+
+	task.LastError = reason
+	task.AssignedWorker = targetWorkerID
+	task.LeaseID = ""
+	task.LeaseExpiresAt = time.Time{}
+	task.UpdatedAt = time.Now()
+
+	requeued := task.Attempt < task.MaxAttempts
+	if requeued {
+		task.Status = TaskStatusQueued
+	} else {
+		task.Status = TaskStatusFailed
+	}
+	snapshot := copyTask(task)
+	err := q.updateTask(task)
+	q.mu.Unlock()
+
+	if err != nil {
+		log.Error().Err(err).Str("task_id", taskID).Msg("Failed to requeue task to worker")
+		return snapshot.Status, false
+	}
+
+	// Release the original lease
 	if originalWorker != "" && originalLeaseID != "" {
 		q.server.workerRegistry.ReleaseLease(originalWorker, originalLeaseID)
 	}

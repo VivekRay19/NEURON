@@ -9,8 +9,13 @@ import {
   Search,
 } from 'lucide-react'
 import { cn, getStatusColor, getStatusIcon, formatRelativeTime } from '../lib/utils'
+import { useAppStore } from '../store/appStore'
 
 export function Computers() {
+  const {
+    GetWorkers,
+  } = useAppStore()
+
   const [allWorkers, setAllWorkers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -28,14 +33,11 @@ export function Computers() {
     else setLoading(true)
 
     try {
-      const mockWorkers = [
-        { worker_id: 'host-worker', hostname: 'desktop-host', cpu_cores: 8, max_concurrent_tasks: 2, status: 'ONLINE', last_heartbeat: Date.now(), available_slots: 2, active_tasks: 1, cpu_utilization: 15.5, memory_utilization: 45.2, registered_at: Date.now() - 3600000, is_host_worker: true },
-        { worker_id: 'worker-1', hostname: 'laptop-1', cpu_cores: 4, max_concurrent_tasks: 2, status: 'ONLINE', last_heartbeat: Date.now() - 30000, available_slots: 1, active_tasks: 1, cpu_utilization: 25.3, memory_utilization: 60.1, registered_at: Date.now() - 7200000, is_host_worker: false },
-        { worker_id: 'worker-2', hostname: 'laptop-2', cpu_cores: 8, max_concurrent_tasks: 2, status: 'OFFLINE', last_heartbeat: Date.now() - 3600000, available_slots: 2, active_tasks: 0, cpu_utilization: 0, memory_utilization: 0, registered_at: Date.now() - 86400000, is_host_worker: false },
-      ]
-      setAllWorkers(mockWorkers)
+      const workers = await GetWorkers()
+      setAllWorkers(workers || [])
     } catch (error) {
       console.error('Failed to load workers:', error)
+      setAllWorkers([])
     } finally {
       setLoading(false)
       setRefreshing(false)

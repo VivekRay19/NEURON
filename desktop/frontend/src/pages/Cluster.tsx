@@ -12,8 +12,13 @@ import {
   Users,
 } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { useAppStore } from '../store/appStore'
 
 export function Cluster() {
+  const {
+    GetClusterStatus,
+  } = useAppStore()
+
   const [status, setStatus] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -29,27 +34,11 @@ export function Cluster() {
     else setLoading(true)
 
     try {
-      // Mock data
-      const mockStatus = {
-        cluster_name: 'Local Cluster',
-        coordinator_hostname: 'localhost',
-        coordinator_address: '127.0.0.1:50051',
-        grpc_port: 50051,
-        http_port: 8080,
-        database_path: './data/neuron.db',
-        security_status: 'secure',
-        tls_enabled: true,
-        mtls_enabled: true,
-        cert_expiry: '2027-12-12',
-        workers_count: 3,
-        online_workers: 2,
-        offline_workers: 1,
-        total_slots: 6,
-        available_slots: 4,
-      }
-      setStatus(mockStatus)
+      const clusterStatus = await GetClusterStatus()
+      setStatus(clusterStatus || null)
     } catch (error) {
       console.error('Failed to load cluster data:', error)
+      setStatus(null)
     } finally {
       setLoading(false)
       setRefreshing(false)

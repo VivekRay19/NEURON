@@ -366,37 +366,117 @@ func (a *Agent) ReportRuntimeTelemetry(ctx context.Context) error {
 
 	// Collect circuit breaker states
 	cbInfos := a.circuitBreakers.GetAllInfos()
-	var cbStates []string
+	cbStates := make(map[string]string)
 	for name, info := range cbInfos {
-		cbStates = append(cbStates, fmt.Sprintf("%s:%s", name, info.State))
+		cbStates[name] = info.State
 	}
 
-	// Get runtime capabilities for telemetry
-	var workloadTypes []string
-	for _, rc := range a.config.RuntimeCapabilities {
-		workloadTypes = append(workloadTypes, rc.SupportedTaskTypes...)
+	// Get all runtime IDs from performance tracker
+	runtimeIDs := a.performanceTracker.GetAllRuntimeIDs()
+
+	// Build per-runtime telemetry records
+	var records []*v1.RuntimeTelemetryRecord
+	for _, runtimeID := range runtimeIDs {
+		stats := a.performanceTracker.GetRuntimeStats(runtimeID)
+
+		// Find the language and version for this runtime from the agent's runtime capabilities
+		language := ""
+		runtimeVersion := ""
+		implVersion := ""
+		runtimeName := runtimeID
+		for _, rc := range a.config.RuntimeCapabilities {
+			if rc.RuntimeID == runtimeID {
+				language = rc.Language
+				runtimeVersion = rc.RuntimeVersion
+				implVersion = rc.RuntimeVersion
+				runtimeName = rc.RuntimeID
+				break
+			}
+		}
+
+		cbState := "closed"
+		if cbInfo, ok := cbInfos[runtimeID]; ok {
+			cbState = cbInfo.State
+		}
+
+		records = append(records, &v1.RuntimeTelemetryRecord{
+			RuntimeId:               runtimeID,
+			RuntimeName:             runtimeName,
+			Language:                language,
+			RuntimeVersion:          runtimeVersion,
+			ImplementationVersion:   implVersion,
+			RuntimeHealth:           stats.health(),
+			CircuitBreakerState:     cbState,
+			SupportedWorkloadTypes:  stats.supportedWorkloadTypes(a.config.RuntimeCapabilities, runtimeID),
+			RecentExecutionCount:    int32(stats.TotalExecutions),
+			RecentFailureCount:      int32(stats.FailedExecutions),
+			AverageExecutionMs:      int32(stats.AverageExecutionMs),
+			LastSuccessfulExecution: func() int64 {
+				if stats.LastSuccessfulExecution != nil {
+					return *stats.LastSuccessfulExecution
+				}
+				return 0
+			}(),
+			LastFailure: func() int64 {
+				if stats.LastFailure != nil {
+					return *stats.LastFailure
+				}
+				return 0
+			}(),
+			Timestamp: time.Now().UnixMilli(),
+		})
+	}
+
+	// If no runtime stats exist yet, send a single record with zero values
+	if len(records) == 0 {
+		records = append(records, &v1.RuntimeTelemetryRecord{
+			RuntimeId:               "",
+			RuntimeName:             "",
+			Language:                "",
+			RuntimeHealth:           "unknown",
+			CircuitBreakerState:     "unknown",
+			RecentExecutionCount:    0,
+			RecentFailureCount:      0,
+			AverageExecutionMs:      0,
+			Timestamp:               time.Now().UnixMilli(),
+		})
 	}
 
 	_, err = client.ReportRuntimeTelemetry(a.authContext(ctx), &v1.ReportRuntimeTelemetryRequest{
 		WorkerId:               a.config.WorkerID,
-		RuntimeId:              "multi", // Multiple runtimes on this worker
-		RuntimeName:            "multi-runtime",
-		Language:               "go,rust,python",
-		RuntimeVersion:         "0.1.0",
-		ImplementationVersion:  "0.1.0",
-		WorkerStatus:           "online",
-		RuntimeHealth:          "healthy",
-		CircuitBreakerState:    strings.Join(cbStates, ","),
-		SupportedWorkloadTypes: workloadTypes,
-		LastSuccessfulExecution: 0,
-		LastFailure:             0,
-		RecentExecutionCount:   0,
-		RecentFailureCount:     0,
-		AverageExecutionMs:     0,
-		Timestamp:              time.Now().UnixMilli(),
+		RuntimeTelemetryRecords: records,
 	})
 
 	return err
+}
+
+// health returns a health status string based on execution stats.
+func (s *RuntimeStats) health() string {
+	if s.TotalExecutions == 0 {
+		return "unknown"
+	}
+	if s.FailedExecutions == 0 {
+		return "healthy"
+	}
+	failureRate := float64(s.FailedExecutions) / float64(s.TotalExecutions)
+	if failureRate < 0.1 {
+		return "healthy"
+	}
+	if failureRate < 0.5 {
+		return "degraded"
+	}
+	return "unavailable"
+}
+
+// supportedWorkloadTypes returns the supported workload types for a runtime
+// from the agent's runtime capabilities config.
+func (s *RuntimeStats) supportedWorkloadTypes(caps []RuntimeCapabilityConfig, runtimeID string) []string {
+	for _, rc := range caps {
+		if rc.RuntimeID == runtimeID {
+			return rc.SupportedTaskTypes
+		}
+	}
+	return nil
 }
 
 // register registers the worker with the coordinator.
@@ -1520,6 +1600,97 @@ func (pt *PerformanceTracker) GetSuccessRate(runtimeID, taskType string) (float6
 		}
 	}
 	return float64(successCount) / float64(len(metrics)) * 100, len(metrics)
+}
+
+// RuntimeStats holds aggregated performance statistics for a single runtime.
+type RuntimeStats struct {
+	RuntimeID              string
+	Language               string
+	TotalExecutions        int
+	SuccessfulExecutions   int
+	FailedExecutions       int
+	AverageExecutionMs     int64
+	LastSuccessfulExecution *int64
+	LastFailure            *int64
+}
+
+// GetRuntimeStats returns aggregated performance statistics for a runtime
+// across all task types.
+func (pt *PerformanceTracker) GetRuntimeStats(runtimeID string) *RuntimeStats {
+	pt.mu.RLock()
+	defer pt.mu.RUnlock()
+
+	var totalExecutions, successfulExecutions, failedExecutions int
+	var totalDuration int64
+	var lastSuccess, lastFailure *int64
+
+	for key, metrics := range pt.metrics {
+		// Parse runtimeID from key (format: "runtimeID:taskType")
+		parts := splitKey(key)
+		if len(parts) != 2 || parts[0] != runtimeID {
+			continue
+		}
+
+		for _, m := range metrics {
+			totalExecutions++
+			if m.Success {
+				successfulExecutions++
+				totalDuration += m.DurationMs
+				ts := m.Timestamp.UnixMilli()
+				if lastSuccess == nil || ts > *lastSuccess {
+					lastSuccess = &ts
+				}
+			} else {
+				failedExecutions++
+				ts := m.Timestamp.UnixMilli()
+				if lastFailure == nil || ts > *lastFailure {
+					lastFailure = &ts
+				}
+			}
+		}
+	}
+
+	avgMs := int64(0)
+	if successfulExecutions > 0 {
+		avgMs = totalDuration / int64(successfulExecutions)
+	}
+
+	return &RuntimeStats{
+		RuntimeID:               runtimeID,
+		TotalExecutions:         totalExecutions,
+		SuccessfulExecutions:    successfulExecutions,
+		FailedExecutions:        failedExecutions,
+		AverageExecutionMs:      avgMs,
+		LastSuccessfulExecution: lastSuccess,
+		LastFailure:             lastFailure,
+	}
+}
+
+// GetAllRuntimeIDs returns all unique runtime IDs tracked by the performance tracker.
+func (pt *PerformanceTracker) GetAllRuntimeIDs() []string {
+	pt.mu.RLock()
+	defer pt.mu.RUnlock()
+
+	seen := make(map[string]bool)
+	var ids []string
+	for key := range pt.metrics {
+		parts := splitKey(key)
+		if len(parts) == 2 && !seen[parts[0]] {
+			seen[parts[0]] = true
+			ids = append(ids, parts[0])
+		}
+	}
+	return ids
+}
+
+// splitKey splits a metrics key "runtimeID:taskType" into its components.
+func splitKey(key string) []string {
+	for i := len(key) - 1; i >= 0; i-- {
+		if key[i] == ':' {
+			return []string{key[:i], key[i+1:]}
+		}
+	}
+	return []string{key, ""}
 }
 
 func nextDelay(current time.Duration, multiplier float64, max time.Duration) time.Duration {
