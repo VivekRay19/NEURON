@@ -860,7 +860,21 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 		}, nil
 	}
 
-	willRetry, err := s.server.taskQueue.FailTask(req.TaskId, req.LeaseId, req.ErrorMessage, req.Retryable)
+	// Classify retry eligibility based on the structured error category,
+	// not the worker-supplied retryable boolean. The worker may be
+	// compromised or misconfigured; the coordinator must independently
+	// determine whether a task is eligible for retry. Security violations,
+	// invalid input, capability mismatch, and asset integrity failures
+	// fail closed and must never be retried.
+	retryable := req.Retryable
+	if req.ErrorCategory != "" {
+		switch req.ErrorCategory {
+		case "SECURITY_VIOLATION", "INPUT_INVALID", "CAPABILITY_MISMATCH", "ASSET_INTEGRITY_FAILURE":
+			retryable = false
+		}
+	}
+
+	willRetry, err := s.server.taskQueue.FailTask(req.TaskId, req.LeaseId, req.ErrorMessage, retryable)
 	if err != nil {
 		log.Error().Err(err).Str("task_id", req.TaskId).Msg("Failed to mark task as failed")
 		return &v1.ReportTaskFailureResponse{
@@ -881,10 +895,11 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 		if ok && task.Status == TaskStatusQueued {
 			alternativeWorkers := s.findCompatibleAlternativeWorkers(task.TaskType, req.WorkerId)
 			if len(alternativeWorkers) > 0 {
-				// Reassign to the first compatible alternative worker
+				// Reassign to the first compatible alternative worker.
+				// LeaseID is passed as "" because FailTask already cleared it.
 				altWorker := alternativeWorkers[0]
 				_, requeued := s.server.taskQueue.RequeueTaskToWorker(
-					req.TaskId, req.LeaseId, altWorker, req.ErrorMessage)
+					req.TaskId, "", altWorker, req.ErrorMessage)
 				if requeued {
 					// Record recovery event with failover info
 					s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,

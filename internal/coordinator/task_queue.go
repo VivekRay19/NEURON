@@ -850,7 +850,10 @@ func (q *TaskQueue) RequeueTaskToWorker(taskID, leaseID, targetWorkerID, reason 
 		q.mu.Unlock()
 		return status, false
 	}
-	if task.LeaseID != leaseID {
+	// If the task already has a lease, it must match the one being released.
+	// If the task's lease is already empty (e.g., cleared by FailTask), allow
+	// reassignment to a new worker for failover.
+	if task.LeaseID != "" && task.LeaseID != leaseID {
 		q.mu.Unlock()
 		return "", false
 	}

@@ -42,6 +42,8 @@ configs/config.yaml
 # Test outputs
 coverage.out
 test-results/
+tests/integration/assets/
+tests/integration/output.txt
 
 # Generated protobuf files (if not committed)
 # api/nexus/v1/*.pb.go

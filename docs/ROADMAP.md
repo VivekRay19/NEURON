@@ -26,7 +26,7 @@
 | M20 | Distributed 3D Rendering using Blender | ✅ Complete |
 | M21 | Distributed Video Processing using FFmpeg | ✅ Complete |
 | M22 | Distributed AI Computing | ✅ Complete |
-| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | 🟡 In Progress |
+| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | 🟡 In Progress (Phase 4 Complete) |
 | M24 | Zero-CLI Desktop Experience | 🟡 Planned |
 
 ---
@@ -603,7 +603,7 @@
 
 ---
 
-### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS
+### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS (Phase 4 Complete)
 
 **Objective:** Enable NEURON to use appropriate programming languages for different responsibilities while operating through a unified execution architecture.
 
@@ -637,6 +637,14 @@
 - **Dashboard Monitoring API**: /api/runtimes/telemetry, /api/runtimes/circuit-breakers, /api/recovery-events
 - **Performance Tracking Integration**: Connected to actual successful and failed executions
 
+**Phase 4 Delivered (Final Implementation & Production Hardening):**
+
+- **Durable Distributed Runtime Telemetry**: ReportRuntimeTelemetry gRPC RPC; coordinator-side handler with worker identity validation; SQLite persistence; worker-side telemetry in heartbeat loop; upsert semantics
+- **Distributed Circuit Breaker Propagation**: Circuit breaker states persisted via runtime_telemetry; worker telemetry includes circuit breaker state; stale telemetry detection
+- **Coordinator-Level Cross-Runtime Failover**: Error classification in ReportTaskFailure handler; retry eligibility via structured category (not worker boolean); security failures fail closed; compatible alternative worker discovery; recovery event persistence; lease fencing
+- **Dashboard Security**: /api/recovery-events endpoint with job ownership authorization; unauthenticated 401; unauthorized 403; bounded pagination
+- **Project Rebranding (NEXUS → NEURON)**: Go module path, internal imports, executable names, environment variables, database filename, data directory, Wails app, frontend, documentation, GitHub URLs; backward-compatible NEXUS_* env var fallbacks
+
 **Architecture Documents:**
 - `docs/architecture/M23_LANGUAGE_EVALUATION.md`
 - `docs/architecture/M23_POLYGLOT_ARCHITECTURE.md`
@@ -645,13 +653,15 @@
 - `docs/architecture/M23_SECURITY_ARCHITECTURE.md`
 - `docs/architecture/M23_RUNTIME_SELECTION.md`
 - `docs/architecture/M23_ACCEPTANCE_CRITERIA.md`
+- `docs/architecture/PROJECT_REBRANDING_COMPATIBILITY.md`
+- `docs/audits/M23_PHASE4_VERIFICATION_REPORT.md`
 
 **Language Allocation:**
 
 | Language | Role | Status |
 |----------|------|--------|
 | Go | Control plane, coordination, scheduling | ✅ Complete (existing) |
-| Rust | Native execution runtime | ✅ Foundation + Phase 2 + Phase 3 Complete |
+| Rust | Native execution runtime | ✅ Foundation + Phase 2 + Phase 3 + Phase 4 Complete |
 | Python | AI/ML inference, scientific computing | ✅ Complete (M19-M22) |
 | TypeScript | Desktop UI, dashboard | ✅ Complete (existing) |
 | C/C++ | Native performance (evaluated) | ⏸️ Not implemented |
@@ -665,7 +675,7 @@
 - Physical multi-machine validation (not performed)
 - Real Rust binary execution tests (Cargo not available in dev environment)
 
-**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), and Phase 3 (Reliability & Monitoring) are complete. M23 is NOT yet fully complete. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
+**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), Phase 3 (Reliability & Monitoring), and Phase 4 (Final Implementation & Production Hardening) are complete. M23 is NOT yet fully complete as a milestone. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
 
 ---
 
