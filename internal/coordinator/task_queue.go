@@ -978,25 +978,66 @@ func (q *TaskQueue) FailAndRequeueTaskToWorker(taskID, leaseID, targetWorkerID, 
 	// This validates required runtime ID, availability, circuit breaker state,
 	// required capabilities, CPU/memory/GPU/disk requirements, OS/arch,
 	// checkpoint requirements, and security/trust requirements.
+	// Malformed specs, unsupported schema versions, and evaluation errors all
+	// cause fail-closed rejection of reassignment.
 	if task.Metadata != nil {
 		if specJSON, ok := task.Metadata["portable_task_spec"]; ok && specJSON != "" {
 			var spec adapter.PortableTaskSpec
-			if err := json.Unmarshal([]byte(specJSON), &spec); err == nil {
-				ctx := context.Background()
-				result, err := q.server.scheduler.RuntimeCompatibility().Evaluate(
-					ctx, targetWorkerID, &spec,
-					q.server.scheduler.NetworkMonitor(),
-					q.server.scheduler.HostProtection(),
-				)
-				if err != nil || !result.Compatible {
-					q.mu.Unlock()
-					log.Warn().
-						Str("task_id", taskID).
-						Str("target_worker", targetWorkerID).
-						Str("reason", result.Explanation).
-						Msg("Failover target worker failed deep compatibility check, refusing reassignment")
-					return "", false
-				}
+			if err := json.Unmarshal([]byte(specJSON), &spec); err != nil {
+				// Malformed PortableTaskSpec JSON - fail closed.
+				q.mu.Unlock()
+				log.Warn().
+					Str("task_id", taskID).
+					Str("target_worker", targetWorkerID).
+					Str("reason", "malformed PortableTaskSpec JSON").
+					Msg("Failover target worker rejected due to malformed task spec")
+				return "", false
+			}
+
+			// Validate schema version.
+			if spec.SpecSchemaVersion != "" && spec.SpecSchemaVersion != "1.0" {
+				q.mu.Unlock()
+				log.Warn().
+					Str("task_id", taskID).
+					Str("target_worker", targetWorkerID).
+					Str("schema_version", spec.SpecSchemaVersion).
+					Msg("Failover target worker rejected due to unsupported schema version")
+				return "", false
+			}
+
+			ctx := context.Background()
+			result, err := q.server.scheduler.RuntimeCompatibility().Evaluate(
+				ctx, targetWorkerID, &spec,
+				q.server.scheduler.NetworkMonitor(),
+				q.server.scheduler.HostProtection(),
+			)
+			if err != nil {
+				// Evaluation error - fail closed, never dereference nil result.
+				q.mu.Unlock()
+				log.Warn().
+					Str("task_id", taskID).
+					Str("target_worker", targetWorkerID).
+					Str("reason", err.Error()).
+					Msg("Failover target worker rejected due to compatibility evaluation error")
+				return "", false
+			}
+			if result == nil {
+				// Nil result - fail closed.
+				q.mu.Unlock()
+				log.Warn().
+					Str("task_id", taskID).
+					Str("target_worker", targetWorkerID).
+					Msg("Failover target worker rejected due to nil compatibility result")
+				return "", false
+			}
+			if !result.Compatible {
+				q.mu.Unlock()
+				log.Warn().
+					Str("task_id", taskID).
+					Str("target_worker", targetWorkerID).
+					Str("reason", result.Explanation).
+					Msg("Failover target worker failed deep compatibility check, refusing reassignment")
+				return "", false
 			}
 		}
 	}

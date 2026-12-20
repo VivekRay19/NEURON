@@ -165,7 +165,7 @@ fn execute_vector_sum(req: &RuntimeRequest) -> RuntimeResponse {
                 );
             }
         };
-        sum += n;
+        sum += num;
     }
 
     RuntimeResponse::success(

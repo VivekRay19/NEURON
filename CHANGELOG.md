@@ -67,6 +67,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CI Workflow** (`.github/workflows/ci.yml`): GitHub Actions with Go build/vet/test, Go race detector (Linux), TypeScript check + build, Rust fmt/clippy/test/build
 - **Documentation Reconciliation**: README Go version (1.26+), ROADMAP Phase 7, MILESTONE_PROGRESS Phase 7+8, acceptance criteria updated, verification report test counts corrected
 
+### Fixed - Milestone 23 Phase 8.2: CI Repair and Final Failover Correctness
+
+- **Rust Compilation Fix** (`runtimes/rust/src/main.rs`): Fixed `E0425` error where variable `n` was referenced out of scope in `execute_vector_sum()`. Changed to use `num` (the match expression result).
+- **Linux Go Build Fix** (`internal/process/manager.go`): Split Windows-specific code into `manager_windows.go` with `//go:build windows` constraint. Removed unconditional import of `golang.org/x/sys/windows`.
+- **Linux Go Build Fix** (`internal/execution/isolation_unix.go`): Removed unused imports (`runtime`, `time`), unused variable (`cleanup`), fixed `readLimitedPipe()` parameter type from `*os.File` to `io.ReadCloser`.
+- **Windows-Specific Code Isolation** (`internal/distribution/host_protection_stub.go`): Added stub `detectForegroundAppWindows()` for non-Windows platforms referenced by `host_protection.go`.
+- **Rust Formatting** (`runtimes/rust/src/main.rs`): Applied `cargo fmt` to resolve formatting issues.
+- **Fail-Closed Compatibility** (`internal/coordinator/task_queue.go`): `FailAndRequeueTaskToWorker()` now rejects reassignment when `PortableTaskSpec` JSON is malformed, schema version is unsupported, compatibility evaluation returns an error, or compatibility result is nil. Evaluates the exact task specification.
+- **Failed-Over Tracking Concurrency** (`internal/coordinator/scheduler.go`): Every read, write, and delete of `failedOverTasks` is protected by `failedOverMu`. Mutex is never held during database writes.
+- **Compatibility Snapshot Deep Copy** (`internal/coordinator/runtime_compatibility.go`): Deep-copies `GPUInfo`, `ExecutionCapability`, `ResourceInfo`, `CheckpointFeatures`, `RuntimeMetadata`, and `RuntimeCapability` structs in `Evaluate()`. `RefreshCache()` also uses deep copies.
+- **Recovery Event Lifecycle** (`internal/coordinator/scheduler.go`): Recovery events are mutually exclusive per failure report (`recovery_assignment_committed`, `recovery_execution_succeeded`, `recovery_failed`, `recovery_no_alternative`, `retry_budget_exhausted`). Failed-over tracking cleaned up safely.
+- **Error Category Validation** (`internal/coordinator/scheduler.go`): `ReportTaskFailure()` validates `ErrorCategory` against supported set; unknown/malformed categories fail safely; worker `Retryable` never trusted.
+- **33 Failover Tests** (`tests/unit/failover_test.go`): Full lifecycle, target worker revalidation (offline/full/runtime-unavailable), concurrent reports, task-specific compatibility, error category validation (6 new tests).
+
 ### Fixed - Milestone 22 Stabilization
 
 - **Task Type Dispatch**: Fixed distributed inference tasks to use `python_ai_inference_distributed` task type instead of `python_ai_inference`

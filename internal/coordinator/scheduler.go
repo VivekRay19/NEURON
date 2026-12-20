@@ -988,7 +988,9 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 				req.TaskId, req.LeaseId, altWorker, req.ErrorMessage)
 			if reassigned {
 				// Track that this task was failed over to a replacement worker.
+				s.failedOverMu.Lock()
 				s.failedOverTasks[req.TaskId] = true
+				s.failedOverMu.Unlock()
 				// Record recovery event with failover info.
 				s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
 					altWorker, req.ErrorMessage, string(classified.Code),
@@ -1022,29 +1024,30 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 		}, nil
 	}
 
-	// Record recovery_failed if a previously failed-over task fails again.
+	// Record exactly one recovery outcome for this failure report, so that
+	// repeated reports do not create duplicate or contradictory lifecycle
+	// events.
 	s.failedOverMu.Lock()
 	_, wasFailedOver := s.failedOverTasks[req.TaskId]
 	s.failedOverMu.Unlock()
+
 	if wasFailedOver {
+		// This task was previously failed over to a replacement worker and
+		// has now failed again. Record recovery_failed and clean up tracking.
 		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
 			"", req.ErrorMessage, string(classified.Code),
 			"worker_failover",
 			"recovery_failed", string(classified.Category))
 		deleteFailedOverTask(s, req.TaskId)
-	}
-
-	// No compatible alternative or reassignment failed; record standard
-	// recovery event. The task remains QUEUED for general retry.
-	if canRetry {
+	} else if canRetry {
+		// Not previously failed over; task can still be retried but no
+		// compatible replacement worker was found.
 		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
 			"", req.ErrorMessage, string(classified.Code),
 			"worker_failover",
 			"recovery_no_alternative", string(classified.Category))
-	}
-
-	// Record retry_budget_exhausted when the task can no longer be retried.
-	if !willRetry && !canRetry && budgetExhausted(s, req.TaskId) {
+	} else if !willRetry {
+		// Not previously failed over; retry budget is exhausted.
 		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId,
 			"", req.ErrorMessage, string(classified.Code),
 			"worker_failover",

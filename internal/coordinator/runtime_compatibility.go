@@ -178,12 +178,13 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 	}
 
 	// Deep-copy slice fields to prevent data races if the original slices
-	// are mutated after the snapshot lock is released. Strings and GPUInfo
-	// fields are value types (immutable or copy-on-write), so a shallow copy
-	// of the slice header with new backing array is sufficient.
-	snapshot.GPUs = append([]*v1.GPUInfo(nil), worker.GPUs...)
+	// or their elements are mutated after the snapshot lock is released.
+	// String elements are immutable in Go, so string slices need only a
+	// new backing array. Pointer elements (GPUInfo, RuntimeCapability and
+	// their nested pointers) must be deep-copied element by element.
+	snapshot.GPUs = deepCopyGPUInfos(worker.GPUs)
 	snapshot.SupportedWorkloadTypes = append([]string(nil), worker.SupportedWorkloadTypes...)
-	snapshot.RuntimeCapabilities = append([]*v1.RuntimeCapability(nil), worker.RuntimeCapabilities...)
+	snapshot.RuntimeCapabilities = deepCopyRuntimeCapabilities(worker.RuntimeCapabilities)
 
 	worker.mu.RUnlock()
 
@@ -707,9 +708,9 @@ func (rce *RuntimeCompatibilityEngine) RefreshCache() {
 		worker.mu.RLock()
 		cap := &WorkerRuntimeCapability{
 			WorkerID:            worker.ID,
-			RuntimeCapabilities: worker.RuntimeCapabilities,
-			SupportedTaskTypes:  worker.SupportedWorkloadTypes,
-			WorkloadTypes:       worker.SupportedWorkloadTypes,
+			RuntimeCapabilities: deepCopyRuntimeCapabilities(worker.RuntimeCapabilities),
+			SupportedTaskTypes:  append([]string(nil), worker.SupportedWorkloadTypes...),
+			WorkloadTypes:       append([]string(nil), worker.SupportedWorkloadTypes...),
 			Resources: WorkerResourceSnapshot{
 				WorkerID:               worker.ID,
 				Status:                 worker.Status,
@@ -721,13 +722,13 @@ func (rce *RuntimeCompatibilityEngine) RefreshCache() {
 				AvailableMemoryBytes:   worker.AvailableMemoryBytes,
 				TotalDiskBytes:         worker.TotalDiskBytes,
 				AvailableDiskBytes:     worker.AvailableDiskBytes,
-				GPUs:                   worker.GPUs,
+				GPUs:                   deepCopyGPUInfos(worker.GPUs),
 				OS:                     worker.OS,
 				Arch:                   worker.Arch,
 				MaxConcurrentTasks:     worker.MaxConcurrentTasks,
 				LastHeartbeat:          worker.LastHeartbeat,
-				SupportedWorkloadTypes: worker.SupportedWorkloadTypes,
-				RuntimeCapabilities:    worker.RuntimeCapabilities,
+				SupportedWorkloadTypes: append([]string(nil), worker.SupportedWorkloadTypes...),
+				RuntimeCapabilities:    deepCopyRuntimeCapabilities(worker.RuntimeCapabilities),
 				LastUpdated:            time.Now(),
 			},
 			LastUpdated: time.Now(),
@@ -736,6 +737,126 @@ func (rce *RuntimeCompatibilityEngine) RefreshCache() {
 
 		rce.cache[worker.ID] = cap
 	}
+}
+
+// deepCopyGPUInfos creates a deep copy of a slice of GPUInfo pointers,
+// including new backing arrays for the slice and new struct instances for
+// each element, so that the returned slice is fully independent of the input.
+func deepCopyGPUInfos(gpus []*v1.GPUInfo) []*v1.GPUInfo {
+	if gpus == nil {
+		return nil
+	}
+	result := make([]*v1.GPUInfo, len(gpus))
+	for i, g := range gpus {
+		if g == nil {
+			continue
+		}
+		result[i] = &v1.GPUInfo{
+			DeviceId:          g.DeviceId,
+			Name:              g.Name,
+			VramBytes:         g.VramBytes,
+			ComputeCapability: g.ComputeCapability,
+			DriverVersion:     g.DriverVersion,
+			CudaVersion:       g.CudaVersion,
+		}
+	}
+	return result
+}
+
+// deepCopyExecutionCapabilities creates a deep copy of a slice of
+// ExecutionCapability pointers.
+func deepCopyExecutionCapabilities(caps []*v1.ExecutionCapability) []*v1.ExecutionCapability {
+	if caps == nil {
+		return nil
+	}
+	result := make([]*v1.ExecutionCapability, len(caps))
+	for i, c := range caps {
+		if c == nil {
+			continue
+		}
+		result[i] = &v1.ExecutionCapability{
+			CapabilityId: c.CapabilityId,
+			Description:  c.Description,
+		}
+	}
+	return result
+}
+
+// deepCopyRuntimeMetadata creates a deep copy of a slice of
+// RuntimeMetadata pointers.
+func deepCopyRuntimeMetadata(mds []*v1.RuntimeMetadata) []*v1.RuntimeMetadata {
+	if mds == nil {
+		return nil
+	}
+	result := make([]*v1.RuntimeMetadata, len(mds))
+	for i, m := range mds {
+		if m == nil {
+			continue
+		}
+		result[i] = &v1.RuntimeMetadata{
+			Key:   m.Key,
+			Value: m.Value,
+		}
+	}
+	return result
+}
+
+// deepCopyResourceInfo creates a deep copy of a ResourceInfo pointer,
+// including its nested GPU slice.
+func deepCopyResourceInfo(r *v1.ResourceInfo) *v1.ResourceInfo {
+	if r == nil {
+		return nil
+	}
+	return &v1.ResourceInfo{
+		CpuCores:             r.CpuCores,
+		MemoryBytes:          r.MemoryBytes,
+		DiskBytes:            r.DiskBytes,
+		Gpus:                 deepCopyGPUInfos(r.Gpus),
+		MaxConcurrentTasks:   r.MaxConcurrentTasks,
+		AvailableMemoryBytes: r.AvailableMemoryBytes,
+	}
+}
+
+// deepCopyCheckpointFeatures creates a deep copy of a CheckpointFeatures pointer.
+func deepCopyCheckpointFeatures(cf *v1.CheckpointFeatures) *v1.CheckpointFeatures {
+	if cf == nil {
+		return nil
+	}
+	return &v1.CheckpointFeatures{
+		SupportsCheckpoint: cf.SupportsCheckpoint,
+		MaxCheckpointBytes: cf.MaxCheckpointBytes,
+		CheckpointFormats:  append([]string(nil), cf.CheckpointFormats...),
+	}
+}
+
+// deepCopyRuntimeCapabilities creates a deep copy of a slice of
+// RuntimeCapability pointers, including all nested pointers and slices.
+func deepCopyRuntimeCapabilities(caps []*v1.RuntimeCapability) []*v1.RuntimeCapability {
+	if caps == nil {
+		return nil
+	}
+	result := make([]*v1.RuntimeCapability, len(caps))
+	for i, c := range caps {
+		if c == nil {
+			continue
+		}
+		result[i] = &v1.RuntimeCapability{
+			RuntimeId:          c.RuntimeId,
+			Language:           c.Language,
+			RuntimeVersion:     c.RuntimeVersion,
+			ProtocolVersion:    c.ProtocolVersion,
+			SupportedTaskTypes: append([]string(nil), c.SupportedTaskTypes...),
+			ExecutionCapabilities: deepCopyExecutionCapabilities(c.ExecutionCapabilities),
+			SupportedOs:        append([]string(nil), c.SupportedOs...),
+			SupportedArch:      append([]string(nil), c.SupportedArch...),
+			Resources:          deepCopyResourceInfo(c.Resources),
+			CheckpointFeatures: deepCopyCheckpointFeatures(c.CheckpointFeatures),
+			Available:          c.Available,
+			Status:             c.Status,
+			Metadata:           deepCopyRuntimeMetadata(c.Metadata),
+		}
+	}
+	return result
 }
 
 

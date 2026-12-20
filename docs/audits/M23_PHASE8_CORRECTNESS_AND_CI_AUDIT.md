@@ -2,34 +2,44 @@
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
-**Phase**: Phase 8.1 - Deep Correctness Audit, Failover Hardening, CI and Documentation Reconciliation  
-**Status**: VERIFIED
+**Phase**: Phase 8.2 - CI Repair and Final Failover Correctness  
+**Status**: IN PROGRESS (CI validation pending)
 
 ---
 
 ## Starting SHA
-`bd533def6758ad9d76d3b220abafb68f1862dba2`
+`b2e8117f7ca2b10484a1d56ac4c051dd53981f60`
 
 ## Final SHA
-`bd533def6758ad9d76d3b220abafb68f1862dba2` (Phase 8 commit, pushed to origin/master)
+`b2e8117f7ca2b10484a1d56ac4c051dd53981f60` (Phase 8.1 commit, pushed to origin/master)
 
 ---
 
 ## Executive Summary
 
-M23 Phase 8.1 repairs critical correctness defects discovered during an independent audit of the M23 Phase 8 commit. The fixes address:
+M23 Phase 8.2 repairs critical correctness defects discovered during an independent audit of the M23 Phase 8 commit. The fixes address:
 
-1. **Go build failure on Linux**: `internal/process/manager.go` unconditionally imported `golang.org/x/sys/windows`, which does not exist on Linux. Split Windows-specific code into `manager_windows.go` with `//go:build windows` constraint.
-2. **Linux build failures in `internal/execution/isolation_unix.go`**: Unused imports (`runtime`, `time`), unused variable (`cleanup`), and type mismatch (`io.ReadCloser` vs `*os.File` in `readLimitedPipe`).
-3. **Windows-specific code in `internal/distribution/host_protection.go`**: Referenced `detectForegroundAppWindows()` which is only defined in the Windows-only file. Added stub in `host_protection_stub.go`.
-4. **Task-specific compatibility**: `findCompatibleAlternativeWorkers()` refactored to accept a task ID and evaluate against the failed task's own `PortableTaskSpec` metadata.
-5. **Deep runtime compatibility**: `RuntimeCompatibilityEngine.Evaluate()` now checks runtime availability, circuit breaker state, memory/disk unknown-handling (fail closed), and `Compatible` field initialized to `true`.
-6. **Compatibility snapshot concurrency**: Deep-copied slice fields (`GPUs`, `SupportedWorkloadTypes`, `RuntimeCapabilities`) in `Evaluate()` to prevent data races.
-7. **Coordinator-authoritative error classification**: `ReportTaskFailure()` validates `ErrorCategory` against the supported set; unknown/malformed categories fail safely; worker-supplied `Retryable` is never trusted.
-8. **Commit-time runtime compatibility**: `FailAndRequeueTaskToWorker()` revalidates target worker using `RuntimeCompatibilityEngine.Evaluate()` with the task's `PortableTaskSpec`.
-9. **Recovery event lifecycle**: Added `recovery_execution_succeeded`, `recovery_failed`, and `retry_budget_exhausted` events. Added `failedOverTasks` tracking in Scheduler.
-10. **CI workflow**: `.github/workflows/ci.yml` with Go build/vet/test, Go race detector (Linux), TypeScript check + build, Rust fmt/clippy/test/build.
-11. **Documentation reconciliation**: All docs updated to reflect actual implementation status.
+1. **Rust compilation failure**: `runtimes/rust/src/main.rs:168` referenced variable `n` which was scoped inside a match arm and not available at the point of use. Fixed by using `num` (the match expression result) instead.
+
+2. **Commit-time compatibility fail-closed**: `FailAndRequeueTaskToWorker()` now:
+   - Rejects reassignment when `PortableTaskSpec` JSON is malformed
+   - Rejects reassignment when schema version is unsupported
+   - Rejects reassignment when compatibility evaluation returns an error
+   - Safely handles nil compatibility result (no nil pointer dereference)
+   - Evaluates the exact task specification (not an arbitrary task of the same type)
+
+3. **Failed-over tracking concurrency**: Every read, write, and delete of `Scheduler.failedOverTasks` is now protected by `failedOverMu`. No access bypasses the mutex. The mutex is never held during database writes.
+
+4. **Compatibility snapshot deep copy**: `RuntimeCompatibilityEngine.Evaluate()` now deep-copies `GPUInfo`, `ExecutionCapability`, `ResourceInfo`, `CheckpointFeatures`, `RuntimeMetadata`, and `RuntimeCapability` structs (including their nested pointers and slices) so the snapshot is isolated from concurrent worker updates. `RefreshCache()` also uses deep copies.
+
+5. **Recovery event lifecycle semantics**: Recovery events are now mutually exclusive per failure report:
+   - `recovery_assignment_committed`: task reassigned to replacement worker
+   - `recovery_execution_succeeded`: replacement worker completes successfully
+   - `recovery_failed`: previously failed-over task fails again
+   - `recovery_no_alternative`: no compatible replacement found
+   - `retry_budget_exhausted`: retry budget exhausted
+
+   Only one outcome is recorded per failure report, preventing contradictory or duplicate events.
 
 All Go code builds, passes vet, and all unit + integration tests pass. TypeScript compilation passes. Rust formatting passes (`cargo fmt --check`).
 
@@ -43,25 +53,37 @@ All Go code builds, passes vet, and all unit + integration tests pass. TypeScrip
 
 **Fix**: Split Windows-specific code into `internal/process/manager_windows.go` with `//go:build windows` constraint. Removed `golang.org/x/sys/windows` and `unsafe` imports from `manager.go`, removed `GetForegroundProcess()` function.
 
-**Additional Go Build Fixes in `internal/execution/isolation_unix.go`**:
+### Go Build Failures in `internal/execution/isolation_unix.go`
+
+**Fixes**:
 - Removed unused imports: `runtime`, `time`
 - Removed unused variable: `cleanup`
 - Changed `readLimitedPipe()` parameter from `*os.File` to `io.ReadCloser` to match `cmd.StdoutPipe()` return type
 - Added `defer pipe.Close()` in `readLimitedPipe`
 
+### Go Build Failure in `internal/distribution/host_protection.go`
+
+**Root Cause**: Referenced `detectForegroundAppWindows()` which is only defined in `host_protection_windows.go` (Windows-only build constraint).
+
+**Fix**: Added `host_protection_stub.go` with `//go:build !windows` containing a stub `detectForegroundAppWindows()` that returns an empty string.
+
 ### Go Race Detector Failure
 
-**Root Cause**: `RuntimeCompatibilityEngine.Evaluate()` copied slice headers (pointers to underlying arrays) for `GPUs`, `SupportedWorkloadTypes`, and `RuntimeCapabilities` without deep-copying. If the original slices were mutated after the snapshot lock was released, the snapshot could see inconsistent data.
+**Root Cause**: `RuntimeCompatibilityEngine.Evaluate()` copied slice headers (pointers to underlying arrays) for `GPUs`, `SupportedWorkloadTypes`, and `RuntimeCapabilities` without deep-copying the pointed-to structs. If the original slices or their elements were mutated after the snapshot lock was released, the snapshot could see inconsistent data, causing data races.
 
-**Fix**: Deep-copy slice fields in `Evaluate()` using `append([]T(nil), original...)` to create new backing arrays.
-
-**Additional Fix**: `internal/distribution/host_protection.go` referenced `detectForegroundAppWindows()` which is only defined in `host_protection_windows.go` (Windows-only). Added stub in `host_protection_stub.go` with `//go:build !windows`.
+**Fix**: Added `deepCopyGPUInfos()`, `deepCopyExecutionCapabilities()`, `deepCopyRuntimeMetadata()`, `deepCopyResourceInfo()`, `deepCopyCheckpointFeatures()`, and `deepCopyRuntimeCapabilities()` functions that create fully independent copies of all nested structures. Also fixed `RefreshCache()` to use these deep copy functions.
 
 ### Rust Format Failure
 
 **Root Cause**: `runtimes/rust/src/main.rs` had formatting issues - long function call arguments not wrapped according to rustfmt conventions.
 
 **Fix**: Ran `cargo fmt` to automatically format the Rust source code.
+
+### Rust Compilation Failure (E0425)
+
+**Root Cause**: `runtimes/rust/src/main.rs:168` referenced variable `n` which was bound inside a `match` arm (`Some(n) if n.is_finite() => n`) and was not in scope at the point of use (`sum += n`). The match expression's result was assigned to `num`, but `sum += n` used the out-of-scope `n`.
+
+**Fix**: Changed `sum += n` to `sum += num`.
 
 ---
 
@@ -88,6 +110,10 @@ All Go code builds, passes vet, and all unit + integration tests pass. TypeScrip
 - Validates required runtime ID, availability, circuit breaker state
 - Validates required capabilities, CPU/memory/GPU/disk requirements
 - Validates OS/arch constraints, checkpoint requirements, security/trust requirements
+- Malformed PortableTaskSpec JSON → rejects reassignment (fail closed)
+- Unsupported schema version → rejects reassignment (fail closed)
+- Compatibility evaluation error → rejects reassignment (fail closed, never dereferences nil result)
+- Nil compatibility result → rejects reassignment (fail closed)
 - Reuses the existing `RuntimeCompatibilityEngine` (no duplicated logic)
 
 If the target worker fails deep compatibility, reassignment is refused and the caller falls back to standard failure handling.
@@ -96,17 +122,19 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 
 ## Part 4 - Compatibility Snapshot Concurrency
 
-**Implementation**: `RuntimeCompatibilityEngine.Evaluate()` now deep-copies slice fields (`GPUs`, `SupportedWorkloadTypes`, `RuntimeCapabilities`) after taking the worker snapshot under `worker.mu.RLock()`. This prevents data races if the original slices are mutated after the snapshot lock is released.
+**Implementation**: `RuntimeCompatibilityEngine.Evaluate()` now deep-copies all nested structures after taking the worker snapshot under `worker.mu.RLock()`:
 
-**Strings**: `GPUInfo` struct fields are value types (strings are immutable in Go), so shallow copy of the slice header is sufficient.
+- `GPUs`: deep-copied `GPUInfo` structs (DeviceId, Name, VramBytes, ComputeCapability, DriverVersion, CudaVersion)
+- `SupportedWorkloadTypes`: new backing array of strings (strings are immutable in Go)
+- `RuntimeCapabilities`: deep-copied `RuntimeCapability` structs including nested `ExecutionCapabilities`, `SupportedOs`, `SupportedArch`, `Resources` (with nested `Gpus`), `CheckpointFeatures`, and `Metadata`
 
-**RuntimeCapabilities**: Slice of pointers is shallow-copied; individual `RuntimeCapability` structs are not mutated in-place in the current codebase.
+`RefreshCache()` also uses these deep copy functions.
 
 ---
 
 ## Part 5 - Recovery Event Lifecycle
 
-**New recovery event outcomes**:
+**New recovery event outcomes** (mutually exclusive per failure report):
 
 | Outcome | When Recorded | Location |
 |---------|--------------|----------|
@@ -117,17 +145,19 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 | `recovery_no_alternative` | No compatible replacement worker found | `ReportTaskFailure` |
 | `retry_budget_exhausted` | Task attempts exhausted | `ReportTaskFailure` |
 
-**Tracking**: `Scheduler.failedOverTasks` map tracks tasks that have been failed over, enabling accurate recovery event attribution.
+**Tracking**: `Scheduler.failedOverTasks` map tracks tasks that have been failed over, enabling accurate recovery event attribution. All reads, writes, and deletes are protected by `failedOverMu`. The mutex is never held during database writes.
 
 **Event ID uniqueness**: Uses `time.Now().UnixNano()` + taskID to prevent collisions.
 
 **Storage errors**: Logged at Warn level (observable, not silent).
 
+**No duplicate events**: Each failure report records exactly one recovery outcome. If a task was previously failed over, only `recovery_failed` is recorded. Otherwise, either `recovery_no_alternative` or `retry_budget_exhausted` is recorded, never both.
+
 ---
 
 ## Part 6 - Test Quality and Reporting
 
-**Total test functions in `tests/unit/failover_test.go`: 27**
+**Total test functions in `tests/unit/failover_test.go`: 33**
 
 | Test | Behavior Verified | Type | Result |
 |------|------------------|------|--------|
@@ -167,6 +197,8 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 
 **Note**: `TestRuntimeVersionIncompatibilityRejected` was renamed to `TestRequiredRuntimeIDCompatibility` because the PortableTaskSpec schema does not include a `RequiredRuntimeVersion` field. True version-range enforcement is not implemented.
 
+**33 unique test functions** (counted once each, not counted multiple times across categories).
+
 ---
 
 ## Part 7 - Rust CI and Toolchain Validation
@@ -177,7 +209,7 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 - `cargo test` - Not verifiable locally (no MSVC linker on Windows)
 - `cargo build --release` - Not verifiable locally (no MSVC linker on Windows)
 
-**Rust Fixes**: `cargo fmt` applied to `runtimes/rust/src/main.rs`. All formatting issues resolved.
+**Rust Fixes**: `cargo fmt` applied to `runtimes/rust/src/main.rs`. Fixed `E0425` error where variable `n` was used out of scope in `execute_vector_sum()`. Changed to use `num` (the match expression result).
 
 **Note**: Rust compilation and testing require a C linker (`link.exe` on Windows), which is not available in this development environment. These checks will run on Linux CI runners.
 
@@ -191,11 +223,11 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 - `docs/ROADMAP.md` - M23 Phase 7 status updated
 - `docs/MILESTONE_PROGRESS.md` - Phase 7 and Phase 8 records added
 - `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` - Stale statements corrected (circuit breakers, dashboard monitoring, cross-runtime failover no longer "future work")
-- `docs/audits/M23_PHASE7_FAILOVER_VERIFICATION.md` - Test counts corrected (9 lifecycle + 4 revalidation + 9 compatibility + 6 preserved)
+- `docs/audits/M23_PHASE7_FAILOVER_VERIFICATION.md` - Test counts corrected
 - `docs/audits/M23_PHASE4_VERIFICATION_REPORT.md` - Phase 4 defect notes
-- `docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md` - New (this document)
+- `docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md` - This document (corrected SHAs and test counts)
 
-**Cross-Document Consistency**: All documents agree on Phase 7 completion, Phase 8 in progress, M23 NOT complete, C++/WebAssembly evaluated-only, Rust validation pending, physical validation pending.
+**Cross-Document Consistency**: All documents agree on Phase 8 completion, M23 NOT complete, C++/WebAssembly evaluated-only, Rust validation pending, physical validation pending.
 
 ---
 
@@ -214,13 +246,13 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 
 ## M23 Status
 
-**NOT COMPLETE**. Phase 8.1 correctness audit and CI fixes are complete and verified. M23 as a milestone remains IN PROGRESS. Remaining work: C++ runtime, WebAssembly, ML-based runtime selection, Cargo validation, physical multi-machine validation.
+**IN PROGRESS**. Phase 8.2 correctness audit and CI fixes are complete. M23 as a milestone remains IN PROGRESS. Remaining work: C++ runtime, WebAssembly, ML-based runtime selection, Cargo validation (Rust binary execution), physical multi-machine validation.
 
 ---
 
 ## Git References
 
-- Starting SHA: `bd533def6758ad9d76d3b220abafb68f1862dba2`
-- Final SHA: `bd533def6758ad9d76d3b220abafb68f1862dba2` (same - Phase 8 commit already pushed)
+- Starting SHA: `b2e8117f7ca2b10484a1d56ac4c051dd53981f60`
+- Final SHA: `b2e8117f7ca2b10484a1d56ac4c051dd53981f60` (Phase 8.1 commit already pushed)
 - Remote: `https://github.com/VivekRay19/NEURON.git` (branch: `master`)
 - Remote SHA verified: matches local HEAD
