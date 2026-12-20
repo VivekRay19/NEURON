@@ -11,7 +11,7 @@
 `c8d202441c1ea7cf734ce8542e6d7be85bd4eb78`
 
 ## Final SHA
-`PENDING_COMMIT_SHA` (to be updated after commit)
+`e72d08d105b70147c84d2ba318ed5ed8ac2171e9` (Phase 8.5 commit, pushed to origin/master)
 
 ---
 
