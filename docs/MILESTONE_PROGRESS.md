@@ -1391,22 +1391,27 @@ New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -P
 ### Completed Work
 - **Deadlock Fix: job.mu vs persistJob** (`internal/coordinator/aggregator.go`): `persistJob()` now acquires `job.mu`, copies fields, releases lock, then performs DB I/O. `OnTaskCompleted`/`OnTaskFailed` explicitly unlock `job.mu` before calling `persistJob()`. Removed `defer job.mu.Unlock()` to avoid holding job lock during slow database writes.
 - **Deadlock Fix: UpdateJobShareWeight/UpdateJobPriority** (`internal/coordinator/scheduler.go`): Both functions now release `job.mu` (and `aggregator.mu`) before calling `persistJob()`, preventing self-deadlock on non-reentrant `sync.Mutex`.
-- **Concurrency Tests** (`tests/unit/aggregator_concurrency_test.go`): 3 new tests:
+- **Deadlock Fix: updateFairShareState** (`internal/coordinator/scheduler.go`): `updateFairShareState()` previously used `defer job.mu.Unlock()` but was called immediately before `persistJob()` in `task_queue.go`, causing self-deadlock. Changed to explicit `job.mu.Unlock()` before returning, consistent with the other fixes.
+- **Concurrency Tests** (`tests/unit/aggregator_concurrency_test.go`): 6 new tests:
   - `TestConcurrentLeaseAndCompletionDoNotDeadlock`: 4 workers, 4 jobs, 40 tasks concurrent lease+submit — verifies no deadlock and all tasks complete
   - `TestConcurrentTaskCompletionAndFail`: concurrent success+failure for same job — verifies consistent terminal state
   - `TestConcurrentTaskCompletion`: 3 concurrent completions — verifies all tasks reach COMPLETED status
-- **Full Validation**: `go build ./...` PASS, `go vet ./...` PASS, `go test ./... -count=1` PASS (37s)
+  - `TestConcurrentPriorityAndShareWeightUpdates`: concurrent UpdateJobPriority and UpdateJobShareWeight calls while tasks complete — verifies no self-deadlock
+  - `TestConcurrentReconcileAndCompletion`: concurrent ReconcileJobs against task completion — verifies consistent state
+  - `TestConcurrentJobReadsAndWrites`: concurrent GetJob/GetJobs reads against task completion — verifies consistent snapshots under job.mu
+- **Full Validation**: `go build ./...` PASS, `go vet ./...` PASS, `go test ./... -count=1` PASS (all packages)
 
 ### Files Created/Modified
 - `internal/coordinator/aggregator.go` — Deadlock fix: persistJob lock management
-- `internal/coordinator/scheduler.go` — Deadlock fix: release locks before persistJob
-- `tests/unit/aggregator_concurrency_test.go` — New concurrency tests
-- `docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md` — SHA update to `641c0de8efd52797dbcba4b6804b0220f4c101b2`
+- `internal/coordinator/scheduler.go` — Deadlock fix: release locks before persistJob (including updateFairShareState)
+- `tests/unit/aggregator_concurrency_test.go` — New concurrency tests (6 tests)
+- `docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md` — SHA update to `541ea40d758d929e114c15bb2f24414ceeeae9ef`
 
 ### Verification:
 - All tests pass: `go test ./... -count=1` PASS
 - Go build/vet: PASS
-- Commit: `641c0de8efd52797dbcba4b6804b0220f4c101b2`
+- GitHub Actions CI #14 (commit e519c39): All 4 jobs passed (Go Tests, Go Race Detector, TypeScript, Rust)
+- Commit: `541ea40d758d929e114c15bb2f24414ceeeae9ef`
 
 ### Not Completed (M23 Phase 8.5 Excludes):
 - C++ execution runtime (evaluated only)
@@ -1419,6 +1424,7 @@ New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -P
 - M23 is IN PROGRESS, not complete
 - Rust runtime requires Cargo to build; not tested with real binary
 - Physical multi-machine validation NOT performed
+- Race detector not available on Windows (no 64-bit GCC); race validation via GitHub Actions Linux CI
 
 ---
 
