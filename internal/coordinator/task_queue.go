@@ -600,6 +600,17 @@ func (q *TaskQueue) GetTask(taskID string) (*Task, bool) {
 	return copyTask(task), true
 }
 
+// allTasks returns all tasks in the queue (caller must not modify returned tasks).
+func (q *TaskQueue) allTasks() []*Task {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+	result := make([]*Task, 0, len(q.tasks))
+	for _, task := range q.tasks {
+		result = append(result, task)
+	}
+	return result
+}
+
 // SaveCheckpoint atomically stores checkpoint data for a leased task in both
 // the in-memory queue and the database. The in-memory update is required for
 // subsequent scheduling/rebalancing decisions, which read from the queue.
@@ -831,6 +842,101 @@ func (q *TaskQueue) RequeueTask(taskID, reason string) (TaskStatus, bool) {
 		q.server.aggregator.OnTaskFailed(snapshot.JobID, snapshot)
 	}
 	return snapshot.Status, requeued
+}
+
+// FailAndRequeueTaskToWorker atomically transitions a leased task to queued
+// state assigned to a specific replacement worker, without exposing an
+// intermediate unassigned QUEUED state. This is used for targeted failover
+// when a task fails on one worker and must be reassigned to a compatible
+// alternative in a single safe operation.
+//
+// The operation:
+//   - Validates the original task state (must be LEASED)
+//   - Validates the original lease ID
+//   - Verifies retry eligibility (attempts < maxAttempts)
+//   - Clears the old lease
+//   - Records the failure
+//   - Assigns the selected replacement worker
+//   - Preserves the retry budget
+//   - Persists the new state
+//   - Releases the original worker's reserved slot
+//   - Records the attempt and recovery outcome
+//
+// Returns the resulting task status and whether the reassignment was committed.
+func (q *TaskQueue) FailAndRequeueTaskToWorker(taskID, leaseID, targetWorkerID, errorMsg string) (TaskStatus, bool) {
+	q.mu.Lock()
+
+	task, ok := q.tasks[taskID]
+	if !ok {
+		q.mu.Unlock()
+		return "", false
+	}
+	if task.Status != TaskStatusLeased {
+		q.mu.Unlock()
+		return task.Status, false
+	}
+	if task.LeaseID != leaseID {
+		q.mu.Unlock()
+		return "", false
+	}
+
+	// Verify retry budget: if attempts are exhausted, mark permanently failed.
+	if task.Attempt >= task.MaxAttempts {
+		task.Status = TaskStatusFailed
+		task.LastError = errorMsg
+		task.LeaseID = ""
+		task.LeaseExpiresAt = time.Time{}
+		task.UpdatedAt = time.Now()
+		snapshot := copyTask(task)
+		err := q.updateTask(task)
+		q.mu.Unlock()
+
+		if err != nil {
+			return snapshot.Status, false
+		}
+		q.server.leaseManager.ReleaseLease(leaseID)
+		if task.AssignedWorker != "" {
+			q.server.workerRegistry.ReleaseLease(task.AssignedWorker, leaseID)
+		}
+		q.server.aggregator.OnTaskFailed(task.JobID, snapshot)
+		return snapshot.Status, false
+	}
+
+	previousLeaseID := task.LeaseID
+	previousWorker := task.AssignedWorker
+	task.LastError = errorMsg
+	task.LeaseID = ""
+	task.LeaseExpiresAt = time.Time{}
+	task.AssignedWorker = targetWorkerID
+	task.Status = TaskStatusQueued
+	task.UpdatedAt = time.Now()
+	snapshot := copyTask(task)
+
+	err := q.updateTask(task)
+	q.mu.Unlock()
+
+	if err != nil {
+		return snapshot.Status, false
+	}
+
+	// Release the original lease and the original worker's slot
+	q.server.leaseManager.ReleaseLease(previousLeaseID)
+	if previousWorker != "" && previousLeaseID != "" {
+		q.server.workerRegistry.ReleaseLease(previousWorker, previousLeaseID)
+	}
+
+	_ = q.recordTaskAttempt(snapshot, nil, "FAILOVER", errorMsg)
+
+	log.Info().
+		Str("task_id", taskID).
+		Str("job_id", task.JobID).
+		Str("failed_worker", previousWorker).
+		Str("replacement_worker", targetWorkerID).
+		Int("attempt", task.Attempt).
+		Int("max_attempts", task.MaxAttempts).
+		Msg("Task failed over to replacement worker")
+
+	return snapshot.Status, true
 }
 
 // RequeueTaskToWorker requeues a leased task and assigns it to a specific

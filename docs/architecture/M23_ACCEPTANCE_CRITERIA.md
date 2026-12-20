@@ -211,7 +211,55 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 | GitHub Sync | 5 | 5 | âœ… COMPLETE (after push) |
 | Validation | 7 | 8 | âš ï¸ IN PROGRESS (Cargo/race unavailable) |
 
-**Overall M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 + Phase 4 Complete)
+**Overall M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 Complete)
+
+---
+
+## Failover Lifecycle Acceptance Criteria (Phase 7)
+
+### Targeted Reassignment
+
+- [x] Worker A fails → coordinator finds compatible Worker B → task reassigned atomically
+- [x] No intermediate unassigned QUEUED state exposed during failover
+- [x] Old worker cannot complete task using old lease after reassignment
+- [x] Replacement worker can lease and complete the reassigned task
+- [x] Stale submissions from old worker are rejected
+
+### Retry Budget
+
+- [x] Task attempts are tracked and enforced
+- [x] When budget exhausted, task marked FAILED (not retried)
+- [x] `WillRetry=false` returned when budget exhausted
+
+### Error Classification
+
+- [x] SECURITY_VIOLATION → never retried (fail closed)
+- [x] INPUT_INVALID → never retried (fail closed)
+- [x] CAPABILITY_MISMATCH → never retried automatically
+- [x] ASSET_INTEGRITY_FAILURE → never retried automatically
+- [x] CANCELLED → never retried
+- [x] RUNTIME_CRASH → retried when budget permits
+- [x] Coordinator classification is authoritative (worker-supplied `Retryable` is advisory only when no category provided)
+
+### Runtime Compatibility
+
+- [x] Required runtime ID checked
+- [x] Runtime availability (`Available == true`) checked
+- [x] Circuit breaker status (`Status != "open"`) checked
+- [x] Worker online status checked
+- [x] Available execution capacity checked
+- [x] `PortableTaskSpec` memory/CPU/GPU requirements checked via `RuntimeCompatibilityEngine.Evaluate()`
+
+### Recovery Events
+
+- [x] Original failure recorded with classification
+- [x] Retry eligibility recorded
+- [x] Alternative worker search recorded
+- [x] Selected replacement worker recorded
+- [x] Successful targeted reassignment recorded as `recovery_assignment_committed`
+- [x] No compatible replacement recorded as `recovery_no_alternative`
+- [x] Retry budget exhausted recorded appropriately
+- [x] Recovery outcomes distinguish attempted vs committed vs succeeded vs failed
 
 ---
 

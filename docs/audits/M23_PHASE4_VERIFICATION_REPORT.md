@@ -11,6 +11,8 @@
 
 M23 Phase 4 includes durable distributed runtime telemetry, distributed circuit breaker propagation, coordinator-level cross-runtime failover, dashboard security hardening, and complete project rebranding from NEXUS to NEURON. All Go code builds, passes vet, and all unit + integration tests pass. TypeScript compilation passes. Rust binary execution cannot be verified (Cargo not available in dev environment).
 
+**Important**: During Phase 7 verification, a critical defect was discovered in the Phase 4 failover implementation: `ReportTaskFailure()` called `FailTask()` (which moves task LEASED→QUEUED and clears the lease), then called `RequeueTaskToWorker()` (which requires LEASED status), making targeted reassignment impossible through the normal failure-reporting path. This defect was repaired in Phase 7 (see `docs/audits/M23_PHASE7_FAILOVER_VERIFICATION.md`).
+
 ---
 
 ## Validation Results
@@ -99,13 +101,20 @@ Cargo/rustc is not installed on this development machine. The Rust runtime found
 
 ### 3. Coordinator-Level Cross-Runtime Failover
 
+**Status**: IMPLEMENTED in Phase 4, **DEFECTIVE** (repaired in Phase 7)
+
 - Error classification integration in `ReportTaskFailure` handler (`classifyExecutionError` replaces `isRetryableError`)
 - Retry eligibility determined by structured error category, not worker-supplied boolean
 - Security violations (`SECURITY_VIOLATION`), invalid input (`INPUT_INVALID`), capability mismatch (`CAPABILITY_MISMATCH`), and asset integrity failures (`ASSET_INTEGRITY_FAILURE`) fail closed — never retried
-- Compatible alternative worker discovery via `findCompatibleAlternativeWorkers`
+- Compatible alternative worker discovery via `findCompatibleAlternativeWorkers` (Phase 4 version only checked workload type + online status — genuine runtime compatibility added in Phase 7)
 - Recovery event persistence for all failover decisions
 - Lease fencing via `ValidateLease`
 - API: `/api/recovery-events`
+
+**Defects found in Phase 7**:
+1. `FailTask()` clears the lease and moves task to QUEUED, then `RequeueTaskToWorker()` requires LEASED status — targeted reassignment always failed. Repaired via `FailAndRequeueTaskToWorker()` atomic operation.
+2. `findCompatibleAlternativeWorkers()` only checked workload type + online status, not genuine runtime compatibility. Repaired via `RuntimeCompatibilityEngine.Evaluate()` integration.
+3. `RuntimeCompatibilityEngine.Evaluate()` always returned `Compatible=false` (field never initialized to `true`). Repaired by initializing `Compatible: true`.
 
 ### 4. Dashboard Security
 

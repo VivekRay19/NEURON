@@ -183,6 +183,7 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 		WorkerID:            workerID,
 		EvaluatedAt:         time.Now(),
 		HardRequirementsMet: true,
+		Compatible:          true, // Assume compatible until a check fails
 	}
 
 	// 1. Check basic worker status

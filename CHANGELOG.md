@@ -48,6 +48,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dashboard Security**: `/api/recovery-events` endpoint with job ownership authorization; unauthenticated access rejected (401); authorized job history filtering by owner_id; unauthorized rejection (403); pagination with bounded results (max 1000); deterministic ordering
 - **Project Rebranding**: Complete NEXUS → NEURON rebranding across Go module path, internal imports, executable names, environment variables, database filenames, data directories, Wails application, frontend, documentation, and GitHub URLs; backward-compatible aliases for NEXUS_* environment variables and legacy database paths
 
+### Fixed - Milestone 23 Phase 7: Critical Failover Repair
+
+- **Atomic Failover Reassignment** (`internal/coordinator/task_queue.go`): Added `FailAndRequeueTaskToWorker()` — atomic LEASED→QUEUED transition with `AssignedWorker` set to replacement worker, eliminating the intermediate unassigned QUEUED state that made targeted failover impossible
+- **Coordinator-Authoritative Error Classification** (`internal/coordinator/scheduler.go`): `ReportTaskFailure()` now uses `execution.ClassifyError()` for coordinator-determined retry eligibility; worker-supplied `Retryable` is advisory only when no `ErrorCategory` is provided; SECURITY_VIOLATION, INPUT_INVALID, CAPABILITY_MISMATCH, ASSET_INTEGRITY_FAILURE, CANCELLED, RUNTIME_UNAVAILABLE, and INTERNAL_ERROR fail closed
+- **Genuine Runtime Compatibility** (`internal/coordinator/scheduler.go`): `findCompatibleAlternativeWorkers()` now uses `RuntimeCompatibilityEngine.Evaluate()` for deep compatibility (required runtime ID, availability, circuit breaker status, OS/arch, CPU/memory/GPU, checkpoint) and falls back to enhanced runtime-capability checks for legacy tasks
+- **Circuit Breaker Status Check**: Workers with `RuntimeCapability.Status == "open"` are excluded from failover candidates
+- **Compatibility Engine Fix** (`internal/coordinator/runtime_compatibility.go`): Fixed `Compatible` field never initialized to `true` — `Evaluate()` was always returning incompatible
+
 ### Fixed - Milestone 22 Stabilization
 
 - **Task Type Dispatch**: Fixed distributed inference tasks to use `python_ai_inference_distributed` task type instead of `python_ai_inference`
