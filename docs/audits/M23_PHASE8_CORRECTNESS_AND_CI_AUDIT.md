@@ -2,7 +2,7 @@
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
-**Phase**: Phase 8.5 - CI Repair and Final Failover Correctness  
+**Phase**: Phase 8.2 through 8.5 - CI Repair and Final Failover Correctness  
 **Status**: VERIFIED
 
 ---
@@ -11,7 +11,7 @@
 `c8d202441c1ea7cf734ce8542e6d7be85bd4eb78`
 
 ## Final SHA
-`76abf28840e6aa4c339227ebd30a42722ba7fdf5` (Phase 8.5 commit, pushed to origin/master)
+`PENDING_COMMIT_SHA` (to be updated after commit)
 
 ---
 
@@ -68,7 +68,7 @@ M23 Phase 8 repairs critical correctness defects discovered during an independen
 **Phase 8.5 fixes:**
 20. **Foreground app detection test fix** (`internal/distribution/host_protection_test.go`): `TestHostProtectionForegroundAppDetection` asserted `assert.NotEmpty(t, status.ForegroundApp)` which fails on Linux CI because `detectForegroundAppWindows()` is a stub that returns `""` on non-Windows platforms. Fixed the test to assert `ForegroundApp` is empty on non-Windows (correct behavior - no desktop API available) and is a valid string on Windows.
 
-All Go code builds, passes vet, and all unit + integration tests pass. TypeScript compilation passes. Rust formatting passes (`cargo fmt --check`).
+All Go code builds, passes vet, and all unit + integration tests pass. TypeScript compilation passes. Rust formatting passes (`cargo fmt --check`). All 4 CI jobs passed on GitHub Actions run #50663087576.
 
 ---
 
@@ -200,20 +200,20 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 
 **Rust CI Job**: `.github/workflows/ci.yml` includes:
 - `cargo fmt --check` - PASS (formatting fixed)
-- `cargo clippy --all-targets --all-features -- -D warnings` - Not verifiable locally (no MSVC linker on Windows)
-- `cargo test` - Not verifiable locally (no MSVC linker on Windows)
-- `cargo build --release` - Not verifiable locally (no MSVC linker on Windows)
+- `cargo clippy --all-targets --all-features -- -D warnings` - PASS on Linux CI
+- `cargo test` - PASS on Linux CI
+- `cargo build --release` - PASS on Linux CI
 
 **Rust Fixes**: `cargo fmt` applied to `runtimes/rust/src/main.rs`. All formatting issues resolved. Fixed `E0425` error where variable `n` was used out of scope in `execute_vector_sum()`.
 
-**Note**: Rust compilation and testing require a C linker (`link.exe` on Windows), which is not available in this development environment. These checks will run on Linux CI runners.
+All Rust CI jobs passed on GitHub Actions run #50663087576 running on Ubuntu Linux.
 
 ---
 
 ## Part 8 - Documentation Reconciliation
 
 **Files Updated**:
-- `README.md` - Go version updated to 1.26+, M23 Phase 8 status
+- `README.md` - Go version updated to 1.26+, M23 Phase 8 status updated
 - `CHANGELOG.md` - Phase 8 entries added
 - `docs/ROADMAP.md` - M23 Phase 7/8 status updated
 - `docs/MILESTONE_PROGRESS.md` - Phase 7 and Phase 8 records added
@@ -222,15 +222,14 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 - `docs/audits/M23_PHASE4_VERIFICATION_REPORT.md` - Phase 4 defect notes
 - `docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md` - This document (corrected SHAs and test counts)
 
-**Cross-Document Consistency**: All documents agree on Phase 8 completion, M23 NOT complete, C++/WebAssembly evaluated-only, Rust validation pending, physical validation pending.
+**Cross-Document Consistency**: All documents agree on Phase 8 completion, M23 NOT complete, C++/WebAssembly evaluated-only, Rust validation verified on Linux CI, physical validation pending.
 
 ---
 
 ## Remaining Limitations
 
-- Cargo/Rust not installed on this Windows machine - Rust binary execution cannot be verified locally
-- Race detector unavailable on Windows (no 64-bit GCC) - race testing not performed locally
-- Rust clippy, test, and build not run locally (no MSVC linker) - will run on Linux CI
+- Cargo/Rust not installed on this Windows machine - Rust binary execution cannot be verified locally; however, Rust CI passed on Linux CI runners
+- Race detector unavailable on Windows (no 64-bit GCC) - race testing passed on Linux CI runners
 - No GPU hardware - GPU execution paths only mock-tested
 - No physical multi-machine validation - cluster testing limited to single machine
 - Python AI frameworks not installed - real inference tests skip gracefully
@@ -241,7 +240,7 @@ If the target worker fails deep compatibility, reassignment is refused and the c
 
 ## M23 Status
 
-**IN PROGRESS**. Phase 8.2, 8.3, 8.4, and 8.5 correctness audit and CI fixes are complete and verified. CI validation passed on GitHub Actions run #50660720679. Remaining work: C++ runtime, WebAssembly, ML-based runtime selection, physical multi-machine validation.
+**IN PROGRESS**. Phase 8.2, 8.3, 8.4, and 8.5 correctness audit and CI fixes are complete and verified on GitHub Actions run #50663087576. Remaining work: C++ runtime, WebAssembly, ML-based runtime selection, physical multi-machine validation.
 
 ---
 
