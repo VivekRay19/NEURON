@@ -2,6 +2,7 @@
 
 import (
 	"bytes"
+	"encoding/json"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -90,8 +91,47 @@ func TestHTTPTemplateRendering(t *testing.T) {
 		t.Errorf("Expected status 200, got %d", resp.StatusCode)
 	}
 
-	// Test cluster endpoint
-	resp, err = http.Get(server.URL + "/api/cluster")
+	// Create a test user for authentication
+	sessionMgr.CreateUser("admin", "password12345678", security.RoleAdmin)
+
+	// Login to get a session cookie
+	loginBody, _ := json.Marshal(map[string]string{
+		"username": "admin",
+		"password": "password12345678",
+	})
+	loginResp, err := http.Post(server.URL+"/api/auth/login", "application/json", bytes.NewReader(loginBody))
+	if err != nil {
+		t.Fatalf("Failed to login: %v", err)
+	}
+	defer loginResp.Body.Close()
+
+	if loginResp.StatusCode != http.StatusOK {
+		t.Fatalf("Expected login status 200, got %d", loginResp.StatusCode)
+	}
+
+	// Extract session cookie
+	var cookies []*http.Cookie
+	for _, c := range loginResp.Cookies() {
+		if c.Name == "nexus_session" {
+			cookies = append(cookies, c)
+		}
+	}
+	if len(cookies) == 0 {
+		t.Fatal("No session cookie received from login")
+	}
+
+	// Helper to make authenticated requests
+	authGet := func(path string) (*http.Response, error) {
+		req, err := http.NewRequest(http.MethodGet, server.URL+path, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.AddCookie(cookies[0])
+		return http.DefaultClient.Do(req)
+	}
+
+	// Test cluster endpoint (requires auth)
+	resp, err = authGet("/api/cluster")
 	if err != nil {
 		t.Fatalf("Failed to request cluster endpoint: %v", err)
 	}
@@ -101,8 +141,8 @@ func TestHTTPTemplateRendering(t *testing.T) {
 		t.Errorf("Expected status 200, got %d", resp.StatusCode)
 	}
 
-	// Test workers endpoint
-	resp, err = http.Get(server.URL + "/api/workers")
+	// Test workers endpoint (requires auth)
+	resp, err = authGet("/api/workers")
 	if err != nil {
 		t.Fatalf("Failed to request workers endpoint: %v", err)
 	}

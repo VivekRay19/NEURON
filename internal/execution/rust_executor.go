@@ -234,6 +234,16 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 		}, nil
 	}
 
+	// Check if context is already cancelled before doing any work
+	if ctx.Err() != nil {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusCancelled,
+			Error:           "task cancelled",
+			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
+		}, nil
+	}
+
 	// Resolve executable
 	executable, err := e.resolveExecutable()
 	if err != nil {

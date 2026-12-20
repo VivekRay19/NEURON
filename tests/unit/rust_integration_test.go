@@ -59,6 +59,14 @@ while IFS= read -r line; do
     [ -z "$request_id" ] && request_id="unknown"
     [ -z "$task_id" ] && task_id="unknown"
 
+    # Check if values field exists but is not an array (invalid payload)
+    values_present=$(echo "$line" | grep -c '"values"')
+    values_is_array=$(echo "$line" | grep -c '"values":[[:space:]]*\[')
+    if [ "$values_present" -gt 0 ] && [ "$values_is_array" -eq 0 ]; then
+        echo "{\"protocol_version\":1,\"request_id\":\"$request_id\",\"task_id\":\"$task_id\",\"status\":\"error\",\"result\":null,\"error\":\"invalid payload: values must be an array\"}"
+        continue
+    fi
+
     case "$operation" in
         rust_vector_sum)
             # Extract values array (comma-separated numbers inside brackets)
