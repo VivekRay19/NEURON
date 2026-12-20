@@ -30,6 +30,7 @@ const maxRustRequestBytes = 10 * 1024 * 1024 // 10 MB
 type rustRequest struct {
 	Version   int            `json:"version"`
 	RequestID string         `json:"request_id"`
+	TaskID    string         `json:"task_id"`
 	Operation string         `json:"operation"`
 	Payload   map[string]any `json:"payload"`
 }
@@ -38,8 +39,9 @@ type rustRequest struct {
 type rustResponse struct {
 	Version   int            `json:"version"`
 	RequestID string         `json:"request_id"`
+	TaskID    string         `json:"task_id"`
 	Status    string         `json:"status"`
-	Result    map[string]any `json:"result"`
+	Result    map[string]any `json:"result,omitempty"`
 	Error     string         `json:"error"`
 }
 
@@ -254,6 +256,7 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 	rustReq := rustRequest{
 		Version:   ProtocolVersion,
 		RequestID: req.TaskID,
+		TaskID:    req.TaskID,
 		Operation: req.TaskType,
 		Payload:   payload,
 	}

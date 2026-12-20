@@ -730,7 +730,19 @@ NEXUS M23 introduces a polyglot execution architecture that enables the platform
 - Runtime registry and capability discovery
 - Security hardening for all runtimes
 
+**M23 Phase 2 Features** (Runtime Hardening & Recovery):
+- serde_json-based typed protocol with validation (replacing handwritten parser)
+- Circuit breakers (CLOSED/OPEN/HALF_OPEN states) with configurable thresholds
+- Go/Rust interoperability with concurrent I/O and deadlock prevention
+- Error classification integrated into production execution paths
+- Runtime selection reason recording and historical performance tracking
+- Dashboard runtime monitoring (health, circuit breaker state, recovery timeline)
+
 See [docs/architecture/M23_POLYGLOT_ARCHITECTURE.md](docs/architecture/M23_POLYGLOT_ARCHITECTURE.md) for details.
+
+**M23 Status**: IN PROGRESS (Foundation + Phase 2 Complete)
+- Not yet complete: C++ runtime, WebAssembly, ML-based selection, runtime failover, physical multi-machine validation
+- Rust binary execution not verified (Cargo not available in dev environment)
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.
 

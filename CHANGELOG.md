@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Architecture Documentation**: 7 comprehensive architecture documents covering language evaluation, polyglot architecture, execution contract, recovery design, security architecture, runtime selection, and acceptance criteria
 - **Unit Tests**: Rust executor tests (task types, runtime ID, missing runtime, health check, cancel); error classification tests (all 12 categories, recovery levels)
 
+### Added - Milestone 23 Phase 2: Runtime Hardening & Recovery
+
+- **Rust Runtime Hardening**: Replaced handwritten JSON parser with serde_json; typed request/response structures; proper Unicode and escaped-string handling; numeric validation; missing-field validation; malformed JSON rejection; bounded request/response sizes (10 MB); input size limits (1M values); finite number validation
+- **Go RustExecutor Bridge Hardening**: Concurrent stdout/stderr draining (deadlock prevention); bounded output capture; request/response ID validation; protocol version validation; structured error propagation; timeout and cancellation support; controlled environment variables; Windows-compatible process execution
+- **Circuit Breakers** (`internal/execution/circuit_breaker.go`): Three-state state machine (CLOSED/OPEN/HALF_OPEN); configurable failure threshold, observation window, cooldown, max half-open probes; thread-safe state transitions; invalid-input and cancellation errors do not trip the breaker; security violations fail closed
+- **Error Classification Integration** (`internal/worker/agent.go`): Integrated ClassifyError into worker agent execution path; replaced string-based isRetryableError with structured classification; circuit breaker records failures; structured error metadata (category, code, component, timestamp, retry eligibility)
+- **Runtime Selection & Performance Tracking** (`internal/worker/agent.go`): Runtime selection reason recording (RuntimeSelectionRecord); historical performance tracking (PerformanceTracker); execution duration, success/failure, retry count metrics; retention policies (1000 entries per runtime/task type)
+- **Dashboard Runtime Monitoring** (`internal/dashboard/http.go`, `desktop/frontend/src/pages/Runtimes.tsx`): Runtime health status (healthy/degraded/unavailable); circuit breaker state display; worker compatibility table; /api/runtimes endpoint; recovery timeline section
+- **Integration Tests** (`tests/unit/rust_integration_test.go`): Go-to-Rust interoperability tests with fake binary; vector sum/dot/scale execution; invalid payload rejection; unsupported task type; context cancellation; missing runtime error; concurrent executions
+
 ### Fixed - Milestone 22 Stabilization
 
 - **Task Type Dispatch**: Fixed distributed inference tasks to use `python_ai_inference_distributed` task type instead of `python_ai_inference`

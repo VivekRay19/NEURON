@@ -28,20 +28,24 @@ import (
 
 // Agent represents a worker agent that connects to the coordinator.
 type Agent struct {
-	config            Config
-	conn              *grpc.ClientConn
-	client            v1.NexusClusterClient
-	executionRegistry *execution.ExecutorRegistry
-	heartbeat         *Heartbeat
-	assetCache        *adapter.AssetCache
-	assetManager      *WorkerAssetManager
-	mu                sync.Mutex
-	reconnectMu       sync.Mutex
-	running           bool
-	activeTasks       map[string]*ActiveTask
-	activeLeases      map[string]*ActiveLease
-	slotsAvailable    int32
-	hostname          string
+	config              Config
+	conn                *grpc.ClientConn
+	client              v1.NexusClusterClient
+	executionRegistry   *execution.ExecutorRegistry
+	heartbeat           *Heartbeat
+	assetCache          *adapter.AssetCache
+	assetManager        *WorkerAssetManager
+	circuitBreakers     *execution.CircuitBreakerRegistry
+	mu                  sync.Mutex
+	reconnectMu         sync.Mutex
+	running             bool
+	activeTasks         map[string]*ActiveTask
+	activeLeases        map[string]*ActiveLease
+	slotsAvailable      int32
+	hostname            string
+	selectionHistory    map[string]*RuntimeSelectionRecord
+	selectionHistoryMu  sync.Mutex
+	performanceTracker  *PerformanceTracker
 }
 
 // ActiveTask represents a currently executing task.
@@ -122,6 +126,10 @@ func NewAgentWithExecutorRegistry(config Config, executorRegistry *execution.Exe
 		}
 	}
 
+	// Initialize circuit breaker registry
+	circuitBreakers := execution.NewCircuitBreakerRegistry()
+	performanceTracker := NewPerformanceTracker()
+
 	// Compute effective supported task types:
 	// - Start with all task types supported by registered executors
 	// - Filter by discovered runtime capabilities (intersection)
@@ -195,14 +203,17 @@ func NewAgentWithExecutorRegistry(config Config, executorRegistry *execution.Exe
 	assetManager := NewWorkerAssetManager(assetServiceURL, config.AuthToken, tlsConfig, assetCache)
 
 	return &Agent{
-		config:            config,
-		executionRegistry: executionRegistry,
-		assetCache:        assetCache,
-		assetManager:      assetManager,
-		activeTasks:       make(map[string]*ActiveTask),
-		activeLeases:      make(map[string]*ActiveLease),
-		slotsAvailable:    int32(config.MaxConcurrentTasks),
-		hostname:          hostname,
+		config:              config,
+		executionRegistry:   executionRegistry,
+		assetCache:          assetCache,
+		assetManager:        assetManager,
+		circuitBreakers:     circuitBreakers,
+		activeTasks:         make(map[string]*ActiveTask),
+		activeLeases:        make(map[string]*ActiveLease),
+		slotsAvailable:      int32(config.MaxConcurrentTasks),
+		hostname:            hostname,
+		selectionHistory:    make(map[string]*RuntimeSelectionRecord),
+		performanceTracker:  performanceTracker,
 	}
 }
 
@@ -998,38 +1009,96 @@ func (a *Agent) executeTask(ctx context.Context, resp *v1.LeaseTaskResponse, exe
 			}
 		}
 
-		// Execute the task
-		result, err := executor.Execute(taskCtx, execReq)
+		// Execute the task - check circuit breaker first
+		runtimeID := executor.RuntimeID()
+		cb := a.circuitBreakers.GetOrCreate(runtimeID, 3, time.Minute, 30*time.Second, 1)
+
+		if !cb.CanExecute() {
+			log.Warn().
+				Str("task_id", resp.TaskId).
+				Str("runtime", runtimeID).
+				Str("circuit_state", cb.State().String()).
+				Msg("Circuit breaker open - rejecting task for this runtime")
+			client, clientErr := a.getClient()
+			if clientErr == nil {
+				_, _ = client.ReportTaskFailure(a.authContext(ctx), &v1.ReportTaskFailureRequest{
+					WorkerId:     a.config.WorkerID,
+					TaskId:       resp.TaskId,
+					LeaseId:      resp.LeaseId,
+					ErrorMessage: fmt.Sprintf("circuit breaker open for runtime %s", runtimeID),
+					Retryable:    false,
+				})
+			}
+			return
+		}
+
+		result, execErr := executor.Execute(taskCtx, execReq)
 
 		executionTime := time.Since(startTime).Milliseconds()
 
-		if err != nil {
-			if errors.Is(err, context.Canceled) {
-				log.Info().Str("task_id", resp.TaskId).Msg("Task cancelled")
-				return
+		// Classify the execution result/error using the error classification system
+		classified := classifyExecutionError(execReq, result, execErr)
+
+		// Record runtime selection
+		a.recordSelection(runtimeID, resp.TaskId, execReq.TaskType, classified, executionTime)
+
+		if execErr != nil || (result != nil && result.Status != execution.ExecutionStatusSuccess) {
+			// Record failure in circuit breaker (but not for invalid input or security violations)
+			if classified != nil && !classified.IsSecurityViolation() && classified.Category != execution.ErrorCategoryInputInvalid {
+				cb.RecordFailure()
 			}
-			log.Error().
-				Err(err).
-				Str("task_id", resp.TaskId).
-				Str("lease_id", resp.LeaseId).
-				Msg("Task execution failed")
+
+			if execErr != nil {
+				if errors.Is(execErr, context.Canceled) {
+					log.Info().Str("task_id", resp.TaskId).Msg("Task cancelled")
+					cb.RecordSuccess() // Cancellation is not a runtime failure
+					return
+				}
+				log.Error().
+					Err(execErr).
+					Str("task_id", resp.TaskId).
+					Str("lease_id", resp.LeaseId).
+					Str("category", string(classified.Category)).
+					Str("retryable", fmt.Sprintf("%v", classified.RetryEligible)).
+					Msg("Task execution failed")
+			} else if result != nil {
+				log.Error().
+					Str("task_id", resp.TaskId).
+					Str("lease_id", resp.LeaseId).
+					Str("status", fmt.Sprintf("%v", result.Status)).
+					Str("error", result.Error).
+					Str("category", string(classified.Category)).
+					Msg("Task execution returned non-success status")
+			}
 
 			client, clientErr := a.getClient()
 			if clientErr != nil {
 				return
 			}
+			retryable := classified != nil && classified.RetryEligible
 			_, reportErr := client.ReportTaskFailure(a.authContext(ctx), &v1.ReportTaskFailureRequest{
 				WorkerId:     a.config.WorkerID,
 				TaskId:       resp.TaskId,
 				LeaseId:      resp.LeaseId,
-				ErrorMessage: err.Error(),
-				Retryable:    isRetryableError(err),
+				ErrorMessage: func() string {
+					if execErr != nil {
+						return execErr.Error()
+					}
+					if result != nil {
+						return result.Error
+					}
+					return "unknown execution error"
+				}(),
+				Retryable:    retryable,
 			})
 			if reportErr != nil {
 				log.Error().Err(reportErr).Str("task_id", resp.TaskId).Msg("Failed to report task failure")
 			}
 			return
 		}
+
+		// Record success in circuit breaker
+		cb.RecordSuccess()
 
 		// Upload output artifacts if any
 		var outputArtifactRefs []*v1.OutputArtifactReference
@@ -1167,13 +1236,222 @@ func (a *Agent) saveCheckpoint(ctx context.Context, taskID, leaseID string, sequ
 	return nil
 }
 
-// isRetryableError determines if an error is retryable.
+// RuntimeSelectionRecord records why a particular runtime was selected for a task.
+type RuntimeSelectionRecord struct {
+	TaskID          string    `json:"task_id"`
+	TaskType        string    `json:"task_type"`
+	SelectedRuntime string    `json:"selected_runtime"`
+	SelectedWorker  string    `json:"selected_worker"`
+	Reason          string    `json:"reason"`
+	Timestamp       time.Time `json:"timestamp"`
+	ExecutionTimeMs int64     `json:"execution_time_ms,omitempty"`
+	Success         bool      `json:"success"`
+	ErrorCategory   string    `json:"error_category,omitempty"`
+	RecoveryLevel   string    `json:"recovery_level,omitempty"`
+}
+
+// isRetryableError determines if an error is retryable using the error classification system.
 func isRetryableError(err error) bool {
-	message := strings.ToLower(err.Error())
-	if strings.Contains(message, "unsupported") || strings.Contains(message, "invalid") {
+	if err == nil {
 		return false
 	}
-	return true
+	// Use the error classification system for proper retry eligibility
+	classified := execution.ClassifyError(execution.ExecutionStatusFailed, err.Error())
+	return classified.RetryEligible
+}
+
+// classifyExecutionError classifies an execution result error using the error
+// classification system, providing structured error metadata for recovery decisions.
+func classifyExecutionError(req *execution.ExecutionRequest, result *execution.TaskExecutionResult, execErr error) *execution.ClassifiedError {
+	if execErr != nil {
+		// Execute returned an error - classify it
+		return execution.ClassifyError(execution.ExecutionStatusFailed, execErr.Error())
+	}
+	if result == nil {
+		return execution.ClassifyError(execution.ExecutionStatusFailed, "nil result from executor")
+	}
+
+	// Classify based on execution status
+	switch result.Status {
+	case execution.ExecutionStatusSuccess:
+		return nil // No error
+	case execution.ExecutionStatusCancelled:
+		return execution.ClassifyError(execution.ExecutionStatusCancelled, result.Error)
+	case execution.ExecutionStatusTimeout:
+		return execution.ClassifyError(execution.ExecutionStatusTimeout, result.Error)
+	case execution.ExecutionStatusUnsupported:
+		return execution.ClassifyError(execution.ExecutionStatusUnsupported, result.Error)
+	case execution.ExecutionStatusInvalidInput:
+		return execution.ClassifyError(execution.ExecutionStatusInvalidInput, result.Error)
+	case execution.ExecutionStatusOOM:
+		return execution.ClassifyError(execution.ExecutionStatusOOM, result.Error)
+	case execution.ExecutionStatusResourceExhausted:
+		return execution.ClassifyError(execution.ExecutionStatusResourceExhausted, result.Error)
+	case execution.ExecutionStatusRetryable:
+		return execution.ClassifyError(execution.ExecutionStatusRetryable, result.Error)
+	case execution.ExecutionStatusFailed:
+		return execution.ClassifyError(execution.ExecutionStatusFailed, result.Error)
+	default:
+		return execution.ClassifyError(execution.ExecutionStatusFailed, result.Error)
+	}
+}
+
+// recordSelection records why a runtime was selected for a task, for diagnostics
+// and historical performance tracking.
+func (a *Agent) recordSelection(runtimeID, taskID, taskType string, classified *execution.ClassifiedError, executionTimeMs int64) {
+	reason := "compatible runtime available"
+	if classified != nil && classified.Category != "" {
+		reason = fmt.Sprintf("execution completed (category: %s)", classified.Category)
+	}
+
+	record := &RuntimeSelectionRecord{
+		TaskID:          taskID,
+		TaskType:        taskType,
+		SelectedRuntime: runtimeID,
+		SelectedWorker:  a.config.WorkerID,
+		Reason:          reason,
+		Timestamp:       time.Now(),
+		ExecutionTimeMs: executionTimeMs,
+		Success:         classified == nil,
+	}
+	if classified != nil {
+		record.ErrorCategory = string(classified.Category)
+		record.RecoveryLevel = fmt.Sprintf("%d", execution.DetermineRecoveryLevel(classified))
+	}
+
+	a.selectionHistoryMu.Lock()
+	defer a.selectionHistoryMu.Unlock()
+	a.selectionHistory[taskID] = record
+
+	// Prune old records to prevent unbounded growth
+	if len(a.selectionHistory) > 10000 {
+		// Keep the most recent 5000
+		type kv struct {
+			k string
+			v *RuntimeSelectionRecord
+		}
+		var records []kv
+		for k, v := range a.selectionHistory {
+			records = append(records, kv{k, v})
+		}
+		// Sort by timestamp descending
+		for i := 0; i < len(records); i++ {
+			for j := i + 1; j < len(records); j++ {
+				if records[i].v.Timestamp.Before(records[j].v.Timestamp) {
+					records[i], records[j] = records[j], records[i]
+				}
+			}
+		}
+		a.selectionHistory = make(map[string]*RuntimeSelectionRecord)
+		for i := 0; i < 5000 && i < len(records); i++ {
+			a.selectionHistory[records[i].k] = records[i].v
+		}
+	}
+}
+
+// GetSelectionHistory returns the runtime selection history for diagnostics.
+func (a *Agent) GetSelectionHistory() []*RuntimeSelectionRecord {
+	a.selectionHistoryMu.Lock()
+	defer a.selectionHistoryMu.Unlock()
+
+	records := make([]*RuntimeSelectionRecord, 0, len(a.selectionHistory))
+	for _, r := range a.selectionHistory {
+		clone := *r
+		records = append(records, &clone)
+	}
+	return records
+}
+
+// GetCircuitBreakerStates returns the current state of all circuit breakers.
+func (a *Agent) GetCircuitBreakerStates() map[string]string {
+	result := make(map[string]string)
+	for name, cb := range a.circuitBreakers.All() {
+		result[name] = cb.State().String()
+	}
+	return result
+}
+
+// PerformanceTracker tracks historical runtime performance metrics.
+type PerformanceTracker struct {
+	mu      sync.RWMutex
+	metrics map[string][]*RuntimePerformanceMetric
+}
+
+// RuntimePerformanceMetric records a single execution performance data point.
+type RuntimePerformanceMetric struct {
+	RuntimeID     string    `json:"runtime_id"`
+	TaskType      string    `json:"task_type"`
+	DurationMs    int64     `json:"duration_ms"`
+	Success       bool      `json:"success"`
+	WorkerID      string    `json:"worker_id"`
+	Timestamp     time.Time `json:"timestamp"`
+	ErrorCategory string    `json:"error_category,omitempty"`
+}
+
+// NewPerformanceTracker creates a new performance tracker.
+func NewPerformanceTracker() *PerformanceTracker {
+	return &PerformanceTracker{
+		metrics: make(map[string][]*RuntimePerformanceMetric),
+	}
+}
+
+// Record records a performance metric.
+func (pt *PerformanceTracker) Record(metric *RuntimePerformanceMetric) {
+	pt.mu.Lock()
+	defer pt.mu.Unlock()
+
+	key := metric.RuntimeID + ":" + metric.TaskType
+	pt.metrics[key] = append(pt.metrics[key], metric)
+
+	// Prune old entries - keep last 1000 per key
+	if len(pt.metrics[key]) > 1000 {
+		pt.metrics[key] = pt.metrics[key][len(pt.metrics[key])-1000:]
+	}
+}
+
+// GetAverageDuration returns the average execution duration for a runtime/task type.
+func (pt *PerformanceTracker) GetAverageDuration(runtimeID, taskType string) (int64, int) {
+	pt.mu.RLock()
+	defer pt.mu.RUnlock()
+
+	key := runtimeID + ":" + taskType
+	metrics, ok := pt.metrics[key]
+	if !ok || len(metrics) == 0 {
+		return 0, 0
+	}
+
+	var total int64
+	count := 0
+	for _, m := range metrics {
+		if m.Success {
+			total += m.DurationMs
+			count++
+		}
+	}
+	if count == 0 {
+		return 0, 0
+	}
+	return total / int64(count), count
+}
+
+// GetSuccessRate returns the success rate for a runtime/task type.
+func (pt *PerformanceTracker) GetSuccessRate(runtimeID, taskType string) (float64, int) {
+	pt.mu.RLock()
+	defer pt.mu.RUnlock()
+
+	key := runtimeID + ":" + taskType
+	metrics, ok := pt.metrics[key]
+	if !ok || len(metrics) == 0 {
+		return 0, 0
+	}
+
+	successCount := 0
+	for _, m := range metrics {
+		if m.Success {
+			successCount++
+		}
+	}
+	return float64(successCount) / float64(len(metrics)) * 100, len(metrics)
 }
 
 func nextDelay(current time.Duration, multiplier float64, max time.Duration) time.Duration {

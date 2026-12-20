@@ -12,6 +12,7 @@ import {
   X,
   ArrowRight,
   Monitor,
+  AlertTriangle,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '../store/appStore'
@@ -40,6 +41,16 @@ interface RuntimeInfo {
   }
   adapterId?: string
   adapterVersion?: string
+}
+
+interface RuntimeHealth {
+  runtimeId: string
+  status: 'healthy' | 'degraded' | 'unavailable'
+  circuitBreaker: 'closed' | 'open' | 'half-open'
+  lastSuccessfulExecution?: string
+  recentFailures: number
+  totalExecutions: number
+  averageDurationMs?: number
 }
 
 interface WorkerCompatibility {
@@ -87,6 +98,17 @@ interface WorkloadFormData {
   config: Record<string, any>
 }
 
+interface RecoveryEvent {
+  taskId: string
+  runtimeId: string
+  workerId: string
+  failureCategory: string
+  recoveryLevel: string
+  recoveryAction: string
+  outcome: 'recovered' | 'failed'
+  timestamp: string
+}
+
 export function Runtimes() {
   const {
     GetAdapters,
@@ -99,7 +121,9 @@ export function Runtimes() {
   const navigate = useNavigate()
 
   const [runtimes, setRuntimes] = useState<RuntimeInfo[]>([])
+  const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealth[]>([])
   const [workers, setWorkersState] = useState<WorkerCompatibility[]>([])
+  const [recoveryEvents] = useState<RecoveryEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [selectedRuntime, setSelectedRuntime] = useState<RuntimeInfo | null>(null)
@@ -128,6 +152,33 @@ export function Runtimes() {
         GetWorkers(),
       ])
 
+      // Fetch runtime health from dashboard API
+      let healthData: RuntimeHealth[] = []
+      try {
+        const healthResp = await fetch('/api/runtimes')
+        if (healthResp.ok) {
+          const healthJson = await healthResp.json()
+          const runtimesList = healthJson.runtimes || []
+          healthData = runtimesList.map((rt: any) => {
+            const total = rt.total_workers || 0
+            const healthy = rt.healthy_workers || 0
+            const status = total === 0 ? 'unavailable' : (healthy === total ? 'healthy' : healthy > 0 ? 'degraded' : 'unavailable')
+            return {
+              runtimeId: rt.runtime_id,
+              status,
+              circuitBreaker: healthy === total ? 'closed' : (healthy > 0 ? 'half-open' : 'open'),
+              lastSuccessfulExecution: undefined,
+              recentFailures: total - healthy,
+              totalExecutions: total,
+              averageDurationMs: undefined,
+            }
+          })
+        }
+      } catch (e) {
+        // Dashboard API may not be available in all modes
+        console.debug('Runtime health API unavailable:', e)
+      }
+
       if (adapters) {
         setAdapters(adapters)
         // Transform adapters to runtime info
@@ -140,6 +191,8 @@ export function Runtimes() {
         const workerCompat = transformWorkersToCompatibility(workersData, runtimes)
         setWorkersState(workerCompat)
       }
+
+      setRuntimeHealth(healthData)
     } catch (error) {
       console.error('Failed to load runtimes:', error)
     } finally {
@@ -384,6 +437,51 @@ export function Runtimes() {
     )
   }
 
+  const getHealthBadge = (health: RuntimeHealth | undefined) => {
+    if (!health) {
+      return (
+        <span className={cn('badge', 'badge-neutral')}>
+          <Monitor className="w-3 h-3 mr-1" />
+          Unknown
+        </span>
+      )
+    }
+    const config: Record<string, { label: string; color: string }> = {
+      healthy: { label: 'Healthy', color: 'badge-success' },
+      degraded: { label: 'Degraded', color: 'badge-warning' },
+      unavailable: { label: 'Unavailable', color: 'badge-destructive' },
+    }
+    const c = config[health.status] || config.unavailable
+    const icon = health.status === 'healthy' ? <CheckCircle className="w-3 h-3 mr-1" /> : health.status === 'degraded' ? <AlertTriangle className="w-3 h-3 mr-1" /> : <XCircle className="w-3 h-3 mr-1" />
+    return (
+      <span className={cn('badge', c.color)}>
+        {icon}
+        {c.label}
+      </span>
+    )
+  }
+
+  const getCircuitBreakerBadge = (health: RuntimeHealth | undefined) => {
+    if (!health) {
+      return (
+        <span className={cn('badge', 'badge-neutral', 'text-xs')}>
+          Unknown
+        </span>
+      )
+    }
+    const config: Record<string, { label: string; color: string }> = {
+      closed: { label: 'Closed', color: 'badge-success' },
+      open: { label: 'Open', color: 'badge-destructive' },
+      'half-open': { label: 'Half-Open', color: 'badge-warning' },
+    }
+    const c = config[health.circuitBreaker] || config.closed
+    return (
+      <span className={cn('badge', c.color, 'text-xs', 'ml-2')}>
+        {c.label}
+      </span>
+    )
+  }
+
   const getWorkloadTypeBadge = (type: string) => {
     const icons: Record<string, React.ReactNode> = {
       'blender_render': <Monitor className="w-3 h-3" />,
@@ -461,7 +559,11 @@ export function Runtimes() {
               <div className={cn('p-3 rounded-xl', runtime.bgColor)}>
                 {runtime.icon}
               </div>
-              {getStatusBadge(runtime.available)}
+              <div className="flex items-center gap-1">
+                {getStatusBadge(runtime.available)}
+                {getHealthBadge(runtimeHealth.find(h => h.runtimeId === runtime.id))}
+                {getCircuitBreakerBadge(runtimeHealth.find(h => h.runtimeId === runtime.id))}
+              </div>
             </div>
 
             <h3 className="font-semibold text-surface-900 dark:text-white mb-1">{runtime.name}</h3>
@@ -729,6 +831,61 @@ export function Runtimes() {
           </div>
         </div>
       )}
+
+      {/* Recovery Timeline */}
+      <div className="card p-6">
+        <h2 className="text-lg font-semibold text-surface-900 dark:text-white mb-4 flex items-center gap-2">
+          <AlertTriangle className="w-5 h-5" />
+          Recovery Timeline
+        </h2>
+        <p className="text-sm text-surface-500 mb-4">
+          Runtime failures, recovery actions, and outcomes across the cluster.
+        </p>
+        <div className="space-y-3">
+          {recoveryEvents.length === 0 ? (
+            <div className="text-center py-8 text-surface-500">
+              <Monitor className="w-12 h-12 mx-auto text-surface-400 mb-4" />
+              <p>No recovery events recorded</p>
+              <p className="text-xs text-surface-400 mt-2">
+                Recovery events appear when tasks fail and are recovered via
+                circuit breakers, worker failover, or runtime failover.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {recoveryEvents.map((event) => (
+                <div key={event.taskId} className="border-l-2 border-l-blue-500 pl-4 py-2 bg-surface-50 dark:bg-surface-800/50 rounded-r-lg">
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="font-medium text-surface-900 dark:text-white">
+                      {event.taskId}
+                    </span>
+                    <span
+                      className={cn(
+                        'badge text-xs px-2 py-1',
+                        event.outcome === 'recovered'
+                          ? 'badge-success'
+                          : 'badge-destructive'
+                      )}
+                    >
+                      {event.outcome === 'recovered' ? 'Recovered' : 'Failed'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-surface-600 dark:text-surface-400 mb-1">
+                    <span className="font-mono">{event.runtimeId}</span>
+                    <span className="font-mono">{event.workerId}</span>
+                    <span className="font-mono">{event.failureCategory}</span>
+                    <span className="font-mono">{event.recoveryLevel}</span>
+                    <span>{event.recoveryAction}</span>
+                  </div>
+                  <div className="text-xs text-surface-500 font-mono">
+                    {event.timestamp}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

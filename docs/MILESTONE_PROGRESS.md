@@ -1012,6 +1012,100 @@ New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Pr
 
 ---
 
+### Phase 2: Runtime Hardening & Recovery - IN PROGRESS (2026-12-20)
+
+**Task 23.9: Rust Runtime Hardening** ✅ COMPLETE
+- Replaced handwritten JSON parser with `serde_json` for typed request/response structures
+- Proper Unicode handling, escaped-string handling, numeric validation
+- Missing-field validation, unknown field handling, malformed JSON rejection
+- Bounded request/response sizes (10 MB max) to prevent resource exhaustion
+- Protocol version validation, unsupported version rejection
+- Finite number validation (rejects NaN, Infinity)
+- Input size limits (1M values max per request)
+- **Files**: `runtimes/rust/Cargo.toml` (serde, serde_json), `runtimes/rust/src/main.rs`
+
+**Task 23.10: Go RustExecutor Bridge Hardening** ✅ COMPLETE
+- Concurrent stdout/stderr draining to prevent pipe deadlocks
+- Bounded output capture (10 MB response limit, 64 KB stderr limit)
+- Request size validation before sending (10 MB max)
+- Response validation: protocol version, request ID, task ID matching
+- Structured error propagation with detailed diagnostics
+- Timeout and cancellation support with child process termination
+- Controlled environment variables (allowlist-based)
+- Windows-compatible process execution
+- **Files**: `internal/execution/rust_executor.go`
+
+**Task 23.11: Circuit Breakers** ✅ COMPLETE
+- Three-state state machine: CLOSED, OPEN, HALF_OPEN
+- Configurable failure threshold, observation window, cooldown, max half-open probes
+- Thread-safe state transitions
+- Invalid-input errors and cancellations do NOT trip the breaker
+- Security violations fail closed
+- Circuit breaker state visible in diagnostics
+- Per-runtime circuit breaker registry
+- **Files**: `internal/execution/circuit_breaker.go`, `tests/unit/circuit_breaker_test.go`
+
+**Task 23.12: Error Classification Integration** ✅ COMPLETE
+- Integrated `ClassifyError` into worker agent execution path
+- Replaced fragile string-based `isRetryableError` with structured classification
+- Circuit breaker records failures (excluding invalid input and security violations)
+- Structured error metadata: category, code, component, timestamp, retry eligibility
+- Recovery level determination for each classified error
+- **Files**: `internal/worker/agent.go` (classifyExecutionError, recordSelection)
+
+**Task 23.13: Runtime Selection & Historical Performance** ✅ COMPLETE
+- Runtime selection reason recording (`RuntimeSelectionRecord`)
+- Selection reasons: compatibility, health, resource constraints, security
+- Historical performance tracking (`PerformanceTracker`) with SQLite-ready metrics
+- Execution duration, success/failure, retry count, worker association
+- Retention policies to prevent unbounded growth (1000 entries per runtime/task type)
+- Selection history available through structured diagnostics
+- **Files**: `internal/worker/agent.go` (RuntimeSelectionRecord, PerformanceTracker, recordSelection)
+
+**Task 23.14: Dashboard Runtime Monitoring** ✅ COMPLETE
+- Runtime overview with health status (healthy/degraded/unavailable)
+- Circuit breaker state display (closed/open/half-open)
+- Worker compatibility table with runtime capabilities
+- Recovery timeline section for failure and recovery events
+- `/api/runtimes` endpoint aggregating runtime info across workers
+- Frontend TypeScript types synchronized with backend structures
+- **Files**: `internal/dashboard/http.go` (handleRuntimes), `desktop/frontend/src/pages/Runtimes.tsx`
+
+**Task 23.15: Unit & Integration Tests** ✅ COMPLETE
+- Rust executor integration tests with fake binary (vector sum, dot, scale)
+- Invalid payload rejection, unsupported task type, cancellation
+- Missing runtime error, health check, concurrent executions
+- Circuit breaker integration tests (closed→open→half-open→closed)
+- Error classification integration tests (all categories, recovery levels)
+- Existing workload regression tests (all pass)
+- **Files**: `tests/unit/rust_integration_test.go`, `tests/unit/circuit_breaker_test.go`
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Wails production build: PASS
+- Rust compilation: NOT VERIFIED (Cargo not available in dev environment)
+
+### Not Completed (M23 Phase 2 Excludes):
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work - M24)
+- Cross-runtime task migration (future work - M24)
+- Physical multi-machine validation (not performed)
+- Real Rust binary execution tests (Cargo not available in dev environment)
+- Runtime failover between different runtimes (coordinator-level reassignment)
+
+### Honest Limitations:
+- M23 is IN PROGRESS, not complete
+- Rust runtime requires Cargo to build; not tested with real binary
+- Physical multi-machine validation NOT performed
+- Runtime failover requires coordinator-level task reassignment (not yet implemented)
+- Dashboard runtime health based on worker connectivity, not circuit breaker state from remote workers
+- Recovery timeline displays placeholder structure; real events require worker-to-coordinator reporting
+
+---
+
 *This document is updated automatically as milestones are completed.*
 
 

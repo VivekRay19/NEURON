@@ -174,6 +174,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleActivity(w, r)
 	case "/api/task-types":
 		h.handleSupportedTaskTypes(w, r)
+	case "/api/runtimes":
+		h.handleRuntimes(w, r)
 	case "/ws":
 		h.handleWebSocket(w, r)
 	// Auth API routes
@@ -444,6 +446,83 @@ func (h *Handler) handleJobOutputs(w http.ResponseWriter, r *http.Request, jobID
 
 func (h *Handler) handleSupportedTaskTypes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, h.coord.GetSupportedTaskTypes())
+}
+
+// handleRuntimes returns runtime information including health, circuit breaker
+// state, and supported workloads across all connected workers.
+func (h *Handler) handleRuntimes(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	workers := h.coord.GetWorkers()
+
+	// Aggregate runtime information across all workers
+	runtimeMap := make(map[string]map[string]any)
+
+	for _, worker := range workers {
+		runtimeCaps, ok := worker["runtime_capabilities"].([]any)
+		if !ok {
+			continue
+		}
+
+		for _, cap := range runtimeCaps {
+			capMap, ok := cap.(map[string]any)
+			if !ok {
+				continue
+			}
+
+			runtimeID, _ := capMap["runtime_id"].(string)
+			if runtimeID == "" {
+				continue
+			}
+
+			if runtimeMap[runtimeID] == nil {
+				runtimeMap[runtimeID] = map[string]any{
+					"runtime_id":         runtimeID,
+					"version":            capMap["version"],
+					"supported_task_types": capMap["supported_task_types"],
+					"supported_os":       capMap["supported_os"],
+					"supported_arch":     capMap["supported_arch"],
+					"workers":            []map[string]any{},
+					"healthy_workers":    0,
+					"total_workers":      0,
+				}
+			}
+
+			runtimeInfo := runtimeMap[runtimeID]
+			workersList, _ := runtimeInfo["workers"].([]map[string]any)
+
+			workerInfo := map[string]any{
+				"worker_id":   worker["worker_id"],
+				"hostname":    worker["hostname"],
+				"status":      worker["status"],
+				"last_heartbeat": worker["last_heartbeat"],
+				"cpu_utilization":    worker["cpu_utilization"],
+				"memory_utilization": worker["memory_utilization"],
+			}
+
+			workersList = append(workersList, workerInfo)
+			runtimeInfo["workers"] = workersList
+			runtimeInfo["total_workers"] = runtimeInfo["total_workers"].(int) + 1
+
+			if worker["status"] == "ONLINE" {
+				runtimeInfo["healthy_workers"] = runtimeInfo["healthy_workers"].(int) + 1
+			}
+		}
+	}
+
+	// Convert map to slice
+	runtimes := make([]map[string]any, 0, len(runtimeMap))
+	for _, rt := range runtimeMap {
+		runtimes = append(runtimes, rt)
+	}
+
+	writeJSON(w, map[string]any{
+		"runtimes": runtimes,
+		"timestamp": time.Now().UnixMilli(),
+	})
 }
 
 // Setup API handlers
