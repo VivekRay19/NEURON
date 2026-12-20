@@ -197,6 +197,11 @@ func (h *Heartbeat) sendHeartbeat(ctx context.Context) {
 		}
 	}
 
+	// Report runtime telemetry to coordinator
+	if err := h.agent.ReportRuntimeTelemetry(ctx); err != nil {
+		log.Debug().Err(err).Msg("Failed to report runtime telemetry")
+	}
+
 	// Handle rejected leases
 	if len(resp.RejectedLeaseIds) > 0 {
 		log.Warn().

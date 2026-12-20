@@ -291,7 +291,15 @@ func (h *Handler) handleJobs(w http.ResponseWriter, r *http.Request) {
 			req.Config = map[string]any{}
 		}
 
-		jobID, err := h.coord.CreateJob(req.JobType, req.Config, req.TaskBatchSize)
+		// Extract owner ID from authenticated session
+		var ownerID []string
+		if h.sessionMgr != nil {
+			if session, err := h.sessionMgr.GetSessionFromRequest(r); err == nil {
+				ownerID = []string{session.UserID}
+			}
+		}
+
+		jobID, err := h.coord.CreateJob(req.JobType, req.Config, req.TaskBatchSize, ownerID...)
 		if err != nil {
 			status := http.StatusInternalServerError
 			message := err.Error()
@@ -628,6 +636,7 @@ func (h *Handler) handleCircuitBreakers(w http.ResponseWriter, r *http.Request) 
 }
 
 // handleRecoveryEvents returns persisted recovery events.
+// Supports optional job_id filter for authorization-scoped queries.
 func (h *Handler) handleRecoveryEvents(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -639,7 +648,37 @@ func (h *Handler) handleRecoveryEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Authenticate and get user ID for authorization
+	var userID string
+	if h.sessionMgr != nil {
+		session, err := h.sessionMgr.GetSessionFromRequest(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "Authentication required")
+			return
+		}
+		userID = session.UserID
+	}
+
 	jobID := r.URL.Query().Get("job_id")
+
+	// If job_id is specified, verify the user owns the job
+	if jobID != "" && userID != "" {
+		job, ok := h.coord.GetJob(jobID)
+		if !ok {
+			writeError(w, http.StatusNotFound, "Job not found")
+			return
+		}
+		// Check job ownership via owner_id field
+		if ownerID, ok := job["owner_id"].(string); ok && ownerID != "" && ownerID != userID {
+			// Check if user is admin (admin can see all jobs)
+			session, _ := h.sessionMgr.GetSessionFromRequest(r)
+			if session == nil || session.Role != security.RoleAdmin {
+				writeError(w, http.StatusForbidden, "Not authorized to view recovery events for this job")
+				return
+			}
+		}
+	}
+
 	limitStr := r.URL.Query().Get("limit")
 	maxEvents := 100
 	if limitStr != "" {

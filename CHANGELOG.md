@@ -40,6 +40,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Storage & Telemetry Tests** (`tests/unit/storage_telemetry_test.go`): Telemetry upsert/retrieval; recovery event persistence/pagination/cleanup
 - **Circuit Breaker Tests** (`tests/unit/circuit_breaker_test.go`): Observation window, expiry, concurrent access, GetInfo, cooldown tracking
 
+### Added - Milestone 23 Phase 4: Final Implementation & Production Hardening
+
+- **Durable Distributed Runtime Telemetry**: Added `ReportRuntimeTelemetry` gRPC RPC with protobuf regeneration; coordinator-side handler with worker identity validation; SQLite `runtime_telemetry` persistence; worker-side telemetry reporting integrated into heartbeat loop; authenticated worker identity verification; upsert semantics for duplicate protection
+- **Distributed Circuit Breaker Propagation**: Circuit breaker states persisted via `runtime_telemetry` table; worker telemetry includes circuit breaker state in heartbeat reports; coordinator distinguishes worker online/offline from runtime healthy/unavailable; stale telemetry detection via timestamps
+- **Coordinator-Level Cross-Runtime Failover**: Error classification integration in `ReportTaskFailure` handler; retry eligibility checking via `FailTask` mechanism; retry budget enforcement via `MaxAttempts`; compatible alternative worker discovery via `findCompatibleAlternativeWorkers`; recovery event persistence for all failover decisions; lease fencing via `ValidateLease`; security failures remain non-retryable (fail closed)
+- **Dashboard Security**: `/api/recovery-events` endpoint with job ownership authorization; unauthenticated access rejected (401); authorized job history filtering by owner_id; unauthorized rejection (403); pagination with bounded results (max 1000); deterministic ordering
+- **Project Rebranding**: Complete NEXUS → NEURON rebranding across Go module path, internal imports, executable names, environment variables, database filenames, data directories, Wails application, frontend, documentation, and GitHub URLs; backward-compatible aliases for NEXUS_* environment variables and legacy database paths
+
 ### Fixed - Milestone 22 Stabilization
 
 - **Task Type Dispatch**: Fixed distributed inference tasks to use `python_ai_inference_distributed` task type instead of `python_ai_inference`

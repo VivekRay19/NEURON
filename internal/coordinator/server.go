@@ -10,6 +10,7 @@ import (
 	"net"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -455,13 +456,91 @@ func (s *Server) SaveCheckpoint(ctx context.Context, req *v1.SaveCheckpointReque
 	}, nil
 }
 
+// ReportRuntimeTelemetry receives runtime telemetry from a worker and persists it.
+func (s *Server) ReportRuntimeTelemetry(ctx context.Context, req *v1.ReportRuntimeTelemetryRequest) (*v1.ReportRuntimeTelemetryResponse, error) {
+	// Validate authentication is done by interceptor
+	if req.WorkerId == "" {
+		return &v1.ReportRuntimeTelemetryResponse{
+			Accepted: false,
+			Message:  "missing worker ID",
+		}, nil
+	}
+
+	// Validate worker identity from auth context
+	peerID, ok := GetPeerIdentity(ctx)
+	if ok && peerID.WorkerID != "" && peerID.WorkerID != req.WorkerId {
+		log.Warn().
+			Str("worker_id", req.WorkerId).
+			Str("peer_id", peerID.WorkerID).
+			Msg("Worker ID mismatch in telemetry report")
+		return &v1.ReportRuntimeTelemetryResponse{
+			Accepted: false,
+			Message:  "worker ID mismatch",
+		}, nil
+	}
+
+	// Persist telemetry to storage
+	telemetry := &storage.RuntimeTelemetry{
+		RuntimeID:              req.RuntimeId,
+		WorkerID:               req.WorkerId,
+		RuntimeName:            req.RuntimeName,
+		Language:               req.Language,
+		RuntimeVersion:         req.RuntimeVersion,
+		ImplementationVersion:  req.ImplementationVersion,
+		WorkerStatus:           req.WorkerStatus,
+		RuntimeHealth:          req.RuntimeHealth,
+		CircuitBreakerState:    req.CircuitBreakerState,
+		SupportedWorkloadTypes: strings.Join(req.SupportedWorkloadTypes, ","),
+		LastSuccessfulExecution: func() *int64 {
+			if req.LastSuccessfulExecution != 0 {
+				return &req.LastSuccessfulExecution
+			}
+			return nil
+		}(),
+		LastFailure: func() *int64 {
+			if req.LastFailure != 0 {
+				return &req.LastFailure
+			}
+			return nil
+		}(),
+		RecentExecutionCount:   int(req.RecentExecutionCount),
+		RecentFailureCount:     int(req.RecentFailureCount),
+		AverageExecutionMs:     int(req.AverageExecutionMs),
+		Timestamp:              req.Timestamp,
+	}
+
+	if err := s.db.UpsertRuntimeTelemetry(telemetry); err != nil {
+		log.Error().
+			Err(err).
+			Str("worker_id", req.WorkerId).
+			Str("runtime_id", req.RuntimeId).
+			Msg("Failed to persist runtime telemetry")
+		return &v1.ReportRuntimeTelemetryResponse{
+			Accepted: false,
+			Message:  "failed to persist telemetry",
+		}, nil
+	}
+
+	log.Debug().
+		Str("worker_id", req.WorkerId).
+		Str("runtime_id", req.RuntimeId).
+		Str("health", req.RuntimeHealth).
+		Str("circuit_breaker", req.CircuitBreakerState).
+		Msg("Runtime telemetry received")
+
+	return &v1.ReportRuntimeTelemetryResponse{
+		Accepted: true,
+		Message:  "telemetry recorded",
+	}, nil
+}
+
 // CreateJob creates a new computational job (HTTP API).
-func (s *Server) CreateJob(jobType string, config map[string]any, taskBatchSize int) (string, error) {
+func (s *Server) CreateJob(jobType string, config map[string]any, taskBatchSize int, ownerID ...string) (string, error) {
 	if taskBatchSize <= 0 {
 		taskBatchSize = 1_000_000
 	}
 	jobID := fmt.Sprintf("job-%d-%s", time.Now().UnixMilli(), randomString(8))
-	err := s.scheduler.CreateJob(context.Background(), jobID, jobType, config, taskBatchSize)
+	err := s.scheduler.CreateJob(context.Background(), jobID, jobType, config, taskBatchSize, ownerID...)
 	return jobID, err
 }
 

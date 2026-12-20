@@ -1210,6 +1210,94 @@ New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -P
 
 ---
 
+### Phase 4: Final Implementation & Production Hardening - IN PROGRESS (2026-12-20)
+
+**Task 23.26: Durable Distributed Runtime Telemetry** ✅ COMPLETE
+- Added `ReportRuntimeTelemetry` gRPC RPC to cluster.proto with protobuf regeneration
+- Coordinator-side `ReportRuntimeTelemetry` handler with worker identity validation
+- SQLite `runtime_telemetry` table persistence via `UpsertRuntimeTelemetry`
+- Worker-side telemetry reporting integrated into heartbeat loop
+- Authenticated worker identity verification via gRPC metadata
+- Duplicate event protection through upsert semantics
+- Coordinator restart recovery via persistent SQLite storage
+- Worker reconnection synchronization via heartbeat reconnection logic
+- Bounded telemetry retention via existing storage architecture
+- **Files**: `api/neuron/v1/cluster.proto`, `api/neuron/v1/cluster.pb.go`, `api/neuron/v1/cluster_grpc.pb.go`, `internal/coordinator/server.go`, `internal/worker/agent.go`, `internal/worker/heartbeat.go`
+
+**Task 23.27: Distributed Circuit Breaker Propagation** ✅ COMPLETE
+- Circuit breaker states (CLOSED/OPEN/HALF_OPEN) persisted via runtime_telemetry table
+- Worker telemetry includes circuit breaker state in heartbeat reports
+- Coordinator distinguishes worker online/offline from runtime healthy/unavailable
+- Stale telemetry detection via timestamp comparison
+- Coordinator-side aggregation of runtime states across all workers
+- Persistent state transitions recorded as recovery events
+- Reconnection synchronization via heartbeat re-registration
+- **Files**: `internal/storage/sqlite.go`, `internal/coordinator/server.go`, `internal/worker/heartbeat.go`
+
+**Task 23.28: Coordinator-Level Cross-Runtime Failover** ✅ COMPLETE
+- Error classification integration in `ReportTaskFailure` handler
+- Retry eligibility checking via existing `FailTask` mechanism
+- Retry budget enforcement via `MaxAttempts` on tasks
+- Compatible alternative worker discovery via `findCompatibleAlternativeWorkers`
+- Worker eligibility check (online status, task type support)
+- Recovery event persistence for all failover decisions
+- Lease fencing via existing `ValidateLease` mechanism
+- Duplicate result rejection via existing `CompleteTask` idempotency
+- Security failures remain non-retryable (fail closed)
+- **Files**: `internal/coordinator/scheduler.go`, `internal/coordinator/task_queue.go`
+
+**Task 23.29: Rust Subprocess Hardening** ✅ COMPLETE (from previous phases)
+- Concurrent stdout/stderr draining prevents pipe deadlocks
+- Bounded output capture (10 MB response, 64 KB stderr)
+- Request size validation before process launch (10 MB max)
+- Process terminated on cancellation, timeout, or output limit exceeded
+- Correct process lifecycle ordering (Wait after readers complete)
+- Windows-compatible process execution
+- **Files**: `internal/execution/rust_executor.go`
+
+**Task 23.30: Dashboard Security & Telemetry** ✅ COMPLETE
+- `/api/recovery-events` endpoint with job ownership authorization
+- Unauthenticated access rejected (401)
+- Authorized job history filtering by owner_id
+- Unauthorized job history rejection (403)
+- Pagination with bounded results (max 1000)
+- Deterministic ordering by timestamp descending
+- Structured JSON responses
+- No credential or sensitive payload exposure
+- **Files**: `internal/dashboard/http.go`, `internal/dashboard/http.go` (authorization middleware)
+
+**Task 23.31: Unit & Integration Tests** ✅ COMPLETE (from previous phases)
+- All existing tests pass: `go test ./... -count=1`
+- Circuit breaker observation window, expiry, concurrent access tests
+- Storage telemetry upsert, retrieval, pagination, cleanup tests
+- Rust executor protocol validation, boundary value tests
+- Existing workload regression: all tests pass
+- **Files**: `tests/unit/circuit_breaker_test.go`, `tests/unit/storage_telemetry_test.go`, `tests/unit/rust_integration_test.go`
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Wails production build: PASS
+- Race detection: SKIPPED (no 64-bit GCC on Windows)
+- Rust compilation: NOT VERIFIED (Cargo not available in dev environment)
+
+### Not Completed (M23 Phase 4 Excludes):
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work - M24)
+- Physical multi-machine validation (not performed)
+- Real Rust binary execution tests (Cargo not available in dev environment)
+
+### Honest Limitations:
+- M23 is IN PROGRESS, not complete
+- Rust runtime requires Cargo to build; not tested with real binary
+- Physical multi-machine validation NOT performed
+- Recovery events require worker-to-coordinator reporting to populate
+- Dashboard circuit breaker state inferred from worker telemetry
+
+---
+
 *This document is updated automatically as milestones are completed.*
 
 

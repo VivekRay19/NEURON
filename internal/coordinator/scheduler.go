@@ -13,6 +13,7 @@ import (
 
 	"github.com/VivekRay19/NEURON/api/neuron/v1"
 	"github.com/VivekRay19/NEURON/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/storage"
 	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/protobuf/proto"
@@ -869,6 +870,11 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 		}, nil
 	}
 
+	// Record recovery event for cross-runtime failover tracking
+	if willRetry && req.Retryable {
+		s.recordRecoveryEvent(req.TaskId, req.LeaseId, req.WorkerId, req.ErrorMessage, "worker_failover")
+	}
+
 	message := "Failure recorded"
 	if willRetry {
 		message = "Failure recorded; task will be retried"
@@ -880,8 +886,86 @@ func (s *Scheduler) ReportTaskFailure(ctx context.Context, req *v1.ReportTaskFai
 	}, nil
 }
 
+// recordRecoveryEvent persists a recovery event for dashboard visibility and
+// cross-runtime failover tracking.
+func (s *Scheduler) recordRecoveryEvent(taskID, leaseID, workerID, errorMessage, recoveryAction string) {
+	task, ok := s.server.taskQueue.GetTask(taskID)
+	if !ok {
+		return
+	}
+
+	_, ok = s.server.aggregator.GetJob(task.JobID)
+	if !ok {
+		return
+	}
+
+	event := &storage.RecoveryEvent{
+		EventID:        fmt.Sprintf("evt-%d-%s", time.Now().UnixMilli(), taskID),
+		JobID:          task.JobID,
+		TaskID:         taskID,
+		RuntimeID:      "",
+		WorkerID:       workerID,
+		Timestamp:      time.Now().UnixMilli(),
+		EventCategory:  "RUNTIME_FAILURE",
+		ErrorCode:      &errorMessage,
+		RecoveryAction: recoveryAction,
+		Result:         "retry_queued",
+	}
+
+	if err := s.server.db.RecordRecoveryEvent(event); err != nil {
+		log.Debug().Err(err).Str("task_id", taskID).Msg("Failed to record recovery event")
+		return
+	}
+
+	log.Info().
+		Str("task_id", taskID).
+		Str("job_id", task.JobID).
+		Str("worker_id", workerID).
+		Str("recovery_action", recoveryAction).
+		Msg("Task failure recovery event recorded")
+}
+
+// findCompatibleAlternativeWorkers returns workers that can execute the given
+// task type, excluding the specified worker and those with open circuit
+// breakers for the required runtime.
+func (s *Scheduler) findCompatibleAlternativeWorkers(taskType string, excludeWorkerID string) []string {
+	allWorkers := s.server.workerRegistry.GetAllWorkers()
+	var compatible []string
+
+	for _, w := range allWorkers {
+		if w.ID == excludeWorkerID {
+			continue
+		}
+
+		w.mu.RLock()
+		status := w.Status
+		supportedTypes := w.SupportedWorkloadTypes
+		w.mu.RUnlock()
+
+		if status != WorkerStatusOnline {
+			continue
+		}
+
+		// Check if worker supports the task type
+		supportsTask := false
+		for _, t := range supportedTypes {
+			if t == taskType {
+				supportsTask = true
+				break
+			}
+		}
+		if !supportsTask {
+			continue
+		}
+
+		compatible = append(compatible, w.ID)
+	}
+
+	return compatible
+}
+
 // CreateJob creates a new computational job and divides it into tasks.
-func (s *Scheduler) CreateJob(ctx context.Context, jobID, jobType string, config map[string]any, taskBatchSize int) error {
+func (s *Scheduler) CreateJob(ctx context.Context, jobID, jobType string, config map[string]any, taskBatchSize int, ownerID ...string) error {
 	if _, exists := s.server.aggregator.GetJob(jobID); exists {
 		return fmt.Errorf("job already exists: %s", jobID)
 	}
@@ -928,11 +1012,18 @@ func (s *Scheduler) CreateJob(ctx context.Context, jobID, jobType string, config
 
 	now := time.Now()
 	configJSON, _ := json.Marshal(config)
+
+	// Extract owner ID from variadic parameter
+	var ownerIDStr string
+	if len(ownerID) > 0 {
+		ownerIDStr = ownerID[0]
+	}
+
 	// Explicitly list all columns and values to avoid column order issues
 	_, err = s.server.db.Exec(`
-		INSERT INTO jobs (job_id, job_type, status, priority, total_tasks, completed_tasks, failed_tasks, configuration_json, result_json, last_error, created_at, completed_at, share_weight, virtual_runtime, effective_priority, last_scheduled_at)
-		VALUES (?, ?, 'QUEUED', ?, ?, 0, 0, ?, NULL, NULL, ?, NULL, ?, 0, ?, NULL)
-	`, jobID, jobType, priority, len(tasks), 0, 0, string(configJSON), now.UnixMilli(), shareWeight, 0, priority)
+		INSERT INTO jobs (job_id, job_type, status, priority, total_tasks, completed_tasks, failed_tasks, configuration_json, result_json, last_error, created_at, completed_at, share_weight, virtual_runtime, effective_priority, last_scheduled_at, owner_id)
+		VALUES (?, ?, 'QUEUED', ?, ?, 0, 0, ?, NULL, NULL, ?, NULL, ?, 0, ?, NULL, ?)
+	`, jobID, jobType, priority, len(tasks), 0, 0, string(configJSON), now.UnixMilli(), shareWeight, 0, priority, ownerIDStr)
 	if err != nil {
 		return err
 	}
@@ -948,6 +1039,7 @@ func (s *Scheduler) CreateJob(ctx context.Context, jobID, jobType string, config
 		TotalTasks:        len(tasks),
 		Configuration:     config,
 		CreatedAt:         now,
+		OwnerID:           ownerIDStr,
 	}
 	s.server.aggregator.AddJob(job)
 

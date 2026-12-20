@@ -19,13 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	NexusCluster_RegisterWorker_FullMethodName    = "/nexus.v1.NexusCluster/RegisterWorker"
-	NexusCluster_Heartbeat_FullMethodName         = "/nexus.v1.NexusCluster/Heartbeat"
-	NexusCluster_LeaseTask_FullMethodName         = "/nexus.v1.NexusCluster/LeaseTask"
-	NexusCluster_SubmitResult_FullMethodName      = "/nexus.v1.NexusCluster/SubmitResult"
-	NexusCluster_ReportTaskFailure_FullMethodName = "/nexus.v1.NexusCluster/ReportTaskFailure"
-	NexusCluster_UnregisterWorker_FullMethodName  = "/nexus.v1.NexusCluster/UnregisterWorker"
-	NexusCluster_SaveCheckpoint_FullMethodName    = "/nexus.v1.NexusCluster/SaveCheckpoint"
+	NexusCluster_RegisterWorker_FullMethodName         = "/nexus.v1.NexusCluster/RegisterWorker"
+	NexusCluster_Heartbeat_FullMethodName              = "/nexus.v1.NexusCluster/Heartbeat"
+	NexusCluster_LeaseTask_FullMethodName              = "/nexus.v1.NexusCluster/LeaseTask"
+	NexusCluster_SubmitResult_FullMethodName           = "/nexus.v1.NexusCluster/SubmitResult"
+	NexusCluster_ReportTaskFailure_FullMethodName      = "/nexus.v1.NexusCluster/ReportTaskFailure"
+	NexusCluster_UnregisterWorker_FullMethodName       = "/nexus.v1.NexusCluster/UnregisterWorker"
+	NexusCluster_SaveCheckpoint_FullMethodName         = "/nexus.v1.NexusCluster/SaveCheckpoint"
+	NexusCluster_ReportRuntimeTelemetry_FullMethodName = "/nexus.v1.NexusCluster/ReportRuntimeTelemetry"
 )
 
 // NexusClusterClient is the client API for NexusCluster service.
@@ -48,6 +49,8 @@ type NexusClusterClient interface {
 	UnregisterWorker(ctx context.Context, in *UnregisterWorkerRequest, opts ...grpc.CallOption) (*UnregisterWorkerResponse, error)
 	// SaveCheckpoint saves a task checkpoint.
 	SaveCheckpoint(ctx context.Context, in *SaveCheckpointRequest, opts ...grpc.CallOption) (*SaveCheckpointResponse, error)
+	// ReportRuntimeTelemetry sends runtime execution telemetry from worker to coordinator.
+	ReportRuntimeTelemetry(ctx context.Context, in *ReportRuntimeTelemetryRequest, opts ...grpc.CallOption) (*ReportRuntimeTelemetryResponse, error)
 }
 
 type nexusClusterClient struct {
@@ -128,6 +131,16 @@ func (c *nexusClusterClient) SaveCheckpoint(ctx context.Context, in *SaveCheckpo
 	return out, nil
 }
 
+func (c *nexusClusterClient) ReportRuntimeTelemetry(ctx context.Context, in *ReportRuntimeTelemetryRequest, opts ...grpc.CallOption) (*ReportRuntimeTelemetryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportRuntimeTelemetryResponse)
+	err := c.cc.Invoke(ctx, NexusCluster_ReportRuntimeTelemetry_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // NexusClusterServer is the server API for NexusCluster service.
 // All implementations must embed UnimplementedNexusClusterServer
 // for forward compatibility.
@@ -148,6 +161,8 @@ type NexusClusterServer interface {
 	UnregisterWorker(context.Context, *UnregisterWorkerRequest) (*UnregisterWorkerResponse, error)
 	// SaveCheckpoint saves a task checkpoint.
 	SaveCheckpoint(context.Context, *SaveCheckpointRequest) (*SaveCheckpointResponse, error)
+	// ReportRuntimeTelemetry sends runtime execution telemetry from worker to coordinator.
+	ReportRuntimeTelemetry(context.Context, *ReportRuntimeTelemetryRequest) (*ReportRuntimeTelemetryResponse, error)
 	mustEmbedUnimplementedNexusClusterServer()
 }
 
@@ -178,6 +193,9 @@ func (UnimplementedNexusClusterServer) UnregisterWorker(context.Context, *Unregi
 }
 func (UnimplementedNexusClusterServer) SaveCheckpoint(context.Context, *SaveCheckpointRequest) (*SaveCheckpointResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SaveCheckpoint not implemented")
+}
+func (UnimplementedNexusClusterServer) ReportRuntimeTelemetry(context.Context, *ReportRuntimeTelemetryRequest) (*ReportRuntimeTelemetryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportRuntimeTelemetry not implemented")
 }
 func (UnimplementedNexusClusterServer) mustEmbedUnimplementedNexusClusterServer() {}
 func (UnimplementedNexusClusterServer) testEmbeddedByValue()                      {}
@@ -326,6 +344,24 @@ func _NexusCluster_SaveCheckpoint_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _NexusCluster_ReportRuntimeTelemetry_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportRuntimeTelemetryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NexusClusterServer).ReportRuntimeTelemetry(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NexusCluster_ReportRuntimeTelemetry_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NexusClusterServer).ReportRuntimeTelemetry(ctx, req.(*ReportRuntimeTelemetryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // NexusCluster_ServiceDesc is the grpc.ServiceDesc for NexusCluster service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -360,6 +396,10 @@ var NexusCluster_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SaveCheckpoint",
 			Handler:    _NexusCluster_SaveCheckpoint_Handler,
+		},
+		{
+			MethodName: "ReportRuntimeTelemetry",
+			Handler:    _NexusCluster_ReportRuntimeTelemetry_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

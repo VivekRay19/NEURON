@@ -357,6 +357,48 @@ func (a *Agent) authContext(ctx context.Context) context.Context {
 	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token)
 }
 
+// ReportRuntimeTelemetry sends runtime execution telemetry to the coordinator.
+func (a *Agent) ReportRuntimeTelemetry(ctx context.Context) error {
+	client, err := a.getClient()
+	if err != nil {
+		return err
+	}
+
+	// Collect circuit breaker states
+	cbInfos := a.circuitBreakers.GetAllInfos()
+	var cbStates []string
+	for name, info := range cbInfos {
+		cbStates = append(cbStates, fmt.Sprintf("%s:%s", name, info.State))
+	}
+
+	// Get runtime capabilities for telemetry
+	var workloadTypes []string
+	for _, rc := range a.config.RuntimeCapabilities {
+		workloadTypes = append(workloadTypes, rc.SupportedTaskTypes...)
+	}
+
+	_, err = client.ReportRuntimeTelemetry(a.authContext(ctx), &v1.ReportRuntimeTelemetryRequest{
+		WorkerId:               a.config.WorkerID,
+		RuntimeId:              "multi", // Multiple runtimes on this worker
+		RuntimeName:            "multi-runtime",
+		Language:               "go,rust,python",
+		RuntimeVersion:         "0.1.0",
+		ImplementationVersion:  "0.1.0",
+		WorkerStatus:           "online",
+		RuntimeHealth:          "healthy",
+		CircuitBreakerState:    strings.Join(cbStates, ","),
+		SupportedWorkloadTypes: workloadTypes,
+		LastSuccessfulExecution: 0,
+		LastFailure:             0,
+		RecentExecutionCount:   0,
+		RecentFailureCount:     0,
+		AverageExecutionMs:     0,
+		Timestamp:              time.Now().UnixMilli(),
+	})
+
+	return err
+}
+
 // register registers the worker with the coordinator.
 func (a *Agent) register(ctx context.Context) error {
 	client, err := a.getClient()

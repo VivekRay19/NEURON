@@ -28,6 +28,34 @@ service NexusCluster {
 
   // SaveCheckpoint saves a task checkpoint.
   rpc SaveCheckpoint(SaveCheckpointRequest) returns (SaveCheckpointResponse);
+
+  // ReportRuntimeTelemetry sends runtime execution telemetry from worker to coordinator.
+  rpc ReportRuntimeTelemetry(ReportRuntimeTelemetryRequest) returns (ReportRuntimeTelemetryResponse);
+}
+
+// Runtime telemetry reported by workers to the coordinator.
+message ReportRuntimeTelemetryRequest {
+  string worker_id = 1;
+  string runtime_id = 2;
+  string runtime_name = 3;
+  string language = 4;
+  string runtime_version = 5;
+  string implementation_version = 6;
+  string worker_status = 7;
+  string runtime_health = 8;
+  string circuit_breaker_state = 9;
+  repeated string supported_workload_types = 10;
+  int64 last_successful_execution = 11;
+  int64 last_failure = 12;
+  int32 recent_execution_count = 13;
+  int32 recent_failure_count = 14;
+  int32 average_execution_ms = 15;
+  int64 timestamp = 16;
+}
+
+message ReportRuntimeTelemetryResponse {
+  bool accepted = 1;
+  string message = 2;
 }
 
 // Worker registration
