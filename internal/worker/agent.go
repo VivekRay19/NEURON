@@ -112,6 +112,14 @@ func NewAgentWithExecutorRegistry(config Config, executorRegistry *execution.Exe
 		if err := executionRegistry.Register(pythonExecutor); err != nil {
 			fmt.Printf("Warning: failed to register Python executor: %v\n", err)
 		}
+
+		// Register Rust executor (M23) - only if Rust runtime is available
+		if _, err := execution.FindRustExecutable(); err == nil {
+			rustExecutor := execution.NewRustExecutor()
+			if err := executionRegistry.Register(rustExecutor); err != nil {
+				fmt.Printf("Warning: failed to register Rust executor: %v\n", err)
+			}
+		}
 	}
 
 	// Compute effective supported task types:
@@ -595,6 +603,42 @@ func discoverRuntimeCapabilities() []RuntimeCapabilityConfig {
 			Available: true,
 			Metadata:  metadata,
 		})
+	}
+
+	// Discover Rust runtime (M23)
+	if rustPath, err := execution.FindRustExecutable(); err == nil {
+		// Verify Rust runtime health
+		rustExecutor := execution.NewRustExecutorWithBinary(rustPath)
+		healthCtx, healthCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		healthErr := rustExecutor.HealthCheck(healthCtx)
+		healthCancel()
+
+		if healthErr == nil {
+			caps = append(caps, RuntimeCapabilityConfig{
+				RuntimeID:          "rust",
+				Language:           "rust",
+				RuntimeVersion:     "0.1.0",
+				ProtocolVersion:    "1",
+				SupportedTaskTypes: []string{"rust_vector_sum", "rust_vector_dot", "rust_vector_scale"},
+				ExecutionCapabilities: []ExecutionCapabilityConfig{
+					{CapabilityID: "rust_vector_sum", Description: "Vector sum computation"},
+					{CapabilityID: "rust_vector_dot", Description: "Vector dot product"},
+					{CapabilityID: "rust_vector_scale", Description: "Vector scaling"},
+				},
+				SupportedOS:        []string{"windows", "linux", "darwin"},
+				SupportedArch:      []string{"amd64", "arm64"},
+				MaxConcurrentTasks: 4,
+				CheckpointFeatures: CheckpointFeaturesConfig{
+					SupportsCheckpoint: false,
+				},
+				Available: true,
+				Metadata: map[string]string{
+					"executable_path": rustPath,
+					"runtime_version": "0.1.0",
+					"protocol_version": "1",
+				},
+			})
+		}
 	}
 
 	// Always add Go runtime

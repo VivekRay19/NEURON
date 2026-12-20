@@ -1,0 +1,18 @@
+[package]
+name = "nexus-rust-runtime"
+version = "0.1.0"
+edition = "2021"
+description = "NEXUS Rust execution runtime - JSON-lines protocol bridge"
+license = "MIT"
+
+[[bin]]
+name = "nexus-rust-runtime"
+path = "src/main.rs"
+
+[dependencies]
+# No external dependencies for the initial foundation.
+# The runtime uses only std library for deterministic execution.
+
+[profile.release]
+opt-level = 3
+lto = true

@@ -707,8 +707,30 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 | M20 | Distributed 3D Rendering using Blender | ✅ Complete |
 | M21 | Distributed Video Processing using FFmpeg | ✅ Complete |
 | M22 | Distributed AI Computing | ✅ Complete |
-| M23 | Additional Runtime Support (Rust, C++) | 🟡 Planned |
+| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | 🟡 In Progress |
 | M24 | Zero-CLI Desktop Experience | 🟡 Planned |
+
+### Polyglot Runtime Architecture (M23)
+
+NEXUS M23 introduces a polyglot execution architecture that enables the platform to use appropriate programming languages for different responsibilities:
+
+| Language | Role | Status |
+|----------|------|--------|
+| **Go** | Control plane, coordination, scheduling | ✅ Complete (existing) |
+| **Rust** | Native execution runtime (memory-safe) | ✅ Foundation Complete |
+| **Python** | AI/ML inference, scientific computing | ✅ Complete (M19-M22) |
+| **TypeScript** | Desktop UI, dashboard | ✅ Complete (existing) |
+| **C/C++** | Native performance (evaluated) | ⏸️ Not implemented |
+| **WebAssembly** | Plugin isolation (evaluated) | ⏸️ Not implemented |
+
+**M23 Foundation Features**:
+- Rust execution runtime with JSON-lines protocol
+- Universal execution contract for all runtimes
+- Error classification and recovery levels
+- Runtime registry and capability discovery
+- Security hardening for all runtimes
+
+See [docs/architecture/M23_POLYGLOT_ARCHITECTURE.md](docs/architecture/M23_POLYGLOT_ARCHITECTURE.md) for details.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.
 

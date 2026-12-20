@@ -1,6 +1,8 @@
 ﻿# NEXUS Milestone Progress Tracking
 
-**Last Updated**: December 18, 2026  \n**Current Milestone**: M22 - Distributed AI Computing [COMPLETE]  \n**Next Milestone**: M23 - Additional Runtime Support
+**Last Updated**: December 20, 2026  
+**Current Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution [IN PROGRESS]  
+**Previous Milestone**: M22 - Distributed AI Computing [COMPLETE]
 
 ---
 
@@ -30,7 +32,7 @@
 | **M20** | **Distributed 3D Rendering using Blender** | **[DONE]** | **2026-12-18** | **Frame-based and tile-based distributed rendering, Blender adapter, Blender executor, Asset pipeline integration, Output artifact persistence** |
 | **M21** | **Distributed Video Processing using FFmpeg** | **[DONE]** | **2026-12-18** | **FFmpeg adapter with transcode, segment, audio, probe, concat; FFmpeg executor with asset pipeline; Mathematically correct segment decomposition; Actual video assembly via concat demuxer; FFprobe verification** |
 | **M22** | **Distributed AI Computing** | **[DONE]** | **2026-12-18** | **Python adapter with distributed inference (python_ai_inference_distributed), static inference runner, ONNX/PyTorch/TensorFlow backends, asset pipeline integration, model caching, batch decomposition** |
-| M23 | Additional Runtime Support (Python, C++) | [PLANNED] | - | - |
+| **M23** | **Polyglot Runtime, Security & Fault-Tolerant Execution** | **[IN PROGRESS]** | - | **Foundation complete: Rust runtime, execution contract, error classification, runtime registry, security hardening. NOT complete: C++ runtime, WebAssembly, ML selection, circuit breakers, dashboard monitoring** |
 | M24 | Zero-CLI Desktop Experience | [PLANNED] | - | Guided setup, process management, installer |
 
 ---
@@ -912,6 +914,101 @@ New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Pr
 - Model caching is per-worker; no cross-worker cache synchronization
 - Large model downloads require explicit user approval (not automated)
 - Custom Python modules require `predict()` function with numpy array input/output
+
+---
+
+## M23: Polyglot Runtime, Security & Fault-Tolerant Execution - IN PROGRESS (2026-12-20)
+
+### Foundation Completed:
+
+**Task 23.1: Language Evaluation Matrix** ✅ COMPLETE
+- Comprehensive assessment of Go, Rust, Python, C/C++, TypeScript, WebAssembly
+- Numerical suitability matrix with documented scoring method
+- Language responsibility allocation for NEXUS components
+- Qualitative engineering judgments separated from measured benchmarks
+- **Files**: `docs/architecture/M23_LANGUAGE_EVALUATION.md`
+
+**Task 23.2: Rust Execution Runtime** ✅ FOUNDATION COMPLETE
+- Rust project scaffold with Cargo (`runtimes/rust/`)
+- JSON-lines protocol version 1 over stdin/stdout
+- Deterministic workloads: `rust_vector_sum`, `rust_vector_dot`, `rust_vector_scale`
+- Health check via `--health` flag
+- Bounded protocol (10 MB max request/response)
+- Input validation and error handling
+- **Files**: `runtimes/rust/Cargo.toml`, `runtimes/rust/src/main.rs`
+
+**Task 23.3: Go RustExecutor Bridge** ✅ COMPLETE
+- TaskExecutor interface implementation
+- Process management via `exec.CommandContext`
+- Protocol version validation
+- Request/response ID validation
+- Timeout and cancellation support
+- Bounded stdin/stdout
+- Controlled environment variables
+- Structured error parsing
+- **Files**: `internal/execution/rust_executor.go`
+
+**Task 23.4: Error Classification System** ✅ COMPLETE
+- 12 standard error categories (RUNTIME_UNAVAILABLE, RUNTIME_CRASH, WORKER_UNAVAILABLE, RESOURCE_EXHAUSTED, INPUT_INVALID, OUTPUT_INVALID, ASSET_INTEGRITY_FAILURE, TIMEOUT, CANCELLED, CAPABILITY_MISMATCH, SECURITY_VIOLATION, INTERNAL_ERROR)
+- Retry eligibility classification
+- Recovery level determination (5 levels)
+- Fail-closed security violation handling
+- **Files**: `internal/execution/error_classification.go`
+
+**Task 23.5: Runtime Registry Integration** ✅ COMPLETE
+- Worker capability discovery for Rust runtime
+- Health check integration
+- Runtime registration in worker agent
+- Graceful degradation when Rust unavailable
+- **Files**: `internal/worker/agent.go` (discoverRuntimeCapabilities, executor registration)
+
+**Task 23.6: Security Hardening** ✅ COMPLETE
+- Process isolation documentation
+- Controlled environment variables
+- Input validation requirements
+- Output verification requirements
+- Security violation fail-closed policy
+- **Files**: `docs/architecture/M23_SECURITY_ARCHITECTURE.md`
+
+**Task 23.7: Architecture Documentation** ✅ COMPLETE
+- Polyglot architecture document
+- Universal execution contract
+- Recovery design
+- Security architecture
+- Runtime selection design
+- Acceptance criteria
+- **Files**: `docs/architecture/M23_*.md` (7 documents)
+
+**Task 23.8: Unit Tests** ✅ COMPLETE
+- Rust executor tests (task types, runtime ID, missing runtime, health check, cancel)
+- Error classification tests (all 12 categories, recovery levels)
+- **Files**: `tests/unit/rust_executor_test.go`, `tests/unit/error_classification_test.go`
+
+### Verification:
+- All tests pass: `go test ./... -count=1` PASS
+- Go build/vet: PASS
+- Frontend build/TypeScript: PASS
+- Wails production build: PASS
+- Rust executor registered when Rust runtime available
+
+### Not Completed (M23 Foundation Excludes):
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work)
+- Circuit breakers (future work)
+- Cross-runtime task migration (future work)
+- Historical performance tracking (future work)
+- Dashboard runtime monitoring (future work)
+- Physical multi-machine validation (not performed)
+- Real Rust binary execution tests (Cargo not available in dev environment)
+
+### Honest Limitations:
+- M23 is NOT complete; only the foundation is complete
+- Rust runtime requires Cargo to build; not tested with real binary
+- Physical multi-machine validation NOT performed
+- Runtime selection based on simple rules; no performance-based selection
+- Circuit breakers not implemented; failing runtimes may cause repeated failures
+- Dashboard does not display runtime status
 
 ---
 

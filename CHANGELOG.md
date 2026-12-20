@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-12-20
+
+### Added - Milestone 23: Polyglot Runtime, Security & Fault-Tolerant Execution (Foundation)
+
+- **Language Evaluation Matrix** (`docs/architecture/M23_LANGUAGE_EVALUATION.md`): Comprehensive assessment of Go, Rust, Python, C/C++, TypeScript, WebAssembly for NEXUS suitability with numerical scoring matrix
+- **Rust Execution Runtime** (`runtimes/rust/`): Memory-safe native runtime with JSON-lines protocol version 1; deterministic workloads (rust_vector_sum, rust_vector_dot, rust_vector_scale); health check via --health flag; bounded protocol (10 MB max)
+- **Go RustExecutor Bridge** (`internal/execution/rust_executor.go`): TaskExecutor interface implementation; process management via exec.CommandContext; protocol version validation; request/response ID validation; timeout and cancellation support; controlled environment variables
+- **Error Classification System** (`internal/execution/error_classification.go`): 12 standard error categories (RUNTIME_UNAVAILABLE, RUNTIME_CRASH, WORKER_UNAVAILABLE, RESOURCE_EXHAUSTED, INPUT_INVALID, OUTPUT_INVALID, ASSET_INTEGRITY_FAILURE, TIMEOUT, CANCELLED, CAPABILITY_MISMATCH, SECURITY_VIOLATION, INTERNAL_ERROR); retry eligibility classification; recovery level determination (5 levels)
+- **Runtime Registry Integration** (`internal/worker/agent.go`): Worker capability discovery for Rust runtime; health check integration; runtime registration in worker agent; graceful degradation when Rust unavailable
+- **Architecture Documentation**: 7 comprehensive architecture documents covering language evaluation, polyglot architecture, execution contract, recovery design, security architecture, runtime selection, and acceptance criteria
+- **Unit Tests**: Rust executor tests (task types, runtime ID, missing runtime, health check, cancel); error classification tests (all 12 categories, recovery levels)
+
+### Fixed - Milestone 22 Stabilization
+
+- **Task Type Dispatch**: Fixed distributed inference tasks to use `python_ai_inference_distributed` task type instead of `python_ai_inference`
+- **Device Information Propagation**: Fixed executor to preserve runner's actual_device instead of overwriting with requested device; added RequestedDevice, ActualDevice, ActualProvider, CPUFallback fields
+- **Virtual Environment Security**: Removed automatic dependency installation from untrusted workload payloads; virtual environments must be pre-provisioned by administrator
+- **Input Artifact Naming**: Replaced filepath.Base() with unique deterministic logical names (input_00000001_filename.npy) to prevent collisions
+- **Custom Module Execution**: Disabled by default; requires explicit allow_custom_modules configuration
+- **Aggregation Counting**: Fixed to count individual inputs instead of completed tasks; added missing/duplicate/invalid index detection
+- **Runner Script Discovery**: Added NEXUS_PYTHON_RUNNER environment variable override; checks executable directory for packaged runner
+- **Strict GPU Mode**: Added strict_gpu config to reject CPU fallback when non-CPU device required
+
+### Documentation - Milestone 22 & 23
+
+- Updated `README.md` - M22 complete, M23 in progress with polyglot architecture overview
+- Updated `docs/ROADMAP.md` - M22 complete, M23 renamed to "Polyglot Runtime, Security & Fault-Tolerant Execution" and marked in progress
+- Updated `docs/MILESTONE_PROGRESS.md` - M22 complete, M23 foundation complete with detailed task breakdown
+- Created `docs/audits/M22_POST_IMPLEMENTATION_AUDIT.md` - Comprehensive M22 audit report
+- Created `docs/architecture/M23_LANGUAGE_EVALUATION.md` - Language evaluation matrix
+- Created `docs/architecture/M23_POLYGLOT_ARCHITECTURE.md` - Polyglot architecture design
+- Created `docs/architecture/M23_EXECUTION_CONTRACT.md` - Universal execution contract
+- Created `docs/architecture/M23_RECOVERY_DESIGN.md` - Recovery architecture design
+- Created `docs/architecture/M23_SECURITY_ARCHITECTURE.md` - Security architecture design
+- Created `docs/architecture/M23_RUNTIME_SELECTION.md` - Runtime selection design
+- Created `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` - M23 acceptance criteria
+
+### Not Included in M23 Foundation
+
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work)
+- Circuit breakers (future work)
+- Cross-runtime task migration (future work)
+- Historical performance tracking (future work)
+- Dashboard runtime monitoring (future work)
+- Physical multi-machine validation (not performed)
+
 ## [0.23.0] - 2026-12-18
 
 ### Added - Milestone 22: Distributed AI Computing

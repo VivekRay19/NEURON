@@ -26,7 +26,7 @@
 | M20 | Distributed 3D Rendering using Blender | ✅ Complete |
 | M21 | Distributed Video Processing using FFmpeg | ✅ Complete |
 | M22 | Distributed AI Computing | ✅ Complete |
-| M23 | Additional Runtime Support (Rust, C++) | 🟡 Planned |
+| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | 🟡 In Progress |
 | M24 | Zero-CLI Desktop Experience | 🟡 Planned |
 
 ---
@@ -595,10 +595,63 @@
 
 ---
 
-## Next Actions Priority\n\n1. **M6 Physical Validation** — Complete LAN tests with 4 laptops\n2. **M23 Additional Runtime Support** — Rust, C++ runtime support\n3. **M24 Zero-CLI Desktop Experience** — Guided setup, process management, installer\n
+## Next Actions Priority
+
+1. **M6 Physical Validation** — Complete LAN tests with 4 laptops
+2. **M23 Polyglot Runtime Foundation** — Rust runtime, execution contract, recovery
+3. **M24 Zero-CLI Desktop Experience** — Guided setup, process management, installer
+
 ---
 
-### M24: Zero-CLI Desktop Experience ðŸŸ¡ PLANNED
+### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS
+
+**Objective:** Enable NEXUS to use appropriate programming languages for different responsibilities while operating through a unified execution architecture.
+
+**Foundation Delivered (M23):**
+
+- **Language Evaluation Matrix**: Comprehensive assessment of Go, Rust, Python, C/C++, TypeScript, WebAssembly for NEXUS suitability
+- **Rust Execution Runtime**: Memory-safe native runtime with JSON-lines protocol (version 1)
+- **Universal Execution Contract**: Common interface for all runtimes (TaskExecutor, health checks, capability reporting)
+- **Error Classification System**: 12 standard error categories with retry eligibility and recovery levels
+- **Runtime Registry Integration**: Worker capability discovery, health checking, runtime selection
+- **Security Hardening**: Process isolation, controlled environments, fail-closed security violations
+- **Go RustExecutor Bridge**: Process management, protocol validation, timeout/cancellation support
+
+**Architecture Documents:**
+- `docs/architecture/M23_LANGUAGE_EVALUATION.md`
+- `docs/architecture/M23_POLYGLOT_ARCHITECTURE.md`
+- `docs/architecture/M23_EXECUTION_CONTRACT.md`
+- `docs/architecture/M23_RECOVERY_DESIGN.md`
+- `docs/architecture/M23_SECURITY_ARCHITECTURE.md`
+- `docs/architecture/M23_RUNTIME_SELECTION.md`
+- `docs/architecture/M23_ACCEPTANCE_CRITERIA.md`
+
+**Language Allocation:**
+
+| Language | Role | Status |
+|----------|------|--------|
+| Go | Control plane, coordination, scheduling | ✅ Complete (existing) |
+| Rust | Native execution runtime | ✅ Foundation Complete |
+| Python | AI/ML inference, scientific computing | ✅ Complete (M19-M22) |
+| TypeScript | Desktop UI, dashboard | ✅ Complete (existing) |
+| C/C++ | Native performance (evaluated) | ⏸️ Not implemented |
+| WebAssembly | Plugin isolation (evaluated) | ⏸️ Not implemented |
+
+**Not Included in M23 Foundation:**
+- C++ execution runtime (evaluated only)
+- WebAssembly plugin isolation (evaluated only)
+- ML-based runtime selection (future work)
+- Circuit breakers (future work)
+- Cross-runtime task migration (future work)
+- Historical performance tracking (future work)
+- Dashboard runtime monitoring (future work)
+- Physical multi-machine validation (not performed)
+
+**Status**: M23 foundation is complete, but M23 is NOT complete. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
+
+---
+
+### M24: Zero-CLI Desktop Experience 🟡 PLANNED
 
 **Objective:** Make NEXUS accessible to non-technical users through a fully guided desktop experience. Everyday Host and Worker management should not require manual PowerShell commands, command-line tokens, or manual background-process management.
 
