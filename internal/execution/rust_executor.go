@@ -27,22 +27,26 @@ const maxRustResponseBytes = 10 * 1024 * 1024 // 10 MB
 const maxRustRequestBytes = 10 * 1024 * 1024 // 10 MB
 
 // rustRequest is a request sent to the Rust runtime via stdin.
+// Field names must match the Rust runtime's serde attributes exactly:
+// protocol_version, request_id, task_id, operation, payload.
 type rustRequest struct {
-	Version   int            `json:"version"`
-	RequestID string         `json:"request_id"`
-	TaskID    string         `json:"task_id"`
-	Operation string         `json:"operation"`
-	Payload   map[string]any `json:"payload"`
+	ProtocolVersion int            `json:"protocol_version"`
+	RequestID       string         `json:"request_id"`
+	TaskID          string         `json:"task_id"`
+	Operation       string         `json:"operation"`
+	Payload         map[string]any `json:"payload"`
 }
 
 // rustResponse is a response received from the Rust runtime via stdout.
+// Field names must match the Rust runtime's serde attributes exactly:
+// protocol_version, request_id, task_id, status, result, error.
 type rustResponse struct {
-	Version   int            `json:"version"`
-	RequestID string         `json:"request_id"`
-	TaskID    string         `json:"task_id"`
-	Status    string         `json:"status"`
-	Result    map[string]any `json:"result,omitempty"`
-	Error     string         `json:"error"`
+	ProtocolVersion int            `json:"protocol_version"`
+	RequestID       string         `json:"request_id"`
+	TaskID          string         `json:"task_id"`
+	Status          string         `json:"status"`
+	Result          map[string]any `json:"result,omitempty"`
+	Error           string         `json:"error"`
 }
 
 // RustExecutor implements TaskExecutor for Rust runtime tasks.
@@ -254,11 +258,11 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 
 	// Build request
 	rustReq := rustRequest{
-		Version:   ProtocolVersion,
-		RequestID: req.TaskID,
-		TaskID:    req.TaskID,
-		Operation: req.TaskType,
-		Payload:   payload,
+		ProtocolVersion: ProtocolVersion,
+		RequestID:       req.TaskID,
+		TaskID:          req.TaskID,
+		Operation:       req.TaskType,
+		Payload:         payload,
 	}
 
 	// Check if task is already running
@@ -369,42 +373,110 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 	}
 	stdin.Close()
 
-	// Read response from stdout with size limit
-	reader := bufio.NewReader(io.LimitReader(stdout, maxRustResponseBytes))
-	responseLine, err := reader.ReadBytes('\n')
-	if err != nil && err != io.EOF {
-		cmd.Process.Kill()
-		return &TaskExecutionResult{
-			TaskID:          req.TaskID,
-			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("failed to read response: %v", err),
-			ExecutionTimeMs: time.Since(startTime).Milliseconds(),
-		}, nil
+	// Concurrently drain stdout and stderr to prevent pipe deadlocks.
+	// stdoutResp carries the captured response line; stderrResp carries diagnostic output.
+	type pipeResult struct {
+		data []byte
+		err  error
 	}
+	stdoutCh := make(chan pipeResult, 1)
+	stderrCh := make(chan pipeResult, 1)
 
-	// Read stderr (non-blocking, for diagnostics)
-	stderrBytes, _ := io.ReadAll(io.LimitReader(stderr, 64*1024))
+	// Read stdout with a bounded reader (enforces maxRustResponseBytes).
+	go func() {
+		reader := bufio.NewReader(io.LimitReader(stdout, maxRustResponseBytes))
+		data, err := reader.ReadBytes('\n')
+		stdoutCh <- pipeResult{data: data, err: err}
+	}()
 
-	// Wait for process to complete
-	waitErr := cmd.Wait()
+	// Read stderr with a bounded reader (enforces 64 KB diagnostic limit).
+	go func() {
+		data, err := io.ReadAll(io.LimitReader(stderr, 64*1024))
+		stderrCh <- pipeResult{data: data, err: err}
+	}()
+
+	// Wait for either process completion, cancellation, or pipe results.
+	processDone := make(chan error, 1)
+	go func() {
+		processDone <- cmd.Wait()
+	}()
+
+	var responseLine []byte
+	var stderrBytes []byte
+	var waitErr error
+	readComplete := false
+
+	for !readComplete {
+		select {
+		case <-taskCtx.Done():
+			// Cancellation or timeout: terminate the process and drain pipes.
+			cmd.Process.Kill()
+			<-processDone // Ensure process is reaped
+			// Drain remaining pipe output so goroutines can exit.
+			select {
+			case r := <-stdoutCh:
+				if responseLine == nil {
+					responseLine = r.data
+				}
+			default:
+			}
+			select {
+			case r := <-stderrCh:
+				stderrBytes = r.data
+			default:
+			}
+
+			if taskCtx.Err() == context.DeadlineExceeded {
+				return &TaskExecutionResult{
+					TaskID:          req.TaskID,
+					Status:          ExecutionStatusTimeout,
+					Error:           "execution timed out",
+					ExecutionTimeMs: time.Since(startTime).Milliseconds(),
+				}, nil
+			}
+			return &TaskExecutionResult{
+				TaskID:          req.TaskID,
+				Status:          ExecutionStatusCancelled,
+				Error:           "task cancelled",
+				ExecutionTimeMs: time.Since(startTime).Milliseconds(),
+			}, nil
+
+		case waitErr = <-processDone:
+			// Process has exited. Collect pipe results.
+			select {
+			case r := <-stdoutCh:
+				responseLine = r.data
+			case <-time.After(5 * time.Second):
+				// Pipe reader blocked; force close to unblock.
+				stdout.Close()
+			}
+			select {
+			case r := <-stderrCh:
+				stderrBytes = r.data
+			case <-time.After(5 * time.Second):
+				stderr.Close()
+			}
+			readComplete = true
+
+		case r := <-stdoutCh:
+			responseLine = r.data
+			// Don't mark complete yet - wait for process exit too.
+
+		case r := <-stderrCh:
+			stderrBytes = r.data
+			// Don't mark complete yet - wait for process exit too.
+		}
+	}
 
 	executionTimeMs := time.Since(startTime).Milliseconds()
 
-	// Check for cancellation
-	if taskCtx.Err() == context.DeadlineExceeded {
+	// Check response size limit: if ReadBytes hit the LimitReader boundary
+	// without finding a newline, the response was truncated (oversized).
+	if len(responseLine) >= maxRustResponseBytes {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
-			Status:          ExecutionStatusTimeout,
-			Error:           "execution timed out",
-			ExecutionTimeMs: executionTimeMs,
-		}, nil
-	}
-
-	if taskCtx.Err() == context.Canceled {
-		return &TaskExecutionResult{
-			TaskID:          req.TaskID,
-			Status:          ExecutionStatusCancelled,
-			Error:           "task cancelled",
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("response too large: exceeds %d byte limit", maxRustResponseBytes),
 			ExecutionTimeMs: executionTimeMs,
 		}, nil
 	}
@@ -421,11 +493,11 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 	}
 
 	// Validate protocol version
-	if rustResp.Version != ProtocolVersion {
+	if rustResp.ProtocolVersion != ProtocolVersion {
 		return &TaskExecutionResult{
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
-			Error:           fmt.Sprintf("protocol version mismatch: response=%d, expected=%d", rustResp.Version, ProtocolVersion),
+			Error:           fmt.Sprintf("protocol version mismatch: response=%d, expected=%d", rustResp.ProtocolVersion, ProtocolVersion),
 			ExecutionTimeMs: executionTimeMs,
 		}, nil
 	}
@@ -436,6 +508,16 @@ func (e *RustExecutor) Execute(ctx context.Context, req *ExecutionRequest) (*Tas
 			TaskID:          req.TaskID,
 			Status:          ExecutionStatusFailed,
 			Error:           fmt.Sprintf("request ID mismatch: response=%s, expected=%s", rustResp.RequestID, req.TaskID),
+			ExecutionTimeMs: executionTimeMs,
+		}, nil
+	}
+
+	// Validate task ID matches
+	if rustResp.TaskID != req.TaskID {
+		return &TaskExecutionResult{
+			TaskID:          req.TaskID,
+			Status:          ExecutionStatusFailed,
+			Error:           fmt.Sprintf("task ID mismatch: response=%s, expected=%s", rustResp.TaskID, req.TaskID),
 			ExecutionTimeMs: executionTimeMs,
 		}, nil
 	}

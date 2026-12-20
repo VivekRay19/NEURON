@@ -45,7 +45,7 @@
 //! - Input size is bounded to prevent resource exhaustion.
 
 use serde::{Deserialize, Serialize};
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::process;
 
 const PROTOCOL_VERSION: u32 = 1;
@@ -318,7 +318,11 @@ fn main() {
     let stdout = io::stdout();
     let mut stdout_lock = stdout.lock();
 
-    for line in stdin.lock().lines() {
+    // Use a bounded reader that enforces MAX_REQUEST_BYTES while reading,
+    // so hostile input does not accumulate in memory before being rejected.
+    let mut bounded_stdin = stdin.lock().take(MAX_REQUEST_BYTES as u64 + 1);
+
+    for line in bounded_stdin.by_ref().lines() {
         let line = match line {
             Ok(l) => l,
             Err(e) => {
@@ -332,7 +336,9 @@ fn main() {
             continue;
         }
 
-        // Limit request line size to prevent unbounded memory allocation
+        // Check if we hit the take() limit (input too large)
+        // take() stops reading after the limit, so if the line is exactly
+        // at the boundary it could be truncated. We check length explicitly.
         if line.len() > MAX_REQUEST_BYTES {
             let resp = RuntimeResponse::error(
                 "",
@@ -356,7 +362,33 @@ fn main() {
         };
 
         let resp = execute_request(&req);
-        let _ = writeln!(stdout_lock, "{}", resp.to_json());
+
+        // Enforce response size limit before writing.
+        // Serialize first, then check size to avoid partial output.
+        let resp_json = match serde_json::to_string(&resp) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("ERROR: failed to serialize response: {}", e);
+                process::exit(1);
+            }
+        };
+
+        if resp_json.len() > MAX_RESPONSE_BYTES {
+            // Return a structured size-limit failure instead of truncating.
+            let size_err = RuntimeResponse::error(
+                &resp.request_id,
+                &resp.task_id,
+                format!("response too large: {} bytes (max {})", resp_json.len(), MAX_RESPONSE_BYTES),
+            );
+            let size_err_json = serde_json::to_string(&size_err).unwrap_or_else(|_| {
+                r#"{"protocol_version":1,"request_id":"","task_id":"","status":"error","result":null,"error":"response too large"}"#.to_string()
+            });
+            let _ = writeln!(stdout_lock, "{}", size_err_json);
+            let _ = stdout_lock.flush();
+            continue;
+        }
+
+        let _ = writeln!(stdout_lock, "{}", resp_json);
         let _ = stdout_lock.flush();
     }
 }
@@ -495,5 +527,97 @@ mod tests {
         let resp = execute_request(&req);
         assert_eq!(resp.status, "error");
         assert!(resp.error.unwrap().contains("input too large"));
+    }
+
+    #[test]
+    fn test_missing_values_field() {
+        let req = RuntimeRequest {
+            version: 1,
+            request_id: "test-10".to_string(),
+            task_id: "task-10".to_string(),
+            operation: "rust_vector_sum".to_string(),
+            payload: serde_json::json!({}),
+        };
+        let resp = execute_request(&req);
+        assert_eq!(resp.status, "error");
+        assert!(resp.error.unwrap().contains("missing 'values'"));
+    }
+
+    #[test]
+    fn test_missing_operation() {
+        // An empty operation string should be rejected as unsupported
+        let req = RuntimeRequest {
+            version: 1,
+            request_id: "test-11".to_string(),
+            task_id: "task-11".to_string(),
+            operation: "".to_string(),
+            payload: serde_json::json!({}),
+        };
+        let resp = execute_request(&req);
+        assert_eq!(resp.status, "error");
+        assert!(resp.error.unwrap().contains("unsupported operation"));
+    }
+
+    #[test]
+    fn test_empty_request_id_and_task_id() {
+        // Error responses for malformed requests may have empty IDs
+        let req = RuntimeRequest {
+            version: 1,
+            request_id: "".to_string(),
+            task_id: "".to_string(),
+            operation: "rust_vector_sum".to_string(),
+            payload: serde_json::json!({"values": [1.0]}),
+        };
+        let resp = execute_request(&req);
+        assert_eq!(resp.status, "success");
+        assert_eq!(resp.request_id, "");
+        assert_eq!(resp.task_id, "");
+    }
+
+    #[test]
+    fn test_negative_numbers() {
+        let req = RuntimeRequest {
+            version: 1,
+            request_id: "test-12".to_string(),
+            task_id: "task-12".to_string(),
+            operation: "rust_vector_sum".to_string(),
+            payload: serde_json::json!({"values": [-1.0, -2.0, -3.0]}),
+        };
+        let resp = execute_request(&req);
+        assert_eq!(resp.status, "success");
+        let sum = resp.result.as_ref().and_then(|v| v.get("sum")).and_then(|v| v.as_f64()).unwrap();
+        assert!((sum - (-6.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_large_valid_numbers() {
+        let req = RuntimeRequest {
+            version: 1,
+            request_id: "test-13".to_string(),
+            task_id: "task-13".to_string(),
+            operation: "rust_vector_sum".to_string(),
+            payload: serde_json::json!({"values": [1e15, 2e15]}),
+        };
+        let resp = execute_request(&req);
+        assert_eq!(resp.status, "success");
+        let sum = resp.result.as_ref().and_then(|v| v.get("sum")).and_then(|v| v.as_f64()).unwrap();
+        assert!((sum - 3e15).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_boundary_max_values() {
+        // Exactly MAX_INPUT_VALUES values should be accepted
+        let values: Vec<f64> = vec![1.0; MAX_INPUT_VALUES];
+        let req = RuntimeRequest {
+            version: 1,
+            request_id: "test-14".to_string(),
+            task_id: "task-14".to_string(),
+            operation: "rust_vector_sum".to_string(),
+            payload: serde_json::json!({"values": values}),
+        };
+        let resp = execute_request(&req);
+        assert_eq!(resp.status, "success");
+        let sum = resp.result.as_ref().and_then(|v| v.get("sum")).and_then(|v| v.as_f64()).unwrap();
+        assert!((sum - (MAX_INPUT_VALUES as f64)).abs() < 1e-3);
     }
 }
