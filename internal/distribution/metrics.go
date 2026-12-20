@@ -1,7 +1,7 @@
-package distribution
+﻿package distribution
 
 import (
-	"github.com/nexus/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/mem"
 )
@@ -24,3 +24,4 @@ func CollectSystemMetrics() interfaces.SystemMetrics {
 	}
 	return metrics
 }
+

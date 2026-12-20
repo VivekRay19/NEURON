@@ -1,4 +1,4 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/storage"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -514,3 +514,5 @@ func TestActivityFeedReflectsJobLifecycle(t *testing.T) {
 		t.Errorf("Expected completed activity for %s, got:\n%s", jobID, joined)
 	}
 }
+
+

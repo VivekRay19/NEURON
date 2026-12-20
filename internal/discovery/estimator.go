@@ -1,4 +1,4 @@
-package discovery
+﻿package discovery
 
 import (
 	"context"
@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // EstimateSource represents the provenance of an estimate
@@ -674,3 +674,4 @@ func (be *BenefitEstimator) GetBenefitClassification(estimate *OffloadBenefitEst
 	}
 	return "marginally_beneficial"
 }
+

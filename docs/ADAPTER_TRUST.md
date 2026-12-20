@@ -1,8 +1,8 @@
-# NEXUS Adapter Trust & Permission Model
+﻿# NEURON Adapter Trust & Permission Model
 
 ## Overview
 
-This document describes the adapter trust and permission system introduced in M13. Adapters are the bridge between applications and the NEXUS workload runtime, and their trust level determines what operations they can perform.
+This document describes the adapter trust and permission system introduced in M13. Adapters are the bridge between applications and the NEURON workload runtime, and their trust level determines what operations they can perform.
 
 ## Trust Levels
 
@@ -20,7 +20,7 @@ This document describes the adapter trust and permission system introduced in M1
 - Can request remote execution per grants
 
 ### System
-- Built-in adapters shipped with NEXUS
+- Built-in adapters shipped with neuron
 - Full permissions (all capabilities)
 - Cannot be downgraded or disabled
 - Examples: batch-text-analysis, Pi, Mandelbrot
@@ -106,13 +106,13 @@ Administrators grant permissions via dashboard or CLI:
 
 ```bash
 # Grant specific permissions
-nexusctl adapter grant com.example.adapter submit_workloads read_input_assets
+neuronctl adapter grant com.example.adapter submit_workloads read_input_assets
 
 # Grant all permissions (equivalent to trusted)
-nexusctl adapter grant-all com.example.adapter
+neuronctl adapter grant-all com.example.adapter
 
 # Revoke permission
-nexusctl adapter revoke com.example.adapter execute_external_process
+neuronctl adapter revoke com.example.adapter execute_external_process
 ```
 
 ### Enforcement Points
@@ -147,7 +147,7 @@ func NewBatchTextAnalysisAdapter() *BatchTextAnalysisAdapter {
 
 func (a *BatchTextAnalysisAdapter) Manifest() adapter.AdapterManifest {
     return adapter.AdapterManifest{
-        ID: "com.nexus.example.batch-text-analysis",
+        ID: "com.neuron.example.batch-text-analysis",
         Name: "Batch Text Analysis",
         Version: "1.0.0",
         // ...
@@ -202,15 +202,15 @@ Built-in adapters (`System` trust level) implicitly have all permissions but are
 ## Adapter Lifecycle
 
 ```
-Register → Untrusted/Disabled
-    ↓ Admin review
-Trusted → Enabled + Permissions
-    ↓ Admin action
-Disabled → Cannot submit workloads
-    ↓ Admin action
-Trusted → Re-enabled
-    ↓ Admin action
-Revoked → Certificate revoked, workloads cancelled
+Register â†’ Untrusted/Disabled
+    â†“ Admin review
+Trusted â†’ Enabled + Permissions
+    â†“ Admin action
+Disabled â†’ Cannot submit workloads
+    â†“ Admin action
+Trusted â†’ Re-enabled
+    â†“ Admin action
+Revoked â†’ Certificate revoked, workloads cancelled
 ```
 
 ## Security Considerations

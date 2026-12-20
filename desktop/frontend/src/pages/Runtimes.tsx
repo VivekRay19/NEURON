@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   Loader2,
   CheckCircle,
@@ -229,7 +229,7 @@ export function Runtimes() {
   // Transform adapters to runtime info
   const transformAdaptersToRuntimes = (adapters: any[]): RuntimeInfo[] => {
     const runtimeMap: Record<string, Partial<RuntimeInfo>> = {
-      'com.nexus.blender': {
+      'com.neuron.blender': {
         name: 'Blender',
         icon: <Monitor className="w-6 h-6" />,
         color: 'text-orange-600 dark:text-orange-400',
@@ -246,7 +246,7 @@ export function Runtimes() {
           gpuCount: 1,
         },
       },
-      'com.nexus.ffmpeg': {
+      'com.neuron.ffmpeg': {
         name: 'FFmpeg',
         icon: <Film className="w-6 h-6" />,
         color: 'text-blue-600 dark:text-blue-400',
@@ -263,7 +263,7 @@ export function Runtimes() {
           gpuCount: 0,
         },
       },
-      'com.nexus.python': {
+      'com.neuron.python': {
         name: 'Python',
         icon: <Brain className="w-6 h-6" />,
         color: 'text-green-600 dark:text-green-400',
@@ -951,7 +951,7 @@ function getWorkloadConfigFields(runtimeId: string, workloadType: string): Array
   ]
 
   switch (runtimeId) {
-    case 'com.nexus.blender':
+    case 'com.neuron.blender':
       if (workloadType === 'blender_render') {
         return [
           ...commonFields,
@@ -968,7 +968,7 @@ function getWorkloadConfigFields(runtimeId: string, workloadType: string): Array
       }
       break
 
-    case 'com.nexus.ffmpeg':
+    case 'com.neuron.ffmpeg':
       if (workloadType === 'ffmpeg_transcode') {
         return [
           ...commonFields,
@@ -1011,7 +1011,7 @@ function getWorkloadConfigFields(runtimeId: string, workloadType: string): Array
       }
       break
 
-    case 'com.nexus.python':
+    case 'com.neuron.python':
       if (workloadType === 'python_script') {
         return [
           ...commonFields,

@@ -1,8 +1,8 @@
-# NEXUS Execution Isolation
+﻿# NEURON Execution Isolation
 
 ## Overview
 
-This document describes the execution isolation mechanisms in NEXUS for running workloads securely. M13 introduces a structured approach to isolating task execution based on trust levels and workload requirements.
+This document describes the execution isolation mechanisms in NEURON for running workloads securely. M13 introduces a structured approach to isolating task execution based on trust levels and workload requirements.
 
 ## Execution Models
 
@@ -23,27 +23,27 @@ Built-in workload handlers execute directly in the worker's Go process:
 - No resource limits beyond Go runtime
 - Highest performance, lowest overhead
 
-**Security Assumption:** Code is fully trusted (shipped with NEXUS or explicitly registered by admin).
+**Security Assumption:** Code is fully trusted (shipped with NEURON or explicitly registered by admin).
 
 ### 2. External Process Execution (Future/Controlled)
 
 For untrusted workloads requiring external binaries:
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│ Worker Agent (Go process)                                   │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │ Execution Manager                                      │  │
-│  │  • Validates executable against allowlist             │  │
-│  │  • Prepares isolated working directory                │  │
-│  │  • Sets up resource limits (cgroups/Job Objects)      │  │
-│  │  • Launches process with sanitized environment        │  │
-│  │  • Monitors resource usage                            │  │
-│  │  • Enforces timeout                                   │  │
-│  │  • Captures stdout/stderr with size limits            │  │
-│  │  • Terminates process tree on completion/cancellation │  │
-│  └───────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ Worker Agent (Go process)                                   â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚
+â”‚  â”‚ Execution Manager                                      â”‚  â”‚
+â”‚  â”‚  â€¢ Validates executable against allowlist             â”‚  â”‚
+â”‚  â”‚  â€¢ Prepares isolated working directory                â”‚  â”‚
+â”‚  â”‚  â€¢ Sets up resource limits (cgroups/Job Objects)      â”‚  â”‚
+â”‚  â”‚  â€¢ Launches process with sanitized environment        â”‚  â”‚
+â”‚  â”‚  â€¢ Monitors resource usage                            â”‚  â”‚
+â”‚  â”‚  â€¢ Enforces timeout                                   â”‚  â”‚
+â”‚  â”‚  â€¢ Captures stdout/stderr with size limits            â”‚  â”‚
+â”‚  â”‚  â€¢ Terminates process tree on completion/cancellation â”‚  â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ## Execution Policy
@@ -60,7 +60,7 @@ execution:
     - python3
     - node
   allowed_executable_dirs:
-    - /opt/nexus/bin
+    - /opt/neuron/bin
     - /usr/local/bin
   max_processes: 4
   default_timeout: 5m
@@ -133,14 +133,14 @@ func (j *WindowsJob) configureLimits() error {
 ### Limitations
 
 **Job Objects are NOT a full security sandbox.** They provide:
-- ✅ Process tree containment
-- ✅ Resource quotas (memory, CPU, process count)
-- ✅ Automatic cleanup on job close
-- ❌ No filesystem isolation
-- ❌ No network isolation
-- ❌ No syscall filtering
-- ❌ Vulnerable to kernel exploits
-- ❌ GUI processes can still interact with desktop (unless UI restrictions set)
+- âœ… Process tree containment
+- âœ… Resource quotas (memory, CPU, process count)
+- âœ… Automatic cleanup on job close
+- âŒ No filesystem isolation
+- âŒ No network isolation
+- âŒ No syscall filtering
+- âŒ Vulnerable to kernel exploits
+- âŒ GUI processes can still interact with desktop (unless UI restrictions set)
 
 **Do not rely on Job Objects for untrusted code execution.** They are a resource management tool, not a security boundary.
 
@@ -183,27 +183,27 @@ func (m *CgroupV2Manager) AttachProcess(cgroupPath string, pid int) error {
 
 ```
 1. Worker receives LeaseTask response
-   ↓
+   â†“
 2. Validate task type supported
-   ↓
+   â†“
 3. Resolve handler (in-process or external)
-   ↓
+   â†“
 4. Create execution context with timeout
-   ↓
+   â†“
 5. If external:
      a. Validate executable against policy
      b. Create isolated working directory
      c. Apply resource limits (Job Object/cgroup)
      c. Launch process with sanitized env
-   ↓
+   â†“
 6. Stream stdout/stderr with size limits
-   ↓
+   â†“
 7. Wait for completion or timeout
-   ↓
+   â†“
 8. On timeout: kill process tree
-   ↓
+   â†“
 9. Collect exit code, stdout, stderr
-   ↓
+   â†“
 10. SubmitResult to coordinator
 ```
 
@@ -236,7 +236,7 @@ func (m *CgroupV2Manager) AttachProcess(cgroupPath string, pid int) error {
 ```bash
 # Execution policy
 --exec-allowed-executables="blender,python3,node"
---exec-allowed-dirs="/opt/nexus/bin,/usr/local/bin"
+--exec-allowed-dirs="/opt/neuron/bin,/usr/local/bin"
 --exec-max-processes=4
 --exec-default-timeout=5m
 --exec-max-timeout=30m
@@ -261,8 +261,8 @@ func (m *CgroupV2Manager) AttachProcess(cgroupPath string, pid int) error {
 
 ```bash
 # Secure defaults - never set these in production
-NEXUS_EXEC_INSECURE_ALLOW_ALL=false  # DEV ONLY
-NEXUS_EXEC_DISABLE_LIMITS=false      # DEV ONLY
+neuron_EXEC_INSECURE_ALLOW_ALL=false  # DEV ONLY
+neuron_EXEC_DISABLE_LIMITS=false      # DEV ONLY
 ```
 
 ## Threat Model for Execution
@@ -344,13 +344,13 @@ func TestArchiveExtractionSafe(t *testing.T) {
 
 | Metric | Description |
 |--------|-------------|
-| `nexus_execution_duration_seconds` | Task execution time |
-| `nexus_execution_memory_bytes` | Peak memory usage |
-| `nexus_execution_cpu_seconds` | CPU time consumed |
-| `nexus_execution_total` | Total executions |
-| `nexus_execution_failed` | Failed executions |
-| `nexus_execution_timeout` | Timeout kills |
-| `nexus_execution_oom` | OOM kills |
+| `neuron_execution_duration_seconds` | Task execution time |
+| `neuron_execution_memory_bytes` | Peak memory usage |
+| `neuron_execution_cpu_seconds` | CPU time consumed |
+| `neuron_execution_total` | Total executions |
+| `neuron_execution_failed` | Failed executions |
+| `neuron_execution_timeout` | Timeout kills |
+| `neuron_execution_oom` | OOM kills |
 
 ### Audit Events
 
@@ -365,7 +365,7 @@ func TestArchiveExtractionSafe(t *testing.T) {
 ### For Administrators
 
 1. **Minimize allowlisted executables** - Only what's needed
-2. **Use dedicated directories** - `/opt/nexus/bin` not `/usr/bin`
+2. **Use dedicated directories** - `/opt/neuron/bin` not `/usr/bin`
 3. **Set conservative defaults** - Lower limits, increase as needed
 4. **Monitor resource usage** - Alert on OOM/timeout spikes
 5. **Audit executable changes** - Track allowlist modifications
@@ -394,11 +394,11 @@ func TestArchiveExtractionSafe(t *testing.T) {
 
 ```bash
 # Enable debug logging
-NEXUS_LOG_LEVEL=debug
+neuron_LOG_LEVEL=debug
 
 # Check job object/cgroup stats
 # Windows: Use Process Explorer
-# Linux: cat /sys/fs/cgroup/nexus/.../memory.current
+# Linux: cat /sys/fs/cgroup/neuron/.../memory.current
 ```
 
 ## Compliance Notes

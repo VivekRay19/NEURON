@@ -1,4 +1,4 @@
-package discovery
+﻿package discovery
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // WorkloadMetadata describes a workload's identity and requirements
@@ -1496,3 +1496,4 @@ func getTime(m map[string]any, key string) time.Time {
 	}
 	return time.Time{}
 }
+

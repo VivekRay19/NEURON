@@ -1,7 +1,7 @@
-# NEXUS Physical Multi-Machine Test Checklist
+﻿# NEURON Physical Multi-Machine Test Checklist
 
 ## Overview
-This checklist is for validating NEXUS cluster functionality across multiple physical Windows machines on a LAN. All tests should be performed with actual hardware (not VMs) to validate real-world network conditions.
+This checklist is for validating NEURON Cluster functionality across multiple physical Windows machines on a LAN. All tests should be performed with actual hardware (not VMs) to validate real-world network conditions.
 
 ## Prerequisites
 
@@ -12,10 +12,10 @@ This checklist is for validating NEXUS cluster functionality across multiple phy
 - [ ] Windows 10/11, 8GB+ RAM, 4+ cores each
 
 ### Software
-- [ ] `nexus-desktop.exe` copied to all machines
+- [ ] `neuron-desktop.exe` copied to all machines
 - [ ] PowerShell 5.1+ (built-in) or PowerShell 7+
 - [ ] Administrator rights (for firewall)
-- [ ] Same `NEXUS_AUTH_TOKEN` on all machines
+- [ ] Same `neuron_AUTH_TOKEN` on all machines
 
 ### Network
 - [ ] All machines on same subnet (e.g., 192.168.1.x)
@@ -43,8 +43,8 @@ For each test:
 **Objective**: Basic cluster formation with single worker
 
 **Setup**:
-- Coordinator: Laptop 1 (starts nexus-desktop.exe)
-- Worker: Laptop 2 (starts nexus-worker.exe)
+- Coordinator: Laptop 1 (starts neuron-desktop.exe)
+- Worker: Laptop 2 (starts neuron-worker.exe)
 
 **Steps**:
 1. Start coordinator on Laptop 1
@@ -58,7 +58,7 @@ For each test:
 - [ ] Worker appears "Online" in dashboard within 10s
 - [ ] Job submits successfully
 - [ ] Tasks distribute to worker
-- [ ] Job completes with Pi ≈ 3.14159
+- [ ] Job completes with Pi â‰ˆ 3.14159
 - [ ] Dashboard shows real-time progress
 
 **Timing**: ~2 minutes
@@ -130,14 +130,14 @@ For each test:
 1. Start cluster, submit long job (60M Monte Carlo samples)
 2. Wait for tasks to begin distributing
 3. **Disconnect Wi-Fi** on one worker (Airplane mode or disconnect Wi-Fi)
-5. Wait 30 seconds (suspect → offline transition)
+5. Wait 30 seconds (suspect â†’ offline transition)
 6. Observe: Tasks requeued, other workers continue
 6. **Reconnect Wi-Fi** on worker
 7. Observe: Worker reconnects, "Online" in dashboard, resumes tasks
 8. Verify job completes correctly
 
 **Expected**:
-- [ ] Worker shows "Suspect" → "Offline" in dashboard
+- [ ] Worker shows "Suspect" â†’ "Offline" in dashboard
 - [ ] Leased tasks requeued to available workers
 - [ ] Worker reconnects automatically on Wi-Fi restore
 - [ ] Worker shows "Online" in dashboard
@@ -158,7 +158,7 @@ For each test:
 **Steps**:
 1. Submit Monte Carlo job (20M samples, 4M/task = 5 tasks)
 2. Wait for worker to start processing a task
-3. **Kill worker process** (Task Manager → End Task)
+3. **Kill worker process** (Task Manager â†’ End Task)
 4. Observe: Task lease expires, task requeued
 5. **Restart worker** with same ID
 7. Verify: Task resumes/completes, job finishes
@@ -326,25 +326,25 @@ For each test:
 
 ### SEC-01: mTLS Enrollment
 - [ ] Coordinator starts with TLS/mTLS
-- [ ] Dashboard: Security → Create Pairing Code
+- [ ] Dashboard: Security â†’ Create Pairing Code
 - [ ] Worker enrolls with pairing code
 - [ ] Certificate issued, worker connects via mTLS
 - [ ] Dashboard shows "Verified" certificate status
 
 ### SEC-02: Invalid Certificate Rejection
-- [ ] Worker with expired cert → rejected
-- [ ] Worker with revoked cert → rejected
-- [ ] Worker with wrong CA → rejected
+- [ ] Worker with expired cert â†’ rejected
+- [ ] Worker with revoked cert â†’ rejected
+- [ ] Worker with wrong CA â†’ rejected
 
 ### SEC-03: Dashboard RBAC
-- [ ] Admin login → full access
-- [ ] Operator login → workload access only
-- [ ] Viewer login → read-only
-- [ ] Unauthenticated → redirected to login
+- [ ] Admin login â†’ full access
+- [ ] Operator login â†’ workload access only
+- [ ] Viewer login â†’ read-only
+- [ ] Unauthenticated â†’ redirected to login
 
 ### SEC-04: Adapter Trust
-- [ ] New adapter → Untrusted by default
-- [ ] Admin sets to Trusted → can submit workloads
+- [ ] New adapter â†’ Untrusted by default
+- [ ] Admin sets to Trusted â†’ can submit workloads
 - [ ] Permissions enforced at submission/execution
 
 ### SEC-05: Audit Logging
@@ -404,11 +404,11 @@ Run via: `cd tests/benchmarks && go test -bench=. -benchmem -count=1`
 **Test Engineer**: _________________________  
 **Date**: _________________________  
 **Environment**: _________________________  
-**NEXUS Version**: 0.14.0  
+**NEURON Version**: 0.14.0  
 **Git Commit**: `3ed12d4`  
 
 **Overall Result**: [ ] PASS - Ready for Release  [ ] FAIL - Blockers Exist
 
 ---
 
-*Checklist Version: 1.0 | M15 LAN Validation | NEXUS Distributed Computing Platform*
+*Checklist Version: 1.0 | M15 LAN Validation | NEURON Distributed Computing Platform*

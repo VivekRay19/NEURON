@@ -1,4 +1,4 @@
-# NEXUS Workload Architecture
+﻿# NEURON Workload Architecture
 
 ## Overview
 
@@ -11,40 +11,40 @@ This document describes the workload execution model, task definitions, applicat
 ### Core Concepts
 
 ```
-┌─────────────┐     gRPC      ┌─────────────┐
-│ Coordinator │◄─────────────►│   Worker    │
-│  (Server)   │   LeaseTask   │  (Agent)    │
-│             │  SubmitResult │             │
-│             │  Heartbeat    │             │
-└──────▲──────┘               └──────▲──────┘
-       │                            │
-       │ HTTP/WS                    │
-       │                            │
-       ▼                            ▼
-┌─────────────┐               ┌─────────────┐
-│  Dashboard  │               │  Compute    │
-│  (Browser)  │               │  Handlers   │
-└─────────────┘               └─────────────┘
-       │                            │
-       ▼                            ▼
-┌─────────────────────────────────────────┐
-│           SQLite Database               │
-│  (Jobs, Tasks, Leases, Workers, Logs)   │
-└─────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     gRPC      â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ Coordinator â”‚â—„â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â–ºâ”‚   Worker    â”‚
+â”‚  (Server)   â”‚   LeaseTask   â”‚  (Agent)    â”‚
+â”‚             â”‚  SubmitResult â”‚             â”‚
+â”‚             â”‚  Heartbeat    â”‚             â”‚
+â””â”€â”€â”€â”€â”€â”€â–²â”€â”€â”€â”€â”€â”€â”˜               â””â”€â”€â”€â”€â”€â”€â–²â”€â”€â”€â”€â”€â”€â”˜
+       â”‚                            â”‚
+       â”‚ HTTP/WS                    â”‚
+       â”‚                            â”‚
+       â–¼                            â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”               â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚  Dashboard  â”‚               â”‚  Compute    â”‚
+â”‚  (Browser)  â”‚               â”‚  Handlers   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜               â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+       â”‚                            â”‚
+       â–¼                            â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚           SQLite Database               â”‚
+â”‚  (Jobs, Tasks, Leases, Workers, Logs)   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### Task Lifecycle
 
 ```
 CREATE
-  │
-  ▼
-QUEUED ──(first lease)──► RUNNING ──(all tasks terminal)──► COMPLETED/FAILED
-  │                           │
-  │                    (cancel) │
-  └───────────────► CANCELLED   │
-        (releases leases)       │
-                                ▼
+  â”‚
+  â–¼
+QUEUED â”€â”€(first lease)â”€â”€â–º RUNNING â”€â”€(all tasks terminal)â”€â”€â–º COMPLETED/FAILED
+  â”‚                           â”‚
+  â”‚                    (cancel) â”‚
+  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â–º CANCELLED   â”‚
+        (releases leases)       â”‚
+                                â–¼
                           (partial failure)
 ```
 
@@ -123,7 +123,7 @@ message MandelbrotPayload {
 
 ### Interface (Implemented M12)
 
-The public SDK lives in `pkg/adapter` and is importable outside the NEXUS
+The public SDK lives in `pkg/adapter` and is importable outside the neuron
 repository.
 
 ```go
@@ -284,29 +284,29 @@ func IsCompatible(task Task, worker WorkerCapabilities) bool {
 
 ```
 1. Worker calls LeaseTask()
-   │
+   â”‚
 2. Coordinator selects task (scheduler)
-   │
+   â”‚
 3. Coordinator creates Lease, returns Task + LeaseID
-   │
+   â”‚
 4. Worker receives Task + Payload
-   │
+   â”‚
 5. Worker looks up handler in registry
-   │
+   â”‚
 6. If CheckpointableTaskHandler && checkpoint exists:
       ExecuteWithCheckpoint(ctx, payload, checkpoint, reporter)
-      │
+      â”‚
    Else:
       Execute(ctx, payload)
-      │
+      â”‚
 7. Handler runs computation with cancellation support
-   │
+   â”‚
 8. On checkpoint (if supported):
       reporter(checkpointData) -> SaveCheckpoint RPC
-      │
+      â”‚
 9. On completion:
       SubmitResult RPC with result + execution time
-      │
+      â”‚
 10. On failure:
       ReportTaskFailure RPC with error + retryable flag
 ```
@@ -412,16 +412,16 @@ type CheckpointReporter func(checkpointData []byte) error
 
 ```
 Worker                          Coordinator
-  │                                  │
-  ├── SaveCheckpoint(seq=5, data) ──►│
-  │                                  ├── Validate lease ownership
-  │                                  ├── Validate seq > stored seq
-  │                                  ├── Validate size ≤ 1MB
-  │                                  ├── Persist to task.checkpoint_data
-  │                                  ├── task.checkpoint_sequence = 5
-  │                                  ├── task.checkpoint_updated_at = now
-  │                                  ◄── Accepted
-  │                                  │
+  â”‚                                  â”‚
+  â”œâ”€â”€ SaveCheckpoint(seq=5, data) â”€â”€â–ºâ”‚
+  â”‚                                  â”œâ”€â”€ Validate lease ownership
+  â”‚                                  â”œâ”€â”€ Validate seq > stored seq
+  â”‚                                  â”œâ”€â”€ Validate size â‰¤ 1MB
+  â”‚                                  â”œâ”€â”€ Persist to task.checkpoint_data
+  â”‚                                  â”œâ”€â”€ task.checkpoint_sequence = 5
+  â”‚                                  â”œâ”€â”€ task.checkpoint_updated_at = now
+  â”‚                                  â—„â”€â”€ Accepted
+  â”‚                                  â”‚
 ```
 
 ### Resume on Reassignment
@@ -483,8 +483,8 @@ CREATE TABLE job_artifacts (
 
 ### Access
 
-- `GET /api/jobs/{job_id}/artifacts/{name}` — download artifact
-- `GET /api/jobs/{job_id}/artifacts` — list artifacts
+- `GET /api/jobs/{job_id}/artifacts/{name}` â€” download artifact
+- `GET /api/jobs/{job_id}/artifacts` â€” list artifacts
 
 ---
 
@@ -504,7 +504,7 @@ See [ADAPTER_DEVELOPMENT.md](ADAPTER_DEVELOPMENT.md) for the complete guide.
 
 #### Built-in workload (legacy path)
 
-1. **Define Protobuf messages** in `api/nexus/v1/cluster.proto`
+1. **Define Protobuf messages** in `api/neuron/v1/cluster.proto`
 2. **Regenerate gRPC code**: `protoc ...`
 3. **Implement `TaskHandler`** in `internal/compute/<name>/`
 4. **Register handler** in `cmd/worker/main.go`
@@ -531,7 +531,7 @@ func (h *MyHandler) ExecuteWithCheckpoint(ctx context.Context, payload []byte, c
 ### Payload Size
 
 - Keep task payloads small (< 100 KB ideal)
-- Large inputs → external asset references (planned)
+- Large inputs â†’ external asset references (planned)
 - Use Protobuf for efficient serialization
 
 ### Checkpoint Frequency
@@ -560,7 +560,7 @@ func (h *MyHandler) ExecuteWithCheckpoint(ctx context.Context, payload []byte, c
 
 ### Integration Tests
 
-- End-to-end job submission → completion
+- End-to-end job submission â†’ completion
 - Worker crash recovery with checkpoint resume
 - Coordinator restart recovery
 - Concurrent jobs with fair-share scheduling

@@ -1,4 +1,4 @@
-package distribution
+﻿package distribution
 
 import (
 	"context"
@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
 	"github.com/rs/zerolog/log"
 )
 
@@ -458,3 +458,4 @@ func joinReasons(reasons []string) string {
 	}
 	return result
 }
+

@@ -1,20 +1,20 @@
-package batchtext
+﻿package batchtext
 
 import (
 	"time"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // Manifest returns the adapter manifest for the batch text analysis adapter.
 func Manifest() adapter.AdapterManifest {
 	return adapter.AdapterManifest{
-		ID:            "com.nexus.example.batch-text-analysis",
+		ID:            "com.neuron.example.batch-text-analysis",
 		Name:          "Batch Text Analysis",
 		Version:       "1.0.0",
 		APIVersion:    adapter.AdapterAPIVersion,
 		Description:   "Analyzes text files in batch, computing word counts, character frequencies, and basic statistics across multiple files.",
-		Publisher:     "NEXUS Team",
+		Publisher:     "NEURON Team",
 		SupportedOS:   []string{"windows", "linux", "darwin"},
 		SupportedArch: []string{"amd64", "arm64"},
 		SupportedApplications: []adapter.ApplicationIdentity{
@@ -53,3 +53,5 @@ func Manifest() adapter.AdapterManifest {
 		UpdatedAt:             time.Now(),
 	}
 }
+
+

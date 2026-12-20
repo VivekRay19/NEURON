@@ -1,4 +1,4 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"bytes"
@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/dashboard"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/dashboard"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/internal/storage"
 )
 
 // newDashboardTestServer starts a coordinator plus the dashboard HTTP handler
@@ -486,3 +486,4 @@ func readBody(t *testing.T, resp *http.Response) string {
 	}
 	return buf.String()
 }
+

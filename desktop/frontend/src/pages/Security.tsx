@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   Shield,
   Key,
@@ -48,9 +48,9 @@ export function Security() {
           { worker_id: 'worker-2', status: 'OFFLINE', cert_verified: false },
         ],
         adapters: [
-          { id: 'com.nexus.example.batch-text-analysis', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'read_input_assets', 'remote_execution'] },
-          { id: 'com.nexus.builtin.monte-carlo-pi', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'remote_execution'] },
-          { id: 'com.nexus.builtin.mandelbrot', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'remote_execution'] },
+          { id: 'com.neuron.example.batch-text-analysis', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'read_input_assets', 'remote_execution'] },
+          { id: 'com.neuron.builtin.monte-carlo-pi', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'remote_execution'] },
+          { id: 'com.neuron.builtin.mandelbrot', version: '1.0.0', trusted: true, permissions: ['submit_workloads', 'remote_execution'] },
         ],
         audit_enabled: true,
       }
@@ -60,7 +60,7 @@ export function Security() {
       const mockAuditEvents = [
         { event_id: 'evt-1', timestamp: Date.now() - 3600000, actor: 'admin', actor_type: 'admin', action: 'login', target: 'dashboard', success: true, source_ip: '127.0.0.1' },
         { event_id: 'evt-2', timestamp: Date.now() - 7200000, actor: 'worker-1', actor_type: 'worker', action: 'worker_enroll', target: 'cluster:main', success: true, source_ip: '192.168.1.10' },
-        { event_id: 'evt-3', timestamp: Date.now() - 10800000, actor: 'admin', actor_type: 'admin', action: 'adapter_trust_change', target: 'adapter:com.nexus.example.batch-text-analysis', success: true, reason: 'Enabled adapter' },
+        { event_id: 'evt-3', timestamp: Date.now() - 10800000, actor: 'admin', actor_type: 'admin', action: 'adapter_trust_change', target: 'adapter:com.neuron.example.batch-text-analysis', success: true, reason: 'Enabled adapter' },
         { event_id: 'evt-4', timestamp: Date.now() - 14400000, actor: 'unknown', actor_type: 'worker', action: 'tls_auth_fail', target: 'coordinator', success: false, reason: 'Certificate expired', source_ip: '192.168.1.50' },
       ]
       setAuditEvents(mockAuditEvents)
@@ -219,7 +219,7 @@ export function Security() {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-surface-500">Issuer</span>
-                        <span className="font-mono text-sm">CN=NEXUS Local CA</span>
+                        <span className="font-mono text-sm">CN=NEURON Local CA</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-surface-500">SANs</span>
@@ -240,7 +240,7 @@ export function Security() {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-surface-500">Subject</span>
-                        <span className="font-mono text-sm">CN=NEXUS Local CA</span>
+                        <span className="font-mono text-sm">CN=NEURON Local CA</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-surface-500">Key Size</span>

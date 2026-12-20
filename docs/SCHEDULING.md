@@ -1,8 +1,8 @@
-# NEXUS Scheduling System
+﻿# NEURON Scheduling System
 
 ## Overview
 
-NEXUS implements a sophisticated scheduling system that supports multiple policies for distributing computational tasks across worker nodes. The scheduler operates on a **worker-pull** model: workers request tasks via `LeaseTask`, and the coordinator selects the most appropriate task based on the configured scheduling policy.
+NEURON implements a sophisticated scheduling system that supports multiple policies for distributing computational tasks across worker nodes. The scheduler operates on a **worker-pull** model: workers request tasks via `LeaseTask`, and the coordinator selects the most appropriate task based on the configured scheduling policy.
 
 ## Scheduling Policies
 
@@ -81,7 +81,7 @@ Factors (weights in parentheses):
 
 - **Hard eligibility** (worker rejected if):
   - Not ONLINE
-  - No available capacity (slots - reservations ≤ 0)
+  - No available capacity (slots - reservations â‰¤ 0)
   - Stale heartbeat (> WorkerHeartbeatStale)
   - CPU utilization > MaxWorkerCPUUtil (when telemetry available)
   - Memory utilization > MaxWorkerMemoryUtil (when telemetry available)
@@ -98,7 +98,7 @@ To prevent over-assignment, the coordinator uses a **lease-specific reservation*
 
 1. **Anonymous Reservation**: When worker requests task, reserve 1 slot anonymously
 2. **Lease Creation**: Create lease with unique LeaseID
-3. **Convert Reservation**: Convert anonymous → lease-specific reservation
+3. **Convert Reservation**: Convert anonymous â†’ lease-specific reservation
 4. **On Completion/Failure/Cancellation**: Release lease-specific reservation
 5. **On Heartbeat**: Reconcile reservations with worker-reported active leases
 
@@ -211,8 +211,8 @@ These survive coordinator restarts and are reloaded on startup.
 
 Key test scenarios in `tests/unit/scheduler_fairshare_test.go`:
 
-- `TestFairShareSchedulingEqualWeights`: Two jobs, weight 1 each → ~equal distribution
-- `TestFairShareSchedulingWeightedWeights`: Jobs weight 1, 1, 2 → weight-2 job gets ~2x tasks
+- `TestFairShareSchedulingEqualWeights`: Two jobs, weight 1 each â†’ ~equal distribution
+- `TestFairShareSchedulingWeightedWeights`: Jobs weight 1, 1, 2 â†’ weight-2 job gets ~2x tasks
 - `TestPriorityAging`: Low-priority job ages up over time
 - `TestPriorityCapAtTen`: Priority caps at 10
 - `TestFairShareVirtualRuntimeUpdates`: VR increases on each schedule

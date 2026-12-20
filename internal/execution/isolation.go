@@ -435,7 +435,7 @@ func (e *Executor) createWorkingDir() (string, error) {
 	if base == "" {
 		base = os.TempDir()
 	}
-	return os.MkdirTemp(base, "nexus-exec-*")
+	return os.MkdirTemp(base, "neuron-exec-*")
 }
 
 // prepareEnvironment builds the environment for the subprocess.

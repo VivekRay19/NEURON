@@ -1,4 +1,4 @@
-package blender
+﻿package blender
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // BlenderAdapter implements the ApplicationAdapter interface for Blender rendering.
@@ -940,3 +940,4 @@ func toString(value any) string {
 		return fmt.Sprintf("%v", value)
 	}
 }
+

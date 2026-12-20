@@ -1,4 +1,4 @@
-module github.com/nexus
+module github.com/VivekRay19/NEURON
 
 go 1.26.0
 

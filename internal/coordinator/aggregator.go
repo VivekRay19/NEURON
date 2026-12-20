@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"database/sql"
@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/compute/pi"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/compute/pi"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/protobuf/proto"
 )
@@ -666,3 +666,5 @@ func (a *Aggregator) CancelJob(jobID string) error {
 	log.Info().Str("job_id", jobID).Msg("Job cancelled")
 	return nil
 }
+
+

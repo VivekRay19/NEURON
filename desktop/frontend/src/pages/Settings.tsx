@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   Settings as SettingsIcon,
   Loader2,
@@ -100,7 +100,7 @@ export function Settings() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-surface-900 dark:text-white">Settings</h1>
-          <p className="text-surface-500 mt-1">Configure NEXUS desktop application</p>
+          <p className="text-surface-500 mt-1">Configure NEURON desktop application</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -175,7 +175,7 @@ export function Settings() {
                 </div>
                 <div>
                   <label className="label">Default Data Directory</label>
-                  <input type="text" className="input" value="~/.config/nexus" readOnly />
+                  <input type="text" className="input" value="~/.config/neuron" readOnly />
                   <p className="text-sm text-surface-500 mt-1">Data directory cannot be changed after first run</p>
                 </div>
                 <div className="flex items-center justify-between">
@@ -545,7 +545,7 @@ export function Settings() {
                 </div>
                 <div className="flex items-center justify-between p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
                   <div>
-                    <p className="font-medium text-red-800 dark:text-red-200">Uninstall NEXUS</p>
+                    <p className="font-medium text-red-800 dark:text-red-200">Uninstall NEURON</p>
                     <p className="text-sm text-red-700 dark:text-red-300">Remove the application and all data from this computer.</p>
                   </div>
                   <button className="btn-danger">Uninstall</button>

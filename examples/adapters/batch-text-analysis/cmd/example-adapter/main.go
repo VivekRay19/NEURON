@@ -1,4 +1,4 @@
-// Command example-adapter demonstrates the NEXUS adapter SDK using the batch
+﻿// Command example-adapter demonstrates the NEXUS adapter SDK using the batch
 // text analysis adapter.
 //
 // Plan mode (default) plans a workload locally and prints the plan as JSON:
@@ -24,8 +24,8 @@ import (
 	"strings"
 	"time"
 
-	batchtext "github.com/nexus/examples/adapters/batch-text-analysis"
-	"github.com/nexus/pkg/adapter"
+	batchtext "github.com/VivekRay19/NEURON/examples/adapters/batch-text-analysis"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 func main() {
@@ -171,3 +171,4 @@ func fatalf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "error: "+format+"\n", args...)
 	os.Exit(1)
 }
+

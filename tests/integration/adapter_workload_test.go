@@ -1,4 +1,4 @@
-package integration_test
+﻿package integration_test
 
 import (
 	"bytes"
@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	batchtext "github.com/nexus/examples/adapters/batch-text-analysis"
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/dashboard"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/internal/storage"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	batchtext "github.com/VivekRay19/NEURON/examples/adapters/batch-text-analysis"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/dashboard"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/internal/storage"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // authenticateTestUser authenticates as admin and returns an HTTP client with a cookie jar and CSRF token.
@@ -157,11 +157,11 @@ func TestAdapterWorkloadEndToEnd(t *testing.T) {
 	if err := json.NewDecoder(adaptersResponse.Body).Decode(&adapters); err != nil {
 		t.Fatalf("decode adapters: %v", err)
 	}
-	if len(adapters) != 1 || adapters[0]["id"] != "com.nexus.example.batch-text-analysis" {
+	if len(adapters) != 1 || adapters[0]["id"] != "com.neuron.example.batch-text-analysis" {
 		t.Fatalf("unexpected adapters response: %+v", adapters)
 	}
 
-	adapterID := "com.nexus.example.batch-text-analysis"
+	adapterID := "com.neuron.example.batch-text-analysis"
 	detailResponse, err := http.Get(server.URL + "/api/adapters/" + adapterID)
 	if err != nil {
 		t.Fatalf("adapter detail: %v", err)
@@ -417,3 +417,6 @@ func writeTextFile(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+
+

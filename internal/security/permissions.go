@@ -120,7 +120,7 @@ const (
 	// Can submit workloads with granted permissions.
 	TrustLevelTrusted AdapterTrustLevel = "trusted"
 
-	// TrustLevelSystem - Built-in adapter that ships with NEXUS.
+	// TrustLevelSystem - Built-in adapter that ships with NEURON.
 	// Has full permissions but still subject to enforcement.
 	TrustLevelSystem AdapterTrustLevel = "system"
 )

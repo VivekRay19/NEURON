@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   Server,
   Globe,
@@ -36,7 +36,7 @@ export function Cluster() {
         coordinator_address: '127.0.0.1:50051',
         grpc_port: 50051,
         http_port: 8080,
-        database_path: './data/nexus.db',
+        database_path: './data/neuron.db',
         security_status: 'secure',
         tls_enabled: true,
         mtls_enabled: true,
@@ -177,7 +177,7 @@ export function Cluster() {
               </div>
               <div>
                 <label className="label">Database Path</label>
-                <input type="text" className="input" value={status?.database_path || './data/nexus.db'} readOnly />
+                <input type="text" className="input" value={status?.database_path || './data/neuron.db'} readOnly />
               </div>
               <div>
                 <label className="label">Security Status</label>
@@ -237,7 +237,7 @@ export function Cluster() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-surface-500">Subject</span>
-                    <span className="font-mono text-sm">CN=NEXUS Local CA</span>
+                    <span className="font-mono text-sm">CN=NEURON Local CA</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-surface-500">Key Size</span>

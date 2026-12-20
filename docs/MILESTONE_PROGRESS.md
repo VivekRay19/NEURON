@@ -1,4 +1,4 @@
-﻿# NEXUS Milestone Progress Tracking
+﻿# NEURON Milestone Progress Tracking
 
 **Last Updated**: December 20, 2026  
 **Current Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution [IN PROGRESS]  
@@ -200,7 +200,7 @@
 - `internal/coordinator/scheduler.go`: `LeaseTask()` includes checkpoint data in response
 - `internal/coordinator/config.go`: Fault tolerance config options
 - `internal/storage/sqlite.go`: Checkpoint column migrations
-- `api/nexus/v1/cluster.proto`: `LeaseRenewal`, `HeartbeatResponse.renewed_leases`, `SaveCheckpoint` RPC, `LeaseTaskResponse.checkpoint_data/sequence`
+- `api/neuron/v1/cluster.proto`: `LeaseRenewal`, `HeartbeatResponse.renewed_leases`, `SaveCheckpoint` RPC, `LeaseTaskResponse.checkpoint_data/sequence`
 - `internal/compute/registry.go`: `CheckpointableTaskHandler`, `CheckpointReporter`
 - `internal/compute/pi/pi.go`: `ExecuteWithCheckpoint()` with deterministic RNG replay
 - `internal/worker/agent.go`: `ActiveTask` checkpoint fields; `saveCheckpoint()`; executes checkpointable handlers
@@ -367,7 +367,7 @@
 - **Backend Integration**: 30+ Wails-bound methods (coordinator, workers, jobs, adapters, security, activity)
 - **NSIS Installer**: Configured with per-machine install, shortcuts, WebView2 bootstrapper
 - **Configuration**: Persistent config via `desktop.LoadConfig()` with environment variable overrides
-- **Single Instance Lock**: PID-based lock file in `%APPDATA%\NEXUS`
+- **Single Instance Lock**: PID-based lock file in `%APPDATA%\neuron`
 - **Background Tasks**: 30-second ticker for tray status, updates, periodic state updates
 
 **Honest Limitations:**
@@ -398,7 +398,7 @@ wails build -platform windows -clean
 
 ### Delivered:
 - **Network Discovery Enhancement**: Multi-interface mDNS/DNS-SD with `SetPreferredInterfaces()`, duplicate filtering in `handleServiceEntry()`, explicit interface selection for announcement/discovery
-- **LAN Test Automation**: `scripts/lan-test.ps1` - full build pipeline (coordinator, worker, nexusctl, frontend, Wails), configurable workers (1-3), workload types, sample counts, PowerShell commands for Windows compatibility
+- **LAN Test Automation**: `scripts/lan-test.ps1` - full build pipeline (coordinator, worker, neuronctl, frontend, Wails), configurable workers (1-3), workload types, sample counts, PowerShell commands for Windows compatibility
 - **Workload Validation**: End-to-end verification of Monte Carlo Pi (30M samples, 30 tasks, 3 workers), Mandelbrot (800x600, 16 tiles), Batch Text Analysis - all verified via integration tests
 - **Scheduler Validation**: Fair-share, priority aging, resource-aware matching, lease-specific reservations - verified via existing M9 test suite (6 tests)
 - **Fault Tolerance Hardening**: Worker crash recovery, lease expiry/requeue, coordinator restart recovery, fencing tokens - verified via existing M10 test suite
@@ -465,7 +465,7 @@ wails build -platform windows -clean
 
 ### Delivered:
 - **Compatibility Engine** (`internal/discovery/compatibility.go`): Validates adapter capabilities, version compatibility (SemVer), trust/permissions, resource requirements, security/isolation, and runtime (OS/arch/container) compatibility with detailed requirement checks and confidence scoring
-- **Worker Capability Reporting** (extended `api/nexus/v1/cluster.proto`, `internal/coordinator/registry.go`, `internal/coordinator/worker_capability.go`): Workers report actual CPU cores, memory (bytes), disk (bytes), GPU info (VRAM, compute capability, driver/CUDA versions), OS, architecture, supported workload types, and adapter capabilities during registration and heartbeats
+- **Worker Capability Reporting** (extended `api/neuron/v1/cluster.proto`, `internal/coordinator/registry.go`, `internal/coordinator/worker_capability.go`): Workers report actual CPU cores, memory (bytes), disk (bytes), GPU info (VRAM, compute capability, driver/CUDA versions), OS, architecture, supported workload types, and adapter capabilities during registration and heartbeats
 - **Real Worker Data Integration** (`internal/coordinator/worker_capability.go`): Replaced hardcoded defaults (8GB RAM, 100GB disk, Windows/AMD64) with actual worker-reported data; updated `FilterCompatibleWorkers`, `GetClusterCapacity`, `GetCompatibleWorkers` to use real capabilities
 - **Decomposition Engine** (`internal/discovery/decomposition.go`): 10 decomposition strategies (batch_processing, data_parallel, tile_based_rendering, frame_based_rendering, chunk_based, monte_carlo, map_reduce, pipeline, model_parallel, pipeline_parallel) with task generation, partitioning schemes (by_file, by_chunk, by_tile, by_frame, by_sample), and aggregation schemes (merge, reduce, concat, composite)
 - **Benefit Estimator** (`internal/discovery/estimator.go`): Comprehensive offloading benefit estimation with local/distributed execution time, overhead breakdown (communication, scheduling, serialization), speedup projections with uncertainty, break-even analysis (task count, data size), resource savings (CPU, memory, GPU), cost estimation, and confidence factors
@@ -514,7 +514,7 @@ wails build -platform windows -clean
 
 ### Honest Limitations:
 
-- Manual mode is advisory: NEXUS records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
+- Manual mode is advisory: NEURON records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
 - Actual offload execution depends on adapters; M18 provides policy/scheduling foundation; M19 adds native Blender/FFmpeg/Python integrations
 - Periodic network measurements derive conservative values from worker-reported load with jitter; real RTT/throughput probes pending
 - GPU utilization not sampled; reported as unavailable (-1) rather than inferred
@@ -538,13 +538,13 @@ wails build -platform windows -clean
 ### Completed Tasks (19.1-19.4):
 
 **Task 19.1: Runtime Capability Advertisement** ✅ COMPLETE
-- Runtime capability protobuf definitions (`api/nexus/v1/cluster.proto`)
+- Runtime capability protobuf definitions (`api/neuron/v1/cluster.proto`)
 - Worker registration and heartbeat with runtime capabilities
 - Coordinator worker registry stores runtime capabilities
 - Go worker advertises "go" runtime with supported task types
 
 **Task 19.2: Portable TaskSpec and Adapter Contracts** ✅ COMPLETE
-- Portable TaskSpec protobuf definitions (`api/nexus/v1/workload.proto`)
+- Portable TaskSpec protobuf definitions (`api/neuron/v1/workload.proto`)
 - Go types in `pkg/adapter/workload.go` with validation
 - PortableTaskSpec, PortableWorkloadPlan, ExecutionRequirements, RuntimePreferences
 - Protobuf conversion functions (ToProto/FromProto)
@@ -837,18 +837,18 @@ $token = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum
 
 # 2. On Coordinator (Laptop 1) - get LAN IP first
 ipconfig | Select-String "IPv4"
-$env:NEXUS_AUTH_TOKEN = "your-token"
-.\scripts\start-coordinator.ps1 -AuthToken $env:NEXUS_AUTH_TOKEN
+$env:neuron_AUTH_TOKEN = "your-token"
+.\scripts\start-coordinator.ps1 -AuthToken $env:neuron_AUTH_TOKEN
 
 # 3. On Workers (Laptops 2-4)
-$env:NEXUS_AUTH_TOKEN = "your-token"
-.\scripts\start-worker.ps1 -WorkerId "worker-1" -CoordinatorAddress "192.168.1.10:50051" -AuthToken $env:NEXUS_AUTH_TOKEN
+$env:neuron_AUTH_TOKEN = "your-token"
+.\scripts\start-worker.ps1 -WorkerId "worker-1" -CoordinatorAddress "192.168.1.10:50051" -AuthToken $env:neuron_AUTH_TOKEN
 
 # 4. Open dashboard on coordinator laptop
 # http://localhost:8080
 
 # 5. Firewall (Coordinator Only - Run as Administrator)
-New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet
 ```
 
 ---
@@ -924,7 +924,7 @@ New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Pr
 **Task 23.1: Language Evaluation Matrix** ✅ COMPLETE
 - Comprehensive assessment of Go, Rust, Python, C/C++, TypeScript, WebAssembly
 - Numerical suitability matrix with documented scoring method
-- Language responsibility allocation for NEXUS components
+- Language responsibility allocation for NEURON components
 - Qualitative engineering judgments separated from measured benchmarks
 - **Files**: `docs/architecture/M23_LANGUAGE_EVALUATION.md`
 
@@ -1211,5 +1211,6 @@ New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Pr
 ---
 
 *This document is updated automatically as milestones are completed.*
+
 
 

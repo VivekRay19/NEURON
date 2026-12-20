@@ -1,4 +1,4 @@
-# Milestone 5 Source Code Audit
+﻿# Milestone 5 Source Code Audit
 
 **Date**: December 2026  
 **Auditor**: Senior Distributed Systems Engineer
@@ -8,56 +8,56 @@
 ## 1. Existing Implemented Components
 
 ### Coordinator (`cmd/coordinator`, `internal/coordinator`)
-- ✅ gRPC server on configurable address (default 0.0.0.0:50051)
-- ✅ HTTP dashboard API on configurable address (default 0.0.0.0:8080)
-- ✅ Worker registration with auth token validation
-- ✅ Worker heartbeat processing
-- ✅ Lease-based task scheduling (worker-pull model)
-- ✅ Lease management with expiration/recovery
-- ✅ Task queue with FIFO ordering
-- ✅ SQLite persistence (modernc.org/sqlite)
-- ✅ Job creation and task generation
-- ✅ Result aggregation (Monte Carlo Pi)
-- ✅ Coordinator restart recovery
-- ✅ Graceful shutdown
+- âœ… gRPC server on configurable address (default 0.0.0.0:50051)
+- âœ… HTTP dashboard API on configurable address (default 0.0.0.0:8080)
+- âœ… Worker registration with auth token validation
+- âœ… Worker heartbeat processing
+- âœ… Lease-based task scheduling (worker-pull model)
+- âœ… Lease management with expiration/recovery
+- âœ… Task queue with FIFO ordering
+- âœ… SQLite persistence (modernc.org/sqlite)
+- âœ… Job creation and task generation
+- âœ… Result aggregation (Monte Carlo Pi)
+- âœ… Coordinator restart recovery
+- âœ… Graceful shutdown
 
 ### Worker (`cmd/worker`, `internal/worker`)
-- ✅ gRPC client connection to coordinator
-- ✅ Shared-token authentication via gRPC metadata
-- ✅ Worker registration with capabilities
-- ✅ Periodic heartbeat with active task/lease reporting
-- ✅ Task request loop with exponential backoff
-- ✅ Concurrent task execution (configurable slots)
-- ✅ Task execution via registered handlers
-- ✅ Result submission with lease validation
-- ✅ Failure reporting with retry logic
-- ✅ Graceful shutdown with task cancellation
-- ✅ Auto-reconnection with exponential backoff
+- âœ… gRPC client connection to coordinator
+- âœ… Shared-token authentication via gRPC metadata
+- âœ… Worker registration with capabilities
+- âœ… Periodic heartbeat with active task/lease reporting
+- âœ… Task request loop with exponential backoff
+- âœ… Concurrent task execution (configurable slots)
+- âœ… Task execution via registered handlers
+- âœ… Result submission with lease validation
+- âœ… Failure reporting with retry logic
+- âœ… Graceful shutdown with task cancellation
+- âœ… Auto-reconnection with exponential backoff
 
 ### Computation (`internal/compute`)
-- ✅ Monte Carlo Pi handler (fully implemented)
-- ⚠️ Mandelbrot handler (task generation only, no computation/aggregation)
-- ⚠️ Matrix Multiply handler (placeholder only)
+- âœ… Monte Carlo Pi handler (fully implemented)
+- âš ï¸ Mandelbrot handler (task generation only, no computation/aggregation)
+- âš ï¸ Matrix Multiply handler (placeholder only)
 
 ### Storage (`internal/storage`)
-- ✅ SQLite with WAL mode
-- ✅ Migrations for workers, jobs, tasks, task_attempts tables
-- ✅ Indexes for common queries
+- âœ… SQLite with WAL mode
+- âœ… Migrations for workers, jobs, tasks, task_attempts tables
+- âœ… Indexes for common queries
 
 ### Dashboard (`internal/dashboard`)
-- ✅ HTTP API (health, cluster, workers, jobs, task-types)
-- ✅ WebSocket for real-time updates
-- ⚠️ Wildcard CORS and WebSocket origin acceptance
+- âœ… HTTP API (health, cluster, workers, jobs, task-types)
+- âœ… WebSocket for real-time updates
+- âš ï¸ Wildcard CORS and WebSocket origin acceptance
 
 ### Scripts
-- ✅ build.ps1 (builds coordinator, worker, nexusctl)
-- ⚠️ start-coordinator.ps1 (uses ConvertFrom-Yaml)
-- ⚠️ start-worker.ps1 (uses ConvertFrom-Yaml, multiple --task-type args)
-- ⚠️ start-cluster.ps1 (local testing only)
+- âœ… build.ps1 (builds coordinator, worker, neuronctl)
+- âš ï¸ start-coordinator.ps1 (uses ConvertFrom-Yaml)
+- âš ï¸ start-worker.ps1 (uses ConvertFrom-Yaml, multiple --task-type args)
+- âš ï¸ start-cluster.ps1 (local testing only)
 
 ### Tests
-- ✅ 9 unit tests in tests/unit/coordinator_test.go
-- ✅ 3 integration tests in tests/integration/lan_test.go
+- âœ… 9 unit tests in tests/unit/coordinator_test.go
+- âœ… 3 integration tests in tests/integration/lan_test.go
 
 ---
 
@@ -70,7 +70,7 @@
 | 3 | scripts/start-worker.ps1 | Script | Passes multiple --task-type args; worker expects comma-separated | Worker receives wrong task types | High |
 | 4 | cmd/coordinator/main.go | Auth | Falls back to "insecure-default-token-change-in-production" | Insecure default credential | Critical |
 | 5 | cmd/worker/main.go | Auth | Falls back to "insecure-default-token-change-in-production" | Insecure default credential | Critical |
-| 6 | cmd/nexusctl/main.go | Auth | Falls back to "insecure-default-token-change-in-production" | Insecure default credential | Critical |
+| 6 | cmd/neuronctl/main.go | Auth | Falls back to "insecure-default-token-change-in-production" | Insecure default credential | Critical |
 | 7 | internal/dashboard/http.go | HTTP | CORS allows all origins (*) | Security exposure | Medium |
 | 8 | internal/dashboard/http.go | WebSocket | CheckOrigin allows all origins | Security exposure | Medium |
 | 9 | cmd/coordinator/main.go | HTTP | HTTP listens on 0.0.0.0:8080 by default | Dashboard exposed to LAN | Medium |
@@ -144,16 +144,16 @@
 
 | Test ID | Scenario | Status |
 |---------|----------|--------|
-| LAN-01 | Coordinator + 1 physical worker | ⏳ Pending |
-| LAN-02 | Coordinator + 2 physical workers | ⏳ Pending |
-| LAN-03 | Coordinator + 3 physical workers | ⏳ Pending |
-| LAN-04 | Worker Wi-Fi disconnect/reconnect | ⏳ Pending |
-| LAN-05 | Worker process crash mid-job | ⏳ Pending |
-| LAN-06 | Coordinator restart with active job | ⏳ Pending |
-| LAN-07 | Invalid authentication token | ⏳ Pending |
-| LAN-08 | Worker registration with duplicate ID | ⏳ Pending |
-| LAN-09 | Large distributed Monte Carlo Pi | ⏳ Pending |
-| LAN-10 | Simultaneous task requests | ⏳ Pending |
+| LAN-01 | Coordinator + 1 physical worker | â³ Pending |
+| LAN-02 | Coordinator + 2 physical workers | â³ Pending |
+| LAN-03 | Coordinator + 3 physical workers | â³ Pending |
+| LAN-04 | Worker Wi-Fi disconnect/reconnect | â³ Pending |
+| LAN-05 | Worker process crash mid-job | â³ Pending |
+| LAN-06 | Coordinator restart with active job | â³ Pending |
+| LAN-07 | Invalid authentication token | â³ Pending |
+| LAN-08 | Worker registration with duplicate ID | â³ Pending |
+| LAN-09 | Large distributed Monte Carlo Pi | â³ Pending |
+| LAN-10 | Simultaneous task requests | â³ Pending |
 
 ---
 
@@ -168,8 +168,8 @@
 6. Add tests for workload rejection
 
 ### Phase 2: Authentication Hardening
-1. Remove insecure default token fallback in `cmd/coordinator/main.go`, `cmd/worker/main.go`, `cmd/nexusctl/main.go`
-2. Require explicit `--auth-token` or `NEXUS_AUTH_TOKEN`, exit with clear error if missing
+1. Remove insecure default token fallback in `cmd/coordinator/main.go`, `cmd/worker/main.go`, `cmd/neuronctl/main.go`
+2. Require explicit `--auth-token` or `neuron_AUTH_TOKEN`, exit with clear error if missing
 3. Add tests for missing/invalid/empty token on all RPCs
 
 ### Phase 3: HTTP/WebSocket Hardening
@@ -211,9 +211,9 @@
 
 | Fix | Verification |
 |-----|--------------|
-| Workload consistency | Unit test: submit mandelbrot → expect 400/422 |
-| Auth hardening | Unit test: missing token → expect clear error exit |
+| Workload consistency | Unit test: submit mandelbrot â†’ expect 400/422 |
+| Auth hardening | Unit test: missing token â†’ expect clear error exit |
 | HTTP hardening | Integration test: HTTP on 127.0.0.1, CORS restricted |
 | PowerShell fixes | Manual: run scripts on clean Windows 10/11 |
-| FIFO tie-breaking | Unit test: equal timestamp tasks → task ID order |
+| FIFO tie-breaking | Unit test: equal timestamp tasks â†’ task ID order |
 | Stress tests | `go test -count=50 ./tests/unit` |

@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
@@ -48,10 +48,17 @@ func main() {
 
 	// Get auth token from environment if not provided
 	if *authToken == "" {
-		*authToken = os.Getenv("NEXUS_AUTH_TOKEN")
+		*authToken = os.Getenv("NEURON_AUTH_TOKEN")
 	}
 	if *authToken == "" {
-		log.Fatal().Msg("Authentication token required. Set NEXUS_AUTH_TOKEN environment variable or use --auth-token flag.")
+		// Backward-compatible fallback for existing installations
+		*authToken = os.Getenv("NEXUS_AUTH_TOKEN")
+		if *authToken != "" {
+			log.Warn().Msg("NEXUS_AUTH_TOKEN is deprecated. Use NEURON_AUTH_TOKEN instead.")
+		}
+	}
+	if *authToken == "" {
+		log.Fatal().Msg("Authentication token required. Set NEURON_AUTH_TOKEN environment variable or use --auth-token flag.")
 	}
 
 	command := flag.Arg(0)
@@ -138,3 +145,5 @@ func cmdCancel(ctx context.Context, client v1.NexusClusterClient, args []string)
 func cmdTaskTypes(ctx context.Context, client v1.NexusClusterClient) {
 	fmt.Println("Task types command - use HTTP API for now")
 }
+
+

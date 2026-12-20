@@ -1,4 +1,4 @@
-# NEXUS Changelog
+﻿# NEURON Changelog
      
 All notable changes to this project will be documented in this file.
      
@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added - Milestone 23: Polyglot Runtime, Security & Fault-Tolerant Execution (Foundation)
 
-- **Language Evaluation Matrix** (`docs/architecture/M23_LANGUAGE_EVALUATION.md`): Comprehensive assessment of Go, Rust, Python, C/C++, TypeScript, WebAssembly for NEXUS suitability with numerical scoring matrix
+- **Language Evaluation Matrix** (`docs/architecture/M23_LANGUAGE_EVALUATION.md`): Comprehensive assessment of Go, Rust, Python, C/C++, TypeScript, WebAssembly for NEURON suitability with numerical scoring matrix
 - **Rust Execution Runtime** (`runtimes/rust/`): Memory-safe native runtime with JSON-lines protocol version 1; deterministic workloads (rust_vector_sum, rust_vector_dot, rust_vector_scale); health check via --health flag; bounded protocol (10 MB max)
 - **Go RustExecutor Bridge** (`internal/execution/rust_executor.go`): TaskExecutor interface implementation; process management via exec.CommandContext; protocol version validation; request/response ID validation; timeout and cancellation support; controlled environment variables
 - **Error Classification System** (`internal/execution/error_classification.go`): 12 standard error categories (RUNTIME_UNAVAILABLE, RUNTIME_CRASH, WORKER_UNAVAILABLE, RESOURCE_EXHAUSTED, INPUT_INVALID, OUTPUT_INVALID, ASSET_INTEGRITY_FAILURE, TIMEOUT, CANCELLED, CAPABILITY_MISMATCH, SECURITY_VIOLATION, INTERNAL_ERROR); retry eligibility classification; recovery level determination (5 levels)
@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added - Milestone 23 Phase 3: Runtime Reliability & Production Monitoring
 
-- **Go-Rust Protocol Compatibility**: Fixed field name mismatch (Go `json:"version"` → `json:"protocol_version"` to match Rust serde); added strict task ID validation; health check validates runtime identity, version, and protocol version
+- **Go-Rust Protocol Compatibility**: Fixed field name mismatch (Go `json:"version"` â†’ `json:"protocol_version"` to match Rust serde); added strict task ID validation; health check validates runtime identity, version, and protocol version
 - **Deadlock-Free Process Communication**: Concurrent goroutine-based stdout/stderr draining; bounded output capture (10 MB response, 64 KB stderr); request size validated before execution; process terminated on cancellation/timeout/limit exceeded
 - **Rust Input/Output Boundaries**: Bounded input reader enforces MAX_REQUEST_BYTES during reading; response size checked before writing; no partial JSON output; structured size-limit failure
 - **Circuit Breaker Observation Window**: Time-windowed failure tracking; expired failures evicted; FailureCount() returns in-window failures; CooldownRemaining() reports remaining cooldown; thread-safe concurrent access
@@ -48,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Input Artifact Naming**: Replaced filepath.Base() with unique deterministic logical names (input_00000001_filename.npy) to prevent collisions
 - **Custom Module Execution**: Disabled by default; requires explicit allow_custom_modules configuration
 - **Aggregation Counting**: Fixed to count individual inputs instead of completed tasks; added missing/duplicate/invalid index detection
-- **Runner Script Discovery**: Added NEXUS_PYTHON_RUNNER environment variable override; checks executable directory for packaged runner
+- **Runner Script Discovery**: Added NEURON_PYTHON_RUNNER environment variable override; checks executable directory for packaged runner
 - **Strict GPU Mode**: Added strict_gpu config to reject CPU fallback when non-CPU device required
 
 ### Documentation - Milestone 22 & 23
@@ -189,9 +189,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Execution Interface** (`internal/execution/executor.go`): New TaskExecutor interface with Execute, Cancel, SupportedTaskTypes, RuntimeID, RuntimeVersion methods
 - **Go Executor** (`internal/execution/go_executor.go`): Wraps compute.Registry, implements TaskExecutor interface, handles checkpointing, cancellation, and legacy Go task handlers
-- **Protocol Buffers** (`api/nexus/v1/cluster.proto`): Extended LeaseTaskResponse with PortableTaskSpec field (field 14) for language-independent task execution
+- **Protocol Buffers** (`api/NEURON/v1/cluster.proto`): Extended LeaseTaskResponse with PortableTaskSpec field (field 14) for language-independent task execution
 - **Worker Agent** (`internal/worker/agent.go`): Replaced compute.Registry with execution.ExecutorRegistry, uses execution.TaskExecutor interface, handles PortableTaskSpec from LeaseTaskResponse
-- **Protocol Buffers Regenerated**: `api/nexus/v1/cluster.pb.go`, `cluster_grpc.pb.go`
+- **Protocol Buffers Regenerated**: `api/NEURON/v1/cluster.pb.go`, `cluster_grpc.pb.go`
 - **Task Execution**: Uses execution.ExecutionRequest/TaskExecutionResult with portable task spec support
 - **GoExecutor**: Wraps compute.Registry, implements TaskExecutor interface, handles checkpointing, cancellation, legacy Go task handlers
 - **Backward Compatibility**: Legacy Go tasks without PortableTaskSpec continue working; existing compute.TaskHandler and CheckpointableTaskHandler work unchanged
@@ -237,7 +237,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed - Milestone 18
 
-- **Import Cycle Resolution**: Dependency inversion via `internal/interfaces` shared contracts; `interfaces→discovery→coordinator` cycle broken by opaque `any` for `DistributionDecision.CompatResult`/`BenefitEstimate` while preserving concrete types internally
+- **Import Cycle Resolution**: Dependency inversion via `internal/interfaces` shared contracts; `interfacesâ†’discoveryâ†’coordinator` cycle broken by opaque `any` for `DistributionDecision.CompatResult`/`BenefitEstimate` while preserving concrete types internally
 - **Duplicate Type Consolidation**: `DistributionMode`, `ResourceAllocation`, `NetworkConstraints` aliased from `interfaces`; single canonical definitions with field/behavior preservation
 - **SQLite Temp DB Lock Fixes**: `t.TempDir()` for test isolation; connection close + background worker stop before DB cleanup; proper shutdown ordering
 - **Throttle Semantics**: Deliberate bounds handling, NaN/Inf normalization to -1, clamping to [0,1], hysteresis with cooldown, immediate increase/deferred decrease
@@ -254,7 +254,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Limitations - Milestone 18
 
-- **Manual mode is advisory** - NEXUS records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
+- **Manual mode is advisory** - NEURON records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
 - **Actual offload execution depends on adapters** - M18 provides policy/scheduling foundation; M19 adds native Blender/FFmpeg/Python integrations
 - **Periodic network measurements** derive conservative values from worker-reported load with jitter; real RTT/throughput probes pending
 - **GPU utilization not sampled** - reported as unavailable (-1) rather than inferred
@@ -267,7 +267,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added - Milestone 17: Workload Compatibility & Offloading Intelligence
 
 - **Compatibility Engine** (`internal/discovery/compatibility.go`): Comprehensive workload compatibility validation including adapter capabilities, version compatibility (SemVer), trust/permissions, resource requirements, security/isolation, and runtime (OS/arch/container) compatibility with detailed requirement checks and confidence scoring
-- **Worker Capability Reporting** (extended `api/nexus/v1/cluster.proto`, `internal/coordinator/registry.go`, `internal/coordinator/worker_capability.go`): Workers now report actual CPU cores, memory (bytes), disk (bytes), GPU info (VRAM, compute capability, driver/CUDA versions), OS, architecture, supported workload types, and adapter capabilities during registration and heartbeats
+- **Worker Capability Reporting** (extended `api/NEURON/v1/cluster.proto`, `internal/coordinator/registry.go`, `internal/coordinator/worker_capability.go`): Workers now report actual CPU cores, memory (bytes), disk (bytes), GPU info (VRAM, compute capability, driver/CUDA versions), OS, architecture, supported workload types, and adapter capabilities during registration and heartbeats
 - **Real Worker Data Integration** (`internal/coordinator/worker_capability.go`): Replaced hardcoded defaults (8GB RAM, 100GB disk, Windows/AMD64) with actual worker-reported data; updated `FilterCompatibleWorkers`, `GetClusterCapacity`, `GetCompatibleWorkers` to use real capabilities
 - **Decomposition Engine** (`internal/discovery/decomposition.go`): 10 decomposition strategies (batch_processing, data_parallel, tile_based_rendering, frame_based_rendering, chunk_based, monte_carlo, map_reduce, pipeline, model_parallel, pipeline_parallel) with task generation, partitioning schemes (by_file, by_chunk, by_tile, by_frame, by_sample), and aggregation schemes (merge, reduce, concat, composite)
 - **Benefit Estimator** (`internal/discovery/estimator.go`): Comprehensive offloading benefit estimation with local/distributed execution time, overhead breakdown (communication, scheduling, serialization), speedup projections with uncertainty, break-even analysis (task count, data size), resource savings (CPU, memory, GPU), cost estimation, and confidence factors
@@ -355,7 +355,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added - Milestone 15: Physical LAN Validation & Cluster Reliability
  
 - **Network Discovery Enhancement**: Multi-interface mDNS/DNS-SD with `SetPreferredInterfaces()`, duplicate filtering in `handleServiceEntry()`, explicit interface selection for announcement/discovery
-- **LAN Test Automation**: `scripts/lan-test.ps1` - full build pipeline (coordinator, worker, nexusctl, frontend, Wails), configurable workers (1-3), workload types, sample counts, PowerShell commands for Windows compatibility
+- **LAN Test Automation**: `scripts/lan-test.ps1` - full build pipeline (coordinator, worker, NEURONctl, frontend, Wails), configurable workers (1-3), workload types, sample counts, PowerShell commands for Windows compatibility
 - **Workload Validation**: End-to-end verification of Monte Carlo Pi (30M samples, 30 tasks, 3 workers), Mandelbrot (800x600, 16 tiles), Batch Text Analysis - all verified via integration tests
 - **Scheduler Validation**: Fair-share, priority aging, resource-aware matching, lease-specific reservations - verified via existing M9 test suite (6 tests)
 - **Fault Tolerance Hardening**: Worker crash recovery, lease expiry/requeue, coordinator restart recovery, fencing tokens - verified via existing M10 test suite
@@ -390,13 +390,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **30+ Wails Bindings**: Coordinator, workers, jobs, adapters, security, activity, cluster management
 - **NSIS Installer**: Per-machine install, shortcuts, WebView2 bootstrapper, NSIS configuration
 - **Configuration Management**: `desktop.LoadConfig()` with environment variable overrides, persistent storage
-- **Single Instance Lock**: PID-based lock file in `%APPDATA%\NEXUS` with cleanup on exit
+- **Single Instance Lock**: PID-based lock file in `%APPDATA%\NEURON` with cleanup on exit
 - **Background Tasks**: 30-second ticker for tray status, update checks, periodic state updates
 - **Frontend Build**: Vite output to `internal/desktop/assets` for Go embedding
  
 ### Fixed - Milestone 14
  
-- **Wails v2.17.2 Compatibility**: Fixed `MenuSetApplicationMenu` → `MenuSetApplicationMenu`, `AddSubmenu` API, `BrowserOpenURL` context requirement
+- **Wails v2.17.2 Compatibility**: Fixed `MenuSetApplicationMenu` â†’ `MenuSetApplicationMenu`, `AddSubmenu` API, `BrowserOpenURL` context requirement
 - **Frontend TypeScript/JSX**: Fixed all 38+ compilation errors across 10 page components
 - **Runtime Context Usage**: Moved `EventsOn`, `MenuSetApplicationMenu`, `BrowserOpenURL` to `Startup` lifecycle hook
 - **Shutdown Signature**: Changed to `func(ctx context.Context)` for Wails lifecycle compatibility
@@ -454,7 +454,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Public Adapter SDK**: New `pkg/adapter` package outside `internal/` with `ApplicationAdapter`, `AdapterManifest`, `WorkloadRequest`, `WorkloadPlan`, `TaskDefinition`, `ApplicationResult`, capability constants, and `BaseAdapter`
 - **Manifest and Plan Validation**: Reverse-DNS adapter IDs, required fields, supported workload types/OS/arch, strict API version compatibility, unique task IDs, resource validation, acyclic dependency graphs, and SHA-256 digest validation
 - **Adapter Registry**: Thread-safe registration and replacement, version conflict detection, enable/disable, lookup by ID or workload type, ambiguity detection, and statistics
-- **Workload Runtime**: Plan → validate → submit → poll → aggregate lifecycle with terminal states, state-change callbacks, cancellation, panic guards, background monitoring, and exported `PollOnce` for deterministic tests
+- **Workload Runtime**: Plan â†’ validate â†’ submit â†’ poll â†’ aggregate lifecycle with terminal states, state-change callbacks, cancellation, panic guards, background monitoring, and exported `PollOnce` for deterministic tests
 - **Coordinator Bridge**: `Scheduler.CreatePlannedJob` submits adapter tasks through the existing task queue, leases, retries, and fair-share scheduling; job ID equals workload ID; no second queue
 - **Input Assets**: SHA-256 content-addressed cache with `http`/`https`/`file`/relative sources, size limits, traversal protection, and required/optional dependency handling
 - **Task Metadata**: Per-task CPU/memory/disk/GPU/OS/architecture/tags, retry policy mapped to coordinator attempts, dependency metadata, and input digests stored in job configuration
@@ -495,7 +495,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Task Checkpointing**: Backward-compatible `CheckpointableTaskHandler` interface; `CheckpointReporter` callback; SQLite migration for checkpoint_data, version, sequence, updated_at; max 1MB checkpoint size; monotonically increasing sequence numbers
 - **Monte Carlo Pi Checkpointing**: Real implementation in `internal/compute/pi/pi.go` - deterministic RNG replay from seed, saves next_sample + points_inside every 100k samples, resumes correctly after worker failure
 - **Checkpoint gRPC**: `SaveCheckpoint` RPC with worker_id, task_id, lease_id, sequence, version, data; coordinator validates ownership, sequence monotonicity, size limits
-- **Network Partition Handling**: Worker stops task requests on disconnect; continues only while lease valid; exponential backoff reconnect; coordinator marks suspect→offline, recovers leases via `ExpireWorkerLeases()`, preserves checkpoints
+- **Network Partition Handling**: Worker stops task requests on disconnect; continues only while lease valid; exponential backoff reconnect; coordinator marks suspectâ†’offline, recovers leases via `ExpireWorkerLeases()`, preserves checkpoints
 - **Stale Worker Fencing**: New lease invalidates old; `ValidateLease()` rejects expired/foreign leases; `CheckWorkerLeases()` returns expired for heartbeat rejection
 - **Faster Dead Worker Detection**: `checkWorkerHealth()` uses consistent snapshots; suspect/offline thresholds; immediate lease recovery on offline detection; no double requeue
 - **Coordinator Restart Recovery**: Startup loads workers/leases/tasks/jobs; `RecoverNow()` expires stale leases; `ReconcileJobs()` rebuilds counters from task state; completed tasks preserved

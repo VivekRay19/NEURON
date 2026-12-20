@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"context"
@@ -9,20 +9,20 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/desktop"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/desktop"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/internal/storage"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	batchtext "github.com/nexus/examples/adapters/batch-text-analysis"
-	blender "github.com/nexus/examples/adapters/blender"
-	ffmpeg "github.com/nexus/examples/adapters/ffmpeg"
-	python "github.com/nexus/examples/adapters/python"
+	batchtext "github.com/VivekRay19/NEURON/examples/adapters/batch-text-analysis"
+	blender "github.com/VivekRay19/NEURON/examples/adapters/blender"
+	ffmpeg "github.com/VivekRay19/NEURON/examples/adapters/ffmpeg"
+	python "github.com/VivekRay19/NEURON/examples/adapters/python"
 )
 
 func main() {
@@ -54,7 +54,7 @@ func main() {
 	if dbPath == "" {
 		// Default to application data directory
 		dataDir := desktop.GetDataDir()
-		dbPath = filepath.Join(dataDir, "nexus.db")
+		dbPath = filepath.Join(dataDir, "neuron.db")
 	}
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
 		log.Fatal().Err(err).Str("path", dbPath).Msg("Failed to create database directory")
@@ -115,7 +115,7 @@ func main() {
 	defer coord.Shutdown()
 
 	// Create mDNS discovery service
-	mdnsDiscoverySvc := discovery.NewMDNSDiscoveryService("nexus-coordinator", 50051)
+	mdnsDiscoverySvc := discovery.NewMDNSDiscoveryService("neuron-coordinator", 50051)
 
 	// Start mDNS announcement
 	announceInfo := map[string]string{
@@ -173,3 +173,4 @@ func main() {
 		log.Fatal().Err(err).Msg("Application failed")
 	}
 }
+

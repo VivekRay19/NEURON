@@ -1,4 +1,4 @@
-﻿# NEXUS Roadmap
+﻿# NEURON Roadmap
 
 ## Target Milestones
 
@@ -35,7 +35,7 @@
 
 ### M1: Core Infrastructure ✅ COMPLETE
 
-**Objective:** Establish the foundational infrastructure for NEXUS distributed computing platform.
+**Objective:** Establish the foundational infrastructure for NEURON Distributed Computing Platform.
 
 **Delivered:**
 - gRPC communication framework with Protocol Buffers for worker-coordinator communication
@@ -354,7 +354,7 @@
 
 ### M14: Desktop Application ðŸŸ¡ PLANNED
 
-**Delivered:**`n - **Framework**: Wails v2.17.2 with React 18 + TypeScript frontend`n - **Architecture**: Go backend with embedded React frontend via `//go:embed``n - **Desktop Lifecycle**: Startup, shutdown, single-instance lock, background tasks`n - **Menu System**: File, Cluster, View, Help menus with Wails v2.17.2 API`n - **Frontend**: React 18 + TypeScript + Vite, 10 pages (Overview, Cluster, Computers, Jobs, Adapters, Security, Activity, Settings, Onboarding)`n - **State Management**: Zustand store with persistence`n - **Backend Integration**: 30+ Wails-bound methods (coordinator, workers, jobs, adapters, security, activity)`n - **NSIS Installer**: Configured with per-machine install, shortcuts, WebView2 bootstrapper`n - **Configuration**: Persistent config via `desktop.LoadConfig()` with environment variable overrides`n - **Single Instance Lock**: PID-based lock file in `%APPDATA%\NEXUS` `n - **Background Tasks**: 30-second ticker for tray status, updates, periodic state updates`n`n **Honest Limitations:**`n - System tray integration: Stubbed (Wails v2.17.2 tray APIs not fully available)`n - Windows auto-start: Configuration exists; registry registration pending`n - Native notifications: Configuration exists; `wailsRuntime.NotificationSend` implementation pending`n - Update checker: GitHub releases endpoint configured; polling/verification pending`n - Cluster create/join: Methods contain stub implementations`n - Physical multi-machine cluster testing: Not completed`n - Full GUI smoke testing: Not performed in headless environment`n`n **Verification:**`n - Frontend TypeScript compilation: PASS`n - Vite production build: PASS (326 KB JS, 40 KB CSS)`n - Go build: PASS`n - Go tests: PASS (unit + integration)`n - Go vet: PASS`n - Wails production build: PASS (21.8 MB executable)`n`n **Build Command:**`n ```powershell`n wails build -platform windows -clean`n ```
+**Delivered:**`n - **Framework**: Wails v2.17.2 with React 18 + TypeScript frontend`n - **Architecture**: Go backend with embedded React frontend via `//go:embed``n - **Desktop Lifecycle**: Startup, shutdown, single-instance lock, background tasks`n - **Menu System**: File, Cluster, View, Help menus with Wails v2.17.2 API`n - **Frontend**: React 18 + TypeScript + Vite, 10 pages (Overview, Cluster, Computers, Jobs, Adapters, Security, Activity, Settings, Onboarding)`n - **State Management**: Zustand store with persistence`n - **Backend Integration**: 30+ Wails-bound methods (coordinator, workers, jobs, adapters, security, activity)`n - **NSIS Installer**: Configured with per-machine install, shortcuts, WebView2 bootstrapper`n - **Configuration**: Persistent config via `desktop.LoadConfig()` with environment variable overrides`n - **Single Instance Lock**: PID-based lock file in `%APPDATA%\neuron` `n - **Background Tasks**: 30-second ticker for tray status, updates, periodic state updates`n`n **Honest Limitations:**`n - System tray integration: Stubbed (Wails v2.17.2 tray APIs not fully available)`n - Windows auto-start: Configuration exists; registry registration pending`n - Native notifications: Configuration exists; `wailsRuntime.NotificationSend` implementation pending`n - Update checker: GitHub releases endpoint configured; polling/verification pending`n - Cluster create/join: Methods contain stub implementations`n - Physical multi-machine cluster testing: Not completed`n - Full GUI smoke testing: Not performed in headless environment`n`n **Verification:**`n - Frontend TypeScript compilation: PASS`n - Vite production build: PASS (326 KB JS, 40 KB CSS)`n - Go build: PASS`n - Go tests: PASS (unit + integration)`n - Go vet: PASS`n - Wails production build: PASS (21.8 MB executable)`n`n **Build Command:**`n ```powershell`n wails build -platform windows -clean`n ```
 
 ---
 
@@ -395,7 +395,7 @@
 
 **Delivered:**
 - **Compatibility Engine** (`internal/discovery/compatibility.go`): Validates adapter capabilities, version compatibility (SemVer), trust/permissions, resource requirements, security/isolation, and runtime (OS/arch/container) compatibility with detailed requirement checks and confidence scoring
-- **Worker Capability Reporting** (extended `api/nexus/v1/cluster.proto`, `internal/coordinator/registry.go`, `internal/coordinator/worker_capability.go`): Workers report actual CPU cores, memory (bytes), disk (bytes), GPU info (VRAM, compute capability, driver/CUDA versions), OS, architecture, supported workload types, and adapter capabilities during registration and heartbeats
+- **Worker Capability Reporting** (extended `api/neuron/v1/cluster.proto`, `internal/coordinator/registry.go`, `internal/coordinator/worker_capability.go`): Workers report actual CPU cores, memory (bytes), disk (bytes), GPU info (VRAM, compute capability, driver/CUDA versions), OS, architecture, supported workload types, and adapter capabilities during registration and heartbeats
 - **Real Worker Data Integration** (`internal/coordinator/worker_capability.go`): Replaced hardcoded defaults (8GB RAM, 100GB disk, Windows/AMD64) with actual worker-reported data; updated `FilterCompatibleWorkers`, `GetClusterCapacity`, `GetCompatibleWorkers` to use real capabilities
 - **Decomposition Engine** (`internal/discovery/decomposition.go`): 10 decomposition strategies (batch_processing, data_parallel, tile_based_rendering, frame_based_rendering, chunk_based, monte_carlo, map_reduce, pipeline, model_parallel, pipeline_parallel) with task generation, partitioning schemes (by_file, by_chunk, by_tile, by_frame, by_sample), and aggregation schemes (merge, reduce, concat, composite)
 - **Benefit Estimator** (`internal/discovery/estimator.go`): Comprehensive offloading benefit estimation with local/distributed execution time, overhead breakdown (communication, scheduling, serialization), speedup projections with uncertainty, break-even analysis (task count, data size), resource savings (CPU, memory, GPU), cost estimation, and confidence factors
@@ -440,7 +440,7 @@
 
 **Honest Limitations:**
 
-- Manual mode is advisory: NEXUS records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
+- Manual mode is advisory: NEURON records eligibility and recommendations but does not auto-execute; no force-distribute bypass for incompatible applications
 - Actual offload execution depends on adapters; M18 provides policy/scheduling foundation; M19 adds native Blender/FFmpeg/Python integrations
 - Periodic network measurements derive conservative values from worker-reported load with jitter; real RTT/throughput probes pending
 - GPU utilization not sampled; reported as unavailable (-1) rather than inferred
@@ -482,7 +482,7 @@
 - Tile-based distributed rendering with one task per tile (border rendering)
 - Result aggregation with frame/tile metadata and render time statistics
 - Output artifact persistence via M19 task_artifacts table
-- Full integration with NEXUS coordinator-worker architecture (asset download, execution, upload, aggregation)
+- Full integration with NEURON coordinator-worker architecture (asset download, execution, upload, aggregation)
 
 **Delivered:**
 - Blender adapter (`examples/adapters/blender/adapter.go`): Supports `blender_render_frame` and `blender_render_tile` workload types
@@ -605,11 +605,11 @@
 
 ### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS
 
-**Objective:** Enable NEXUS to use appropriate programming languages for different responsibilities while operating through a unified execution architecture.
+**Objective:** Enable NEURON to use appropriate programming languages for different responsibilities while operating through a unified execution architecture.
 
 **Foundation Delivered (M23):**
 
-- **Language Evaluation Matrix**: Comprehensive assessment of Go, Rust, Python, C/C++, TypeScript, WebAssembly for NEXUS suitability
+- **Language Evaluation Matrix**: Comprehensive assessment of Go, Rust, Python, C/C++, TypeScript, WebAssembly for NEURON suitability
 - **Rust Execution Runtime**: Memory-safe native runtime with JSON-lines protocol (version 1)
 - **Universal Execution Contract**: Common interface for all runtimes (TaskExecutor, health checks, capability reporting)
 - **Error Classification System**: 12 standard error categories with retry eligibility and recovery levels
@@ -671,7 +671,7 @@
 
 ### M24: Zero-CLI Desktop Experience 🟡 PLANNED
 
-**Objective:** Make NEXUS accessible to non-technical users through a fully guided desktop experience. Everyday Host and Worker management should not require manual PowerShell commands, command-line tokens, or manual background-process management.
+**Objective:** Make NEURON accessible to non-technical users through a fully guided desktop experience. Everyday Host and Worker management should not require manual PowerShell commands, command-line tokens, or manual background-process management.
 
 **Scope:**
 - **First-Launch Experience**: Welcome screen with role selection (Host / Worker / Both), guided initial setup, clear role explanations
@@ -695,7 +695,7 @@
 
 **Architecture:**
 - Process supervision model with health monitoring (5s interval), crash detection, auto-restart (max 3 retries, exponential backoff)
-- State persistence: Config (%APPDATA%\NEXUS\config.json), Certs (%APPDATA%\NEXUS\certs\ DPAPI-encrypted), Logs (%LOCALAPPDATA%\NEXUS\logs\), DB (%APPDATA%\NEXUS\nexus.db)
+- State persistence: Config (%APPDATA%\neuron\config.json), Certs (%APPDATA%\neuron\certs\ DPAPI-encrypted), Logs (%LOCALAPPDATA%\neuron\logs\), DB (%APPDATA%\neuron\neuron.db)
 - Windows startup integration via Run key (optional, minimized to tray)
 - Firewall handling: detection, one-click rule creation (Admin), connection test
 - Recovery: network disconnect â†’ exponential backoff reconnect â†’ queue flush; process crash â†’ auto-restart â†’ worker reconnect; coordinator restart â†’ DB reconcile â†’ resume scheduling
@@ -728,3 +728,4 @@
 4. **M21 Distributed Video Rendering** â€” FFmpeg frame distribution, assembly, encoding
 5. **M22 Distributed AI Workloads** â€” Independent inference, model management, feasibility
 6. **M24 Zero-CLI Desktop Experience** â€” Guided setup, process management, installer
+

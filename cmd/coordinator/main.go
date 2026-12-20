@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"context"
@@ -15,18 +15,18 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	batchtext "github.com/nexus/examples/adapters/batch-text-analysis"
-	blender "github.com/nexus/examples/adapters/blender"
-	ffmpeg "github.com/nexus/examples/adapters/ffmpeg"
-	python "github.com/nexus/examples/adapters/python"
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/dashboard"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	batchtext "github.com/VivekRay19/NEURON/examples/adapters/batch-text-analysis"
+	blender "github.com/VivekRay19/NEURON/examples/adapters/blender"
+	ffmpeg "github.com/VivekRay19/NEURON/examples/adapters/ffmpeg"
+	python "github.com/VivekRay19/NEURON/examples/adapters/python"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/dashboard"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/internal/storage"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
@@ -112,7 +112,7 @@ func main() {
 	grpcListen := flag.String("grpc-listen", "0.0.0.0:50051", "gRPC server listen address")
 	httpListen := flag.String("http-listen", "0.0.0.0:8080", "HTTP server listen address")
 	assetServiceURL := flag.String("asset-service-url", "", "Public asset service URL (e.g., http://192.168.1.100:8080)")
-	databasePath := flag.String("database-path", "data/nexus.db", "SQLite database path")
+	databasePath := flag.String("database-path", "data/neuron.db", "SQLite database path")
 	authToken := flag.String("auth-token", "", "Shared authentication token for workers")
 	heartbeatInterval := flag.Int("heartbeat-interval", 5, "Worker heartbeat interval in seconds")
 	leaseDuration := flag.Int("lease-duration", 20, "Task lease duration in seconds")
@@ -138,10 +138,17 @@ func main() {
 
 	// Get auth token from environment if not provided
 	if *authToken == "" {
-		*authToken = os.Getenv("NEXUS_AUTH_TOKEN")
+		*authToken = os.Getenv("NEURON_AUTH_TOKEN")
 	}
 	if *authToken == "" {
-		log.Fatal().Msg("Authentication token required. Set NEXUS_AUTH_TOKEN environment variable or use --auth-token flag.")
+		// Backward-compatible fallback for existing installations
+		*authToken = os.Getenv("NEXUS_AUTH_TOKEN")
+		if *authToken != "" {
+			log.Warn().Msg("NEXUS_AUTH_TOKEN is deprecated. Use NEURON_AUTH_TOKEN instead.")
+		}
+	}
+	if *authToken == "" {
+		log.Fatal().Msg("Authentication token required. Set NEURON_AUTH_TOKEN environment variable or use --auth-token flag.")
 	}
 
 	// Open database
@@ -254,7 +261,7 @@ func main() {
 	}()
 
 	// Create mDNS discovery service
-	mdnsDiscoverySvc := discovery.NewMDNSDiscoveryService("nexus-coordinator", 50051)
+	mdnsDiscoverySvc := discovery.NewMDNSDiscoveryService("neuron-coordinator", 50051)
 
 	// Start mDNS announcement
 	announceInfo := map[string]string{
@@ -338,7 +345,7 @@ func main() {
 		default:
 			// Default to welcome page for unknown routes (SPA-style)
 			templateName = "welcome"
-			title = "NEXUS"
+			title = "NEURON"
 		}
 
 		data := map[string]any{
@@ -400,3 +407,5 @@ func main() {
 
 	log.Info().Msg("Shutdown complete")
 }
+
+

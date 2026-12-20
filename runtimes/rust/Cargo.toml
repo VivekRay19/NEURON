@@ -1,12 +1,12 @@
 [package]
-name = "nexus-rust-runtime"
+name = "neuron-rust-runtime"
 version = "0.1.0"
 edition = "2021"
-description = "NEXUS Rust execution runtime - JSON-lines protocol bridge"
+description = "NEURON Rust execution runtime - JSON-lines protocol bridge"
 license = "MIT"
 
 [[bin]]
-name = "nexus-rust-runtime"
+name = "neuron-rust-runtime"
 path = "src/main.rs"
 
 [dependencies]

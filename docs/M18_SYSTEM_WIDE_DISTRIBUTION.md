@@ -1,4 +1,4 @@
-# M18 — System-wide Automatic, Manual & Hybrid Distribution
+﻿# M18 â€” System-wide Automatic, Manual & Hybrid Distribution
 
 **Status:** Complete  
 **Date:** December 14, 2026  
@@ -8,7 +8,7 @@
 
 ## 1. Overview
 
-M18 turns NEXUS from a cluster that executes explicitly submitted jobs into a system that can decide **whether, where, and when** supported workloads should be distributed. It adds:
+M18 turns NEURON from a cluster that executes explicitly submitted jobs into a system that can decide **whether, where, and when** supported workloads should be distributed. It adds:
 
 - A global **distribution mode** (`manual`, `automatic`, `hybrid`) with per-application overrides.
 - A persisted **policy engine** that reuses M17 compatibility and benefit intelligence.
@@ -24,30 +24,30 @@ M18 does **not** inject work into arbitrary processes, hook Windows applications
 ## 2. Architecture
 
 ```
-┌───────────────────────────────┐
-│ Wails Desktop (React UI)      │
-│ Distribution Control Centre   │
-└──────────────┬────────────────┘
-               │ typed Wails DTOs
-┌──────────────▼────────────────┐
-│ desktop.Service               │
-│  - composition root           │
-│  - runtime settings           │
-│  - periodic loops             │
-└──────┬──────────────┬─────────┘
-       │              │
-┌──────▼──────┐ ┌─────▼─────────────────────┐
-│ coordinator │ │ internal/distribution     │
-│  scheduler  │ │  policy engine            │
-│  rebalancer │ │  host protection          │
-│  task queue │ │  network monitor          │
-│  leases     │ │  settings/persistence     │
-└──────┬──────┘ └─────┬─────────────────────┘
-       │              │
-       │       ┌──────▼──────────────┐
-       └──────►│ internal/interfaces │
-               │ shared contracts    │
-               └─────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ Wails Desktop (React UI)      â”‚
+â”‚ Distribution Control Centre   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+               â”‚ typed Wails DTOs
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â–¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ desktop.Service               â”‚
+â”‚  - composition root           â”‚
+â”‚  - runtime settings           â”‚
+â”‚  - periodic loops             â”‚
+â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+       â”‚              â”‚
+â”Œâ”€â”€â”€â”€â”€â”€â–¼â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â–¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ coordinator â”‚ â”‚ internal/distribution     â”‚
+â”‚  scheduler  â”‚ â”‚  policy engine            â”‚
+â”‚  rebalancer â”‚ â”‚  host protection          â”‚
+â”‚  task queue â”‚ â”‚  network monitor          â”‚
+â”‚  leases     â”‚ â”‚  settings/persistence     â”‚
+â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+       â”‚              â”‚
+       â”‚       â”Œâ”€â”€â”€â”€â”€â”€â–¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+       â””â”€â”€â”€â”€â”€â”€â–ºâ”‚ internal/interfaces â”‚
+               â”‚ shared contracts    â”‚
+               â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### Dependency direction
@@ -56,7 +56,7 @@ The distribution engine needs M17 discovery types (`WorkloadCompatibility`, `Off
 
 - Shared value types and narrow interfaces live in `internal/interfaces`.
 - `distribution` aliases the canonical `DistributionMode`, `ResourceAllocation`, and `NetworkConstraints` types from `interfaces`.
-- `DistributionDecision.CompatResult` and `BenefitEstimate` are intentionally opaque (`any`) at the interface boundary; concrete callers in `desktop` type-assert the M17 concrete types. This breaks the real `interfaces → discovery → coordinator → interfaces` cycle without weakening the value types.
+- `DistributionDecision.CompatResult` and `BenefitEstimate` are intentionally opaque (`any`) at the interface boundary; concrete callers in `desktop` type-assert the M17 concrete types. This breaks the real `interfaces â†’ discovery â†’ coordinator â†’ interfaces` cycle without weakening the value types.
 - Concrete construction happens once at the composition root (`desktop.NewService`), not inside the coordinator package.
 
 This removed the import cycle that blocked the M18 build and consolidated duplicate definitions that previously existed in both `distribution` and `coordinator`.
@@ -67,7 +67,7 @@ This removed the import cycle that blocked the M18 build and consolidated duplic
 
 | Mode | Behaviour | Rebalancer execution |
 |---|---|---|
-| `manual` | Evaluation is advisory. `decision.Allowed` is false for automatic action, so NEXUS never moves work on its own. The user reviews the decision and explicitly starts supported work. | Never auto-executes; plans remain pending for approval. |
+| `manual` | Evaluation is advisory. `decision.Allowed` is false for automatic action, so NEURON never moves work on its own. The user reviews the decision and explicitly starts supported work. | Never auto-executes; plans remain pending for approval. |
 | `automatic` | Eligible applications are allowed when all policy, resource, compatibility, benefit, and network checks pass. | Executes every generated plan automatically. |
 | `hybrid` | Same eligibility rules as automatic, but policy approval requirements are honoured. | Executes only plans that do **not** require approval; other plans stay pending. |
 
@@ -102,7 +102,7 @@ A per-application policy overrides the global mode **only when the policy exists
 | `network_constraints.allowed_worker_ids` | empty | Empty means any worker. |
 | `network_constraints.excluded_worker_ids` | empty | Workers never used. |
 | `local_execution_preference` | `false` | In automatic mode, keep execution local. |
-| `priority` | `0` | User-facing priority (0–10). |
+| `priority` | `0` | User-facing priority (0â€“10). |
 
 ### Evaluation pipeline
 
@@ -177,7 +177,7 @@ Settings are sanitized on load and save. Unknown modes fall back to `manual`, no
 
 ## 6. Startup and shutdown lifecycle
 
-Construction happens in `desktop.NewService` → `initDistribution`:
+Construction happens in `desktop.NewService` â†’ `initDistribution`:
 
 1. Load runtime settings (SQLite, or config defaults on first run).
 2. Create host protection, network monitor, policy store, distribution engine, and rebalancer.
@@ -208,16 +208,16 @@ Construction happens in `desktop.NewService` → `initDistribution`:
 
 Triggers, evaluated in order:
 
-1. **Worker overload** — CPU or memory above `MaxWorkerCPUUtil` / `MaxWorkerMemoryUtil` while holding active work.
-2. **Worker disconnect** — offline or suspect worker with assigned tasks.
-3. **Network degradation** — stale measurement, latency above 100 ms, or packet loss above 5%.
-4. **Host pressure** — local host CPU/memory above 80% with work on that host and healthy workers on other hosts.
+1. **Worker overload** â€” CPU or memory above `MaxWorkerCPUUtil` / `MaxWorkerMemoryUtil` while holding active work.
+2. **Worker disconnect** â€” offline or suspect worker with assigned tasks.
+3. **Network degradation** â€” stale measurement, latency above 100 ms, or packet loss above 5%.
+4. **Host pressure** â€” local host CPU/memory above 80% with work on that host and healthy workers on other hosts.
 
 Plans contain moves, estimated benefit, resource delta, network impact, and safety checks. A task can move only when:
 
 - it is leased or queued, never terminal;
 - it has a valid checkpoint (sequence > 0), or is a known-idempotent retryable type with attempts left;
-- its lease is expired or released — an active lease blocks the move;
+- its lease is expired or released â€” an active lease blocks the move;
 - the destination is online with a free slot;
 - execution re-checks the lease immediately before requeueing, so a renewed lease cancels the move.
 
@@ -254,12 +254,12 @@ Bindings are regenerated with `wails generate module -tags bindings`; the produc
 
 `desktop/frontend/src/pages/DistributionControl.tsx` contains exactly six sections:
 
-1. **Distribution Mode** — global mode selector with descriptions and save feedback.
-2. **Application Policies** — discovered applications and persisted policies, inline editor for mode, thresholds, resources, workload/adapter lists, worker allow/exclude lists, enable/approval/local preference, evaluate and delete actions.
-3. **Host Resource Protection** — reservations and background caps, live CPU/memory bars, throttle level, pressure badges, foreground app.
-4. **Network Intelligence** — per-worker latency, bandwidth, packet loss, freshness, and measurement count.
-5. **Distribution Activity** — distribution/rebalance events from the coordinator activity log.
-6. **Dynamic Rebalancing** — worker load, pending plan, moves, safety checks, network impact, evaluate/approve/cancel actions.
+1. **Distribution Mode** â€” global mode selector with descriptions and save feedback.
+2. **Application Policies** â€” discovered applications and persisted policies, inline editor for mode, thresholds, resources, workload/adapter lists, worker allow/exclude lists, enable/approval/local preference, evaluate and delete actions.
+3. **Host Resource Protection** â€” reservations and background caps, live CPU/memory bars, throttle level, pressure badges, foreground app.
+4. **Network Intelligence** â€” per-worker latency, bandwidth, packet loss, freshness, and measurement count.
+5. **Distribution Activity** â€” distribution/rebalance events from the coordinator activity log.
+6. **Dynamic Rebalancing** â€” worker load, pending plan, moves, safety checks, network impact, evaluate/approve/cancel actions.
 
 The page loads real Wails APIs on mount and refreshes live data every 15 seconds. It has explicit loading, error, empty, and partial-failure states. There is no production mock data.
 
@@ -278,7 +278,7 @@ The page loads real Wails APIs on mount and refreshes live data every 15 seconds
 
 ## 11. Honest limitations
 
-- Manual mode is advisory: NEXUS records eligibility and recommendations but does not auto-execute, and there is no bypass that force-distributes an incompatible application.
+- Manual mode is advisory: NEURON records eligibility and recommendations but does not auto-execute, and there is no bypass that force-distributes an incompatible application.
 - Actual offload execution depends on adapters; M18 provides the policy/scheduling foundation, while M19 adds native Blender/FFmpeg/Python integrations.
 - Periodic network measurements currently derive conservative values from worker-reported load with jitter. Real RTT/throughput probes can be supplied through `RecordMeasurement`; active gRPC benchmarking is pending.
 - GPU utilization is not sampled yet and is reported as unavailable (`-1`) rather than inferred.
@@ -290,9 +290,9 @@ The page loads real Wails APIs on mount and refreshes live data every 15 seconds
 
 ## 12. Verification
 
-- `go build ./...` — PASS
-- `go vet ./...` — PASS
-- `go test ./... -count=1` — PASS (unit, integration, distribution, coordinator, desktop)
+- `go build ./...` â€” PASS
+- `go vet ./...` â€” PASS
+- `go test ./... -count=1` â€” PASS (unit, integration, distribution, coordinator, desktop)
 - Scheduler network tests: 6 tests covering scoring, local-only host throttling, invalid throttles, cost ordering, local-worker exclusion, no eligible workers
 - Rebalancer tests: overload, disconnect, network degradation, host pressure, checkpoint requirements, missing checkpoint, lease/fencing, cooldown, execution, cancellation, approval, lifecycle/DB release
 - Distribution tests: persistence, settings round-trip/defaults/sanitize, host protection pressure/hysteresis/bounds/foreground detection, network health/cost/staleness/history, policy engine outcomes
@@ -318,3 +318,4 @@ The page loads real Wails APIs on mount and refreshes live data every 15 seconds
 | Wails methods | `internal/desktop/app.go` |
 | UI | `desktop/frontend/src/pages/DistributionControl.tsx`, `store/appStore.ts`, `App.tsx`, `components/Layout.tsx` |
 | Migrations | `internal/storage/sqlite.go` |
+

@@ -1,4 +1,4 @@
-package setup
+﻿package setup
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nexus/internal/process"
+	"github.com/VivekRay19/NEURON/internal/process"
 	"github.com/rs/zerolog/log"
 )
 
@@ -275,7 +275,7 @@ func (c *CoordinatorSetup) launchCoordinator(ctx context.Context) error {
 
 func (c *CoordinatorSetup) initDatabase() error {
 	if c.config.DatabasePath == "" {
-		c.config.DatabasePath = "data/nexus.db"
+		c.config.DatabasePath = "data/neuron.db"
 	}
 
 	// Ensure parent directory exists
@@ -318,3 +318,4 @@ func generateSecureToken() (string, error) {
 	}
 	return hex.EncodeToString(bytes), nil
 }
+

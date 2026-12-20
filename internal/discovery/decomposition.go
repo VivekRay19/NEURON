@@ -1,4 +1,4 @@
-package discovery
+﻿package discovery
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // DecompositionTask represents a single decomposed task
@@ -563,3 +563,4 @@ func getWorkloadTypeForCategory(category ApplicationCategory) string {
 	}
 	return "unknown"
 }
+

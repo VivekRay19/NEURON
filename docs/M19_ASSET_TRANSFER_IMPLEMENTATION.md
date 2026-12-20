@@ -1,7 +1,7 @@
-# M19 Asset Transfer Implementation Plan
+﻿# M19 Asset Transfer Implementation Plan
 
 **Date**: December 2026  
-**Repository**: https://github.com/VivekRay19/NEXUS.git  
+**Repository**: https://github.com/VivekRay19/NEURON.git  
 **Current Commit**: 4328b2a459402c3038adeed406d120d5d151eca6
 
 ---
@@ -30,7 +30,7 @@
 - `TaskExecutionResult.OutputArtifacts`: `map[string]string` - logical name -> local path
 - Executors (Blender, FFmpeg, Python) populate OutputArtifacts with local file paths
 
-#### 4. Protobuf Definitions (`api/nexus/v1/workload.proto`)
+#### 4. Protobuf Definitions (`api/neuron/v1/workload.proto`)
 - `InputArtifact`: name, sha256, size_bytes, content_type, required
 - `OutputArtifact`: name, format, sha256, estimated_size_bytes, required
 - `SubmitResultRequest`: worker_id, task_id, lease_id, result, execution_time_ms
@@ -49,13 +49,13 @@
 - Adapters declare `InputDependencies` in WorkloadPlan
 - Worker receives task but doesn't download/resolve assets
 - `ExecutionRequest.InputArtifacts` is empty when executor runs
-- Need: Asset download → cache verification → populate InputArtifacts
+- Need: Asset download â†’ cache verification â†’ populate InputArtifacts
 
 ### Gap 2: Output Artifact Upload
 - Executors produce output files and populate `TaskExecutionResult.OutputArtifacts`
 - Worker submits result via `SubmitResultRequest` which only has `result` bytes
 - No mechanism to upload output artifact files to coordinator
-- Need: Upload output files → verify checksums → register assets
+- Need: Upload output files â†’ verify checksums â†’ register assets
 
 ### Gap 3: Protobuf Extension
 - `SubmitResultRequest` needs `repeated OutputArtifactReference output_artifacts`
@@ -131,7 +131,7 @@
 
 ### Worker Upload Flow
 ```
-1. Executor completes → TaskExecutionResult.OutputArtifacts = {"output_file": "/tmp/render_0001.png"}
+1. Executor completes â†’ TaskExecutionResult.OutputArtifacts = {"output_file": "/tmp/render_0001.png"}
 2. Worker: for each output artifact:
    a. Read file, compute SHA256
    b. POST /api/assets/upload?task_id=...&name=output_file&sha256=...&size=...

@@ -1,4 +1,4 @@
-# M23 Runtime Selection Design
+﻿# M23 Runtime Selection Design
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
@@ -8,7 +8,7 @@
 
 ## Overview
 
-NEXUS M23 introduces a runtime selection layer that considers multiple factors when assigning tasks to workers. This document describes the selection criteria, compatibility requirements, and selection rules.
+NEURON M23 introduces a runtime selection layer that considers multiple factors when assigning tasks to workers. This document describes the selection criteria, compatibility requirements, and selection rules.
 
 ---
 
@@ -29,7 +29,7 @@ NEXUS M23 introduces a runtime selection layer that considers multiple factors w
 The runtime must support the required task type:
 
 ```
-TaskType ∈ Runtime.SupportedTaskTypes
+TaskType âˆˆ Runtime.SupportedTaskTypes
 ```
 
 **Implementation**: `ExecutorRegistry.Get(taskType)` returns compatible executor
@@ -57,7 +57,7 @@ Runtime.HealthCheck() == SUCCESS
 Protocol versions must match:
 
 ```
-Task.ProtocolVersion ∈ Runtime.SupportedProtocolVersions
+Task.ProtocolVersion âˆˆ Runtime.SupportedProtocolVersions
 ```
 
 **Implementation**: Protocol version validated in request/response
@@ -71,7 +71,7 @@ Task.ProtocolVersion ∈ Runtime.SupportedProtocolVersions
 Runtime must support the worker's OS:
 
 ```
-Worker.OS ∈ Runtime.SupportedOS
+Worker.OS âˆˆ Runtime.SupportedOS
 ```
 
 **Implementation**: Capability registration includes OS support
@@ -85,7 +85,7 @@ Worker.OS ∈ Runtime.SupportedOS
 Runtime must support the worker's architecture:
 
 ```
-Worker.Arch ∈ Runtime.SupportedArch
+Worker.Arch âˆˆ Runtime.SupportedArch
 ```
 
 **Implementation**: Capability registration includes architecture support
@@ -127,7 +127,7 @@ Worker.AvailableMemory >= Task.ResourceNeeds.MemoryBytes
 If task requires GPU, worker must have compatible GPU:
 
 ```
-Task.RequiresGPU → Worker.HasGPU && Worker.GPUCompatible
+Task.RequiresGPU â†’ Worker.HasGPU && Worker.GPUCompatible
 ```
 
 **Implementation**: Worker capability reporting includes GPU info
@@ -141,7 +141,7 @@ Task.RequiresGPU → Worker.HasGPU && Worker.GPUCompatible
 For AI inference, execution provider must be available:
 
 ```
-Task.RequestedProvider ∈ Worker.AvailableProviders
+Task.RequestedProvider âˆˆ Worker.AvailableProviders
 ```
 
 **Implementation**: Python runtime reports available execution providers
@@ -155,7 +155,7 @@ Task.RequestedProvider ∈ Worker.AvailableProviders
 Required dependencies must be installed:
 
 ```
-Task.RequiredDependencies ⊆ Worker.InstalledDependencies
+Task.RequiredDependencies âŠ† Worker.InstalledDependencies
 ```
 
 **Implementation**: Worker capability reporting includes installed packages
@@ -169,7 +169,7 @@ Task.RequiredDependencies ⊆ Worker.InstalledDependencies
 Runtime must satisfy security requirements:
 
 ```
-Task.SecurityPolicy ⊆ Runtime.SecurityCapabilities
+Task.SecurityPolicy âŠ† Runtime.SecurityCapabilities
 ```
 
 **Implementation**: Security policy validation
@@ -257,29 +257,29 @@ Task.SecurityPolicy ⊆ Runtime.SecurityCapabilities
 
 ## Runtime Compatibility Matrix
 
-### Task Type → Runtime Mapping
+### Task Type â†’ Runtime Mapping
 
 | Task Type | Go | Python | Rust | Blender | FFmpeg |
 |-----------|----|--------|------|---------|--------|
-| monte_carlo_pi | ✅ | ❌ | ❌ | ❌ | ❌ |
-| mandelbrot | ✅ | ❌ | ❌ | ❌ | ❌ |
-| batch-text-analysis-task | ✅ | ❌ | ❌ | ❌ | ❌ |
-| python_script | ❌ | ✅ | ❌ | ❌ | ❌ |
-| python_batch | ❌ | ✅ | ❌ | ❌ | ❌ |
-| python_ai_inference | ❌ | ✅ | ❌ | ❌ | ❌ |
-| python_ai_inference_distributed | ❌ | ✅ | ❌ | ❌ | ❌ |
-| python_ml_train | ❌ | ✅ | ❌ | ❌ | ❌ |
-| python_data_processing | ❌ | ✅ | ❌ | ❌ | ❌ |
-| rust_vector_sum | ❌ | ❌ | ✅ | ❌ | ❌ |
-| rust_vector_dot | ❌ | ❌ | ✅ | ❌ | ❌ |
-| rust_vector_scale | ❌ | ❌ | ✅ | ❌ | ❌ |
-| blender_render_frame | ❌ | ❌ | ❌ | ✅ | ❌ |
-| blender_render_tile | ❌ | ❌ | ❌ | ✅ | ❌ |
-| ffmpeg_transcode | ❌ | ❌ | ❌ | ❌ | ✅ |
-| ffmpeg_video_segment | ❌ | ❌ | ❌ | ❌ | ✅ |
-| ffmpeg_audio_process | ❌ | ❌ | ❌ | ❌ | ✅ |
-| ffmpeg_probe | ❌ | ❌ | ❌ | ❌ | ✅ |
-| ffmpeg_concat | ❌ | ❌ | ❌ | ❌ | ✅ |
+| monte_carlo_pi | âœ… | âŒ | âŒ | âŒ | âŒ |
+| mandelbrot | âœ… | âŒ | âŒ | âŒ | âŒ |
+| batch-text-analysis-task | âœ… | âŒ | âŒ | âŒ | âŒ |
+| python_script | âŒ | âœ… | âŒ | âŒ | âŒ |
+| python_batch | âŒ | âœ… | âŒ | âŒ | âŒ |
+| python_ai_inference | âŒ | âœ… | âŒ | âŒ | âŒ |
+| python_ai_inference_distributed | âŒ | âœ… | âŒ | âŒ | âŒ |
+| python_ml_train | âŒ | âœ… | âŒ | âŒ | âŒ |
+| python_data_processing | âŒ | âœ… | âŒ | âŒ | âŒ |
+| rust_vector_sum | âŒ | âŒ | âœ… | âŒ | âŒ |
+| rust_vector_dot | âŒ | âŒ | âœ… | âŒ | âŒ |
+| rust_vector_scale | âŒ | âŒ | âœ… | âŒ | âŒ |
+| blender_render_frame | âŒ | âŒ | âŒ | âœ… | âŒ |
+| blender_render_tile | âŒ | âŒ | âŒ | âœ… | âŒ |
+| ffmpeg_transcode | âŒ | âŒ | âŒ | âŒ | âœ… |
+| ffmpeg_video_segment | âŒ | âŒ | âŒ | âŒ | âœ… |
+| ffmpeg_audio_process | âŒ | âŒ | âŒ | âŒ | âœ… |
+| ffmpeg_probe | âŒ | âŒ | âŒ | âŒ | âœ… |
+| ffmpeg_concat | âŒ | âŒ | âŒ | âŒ | âœ… |
 
 ---
 
@@ -359,3 +359,4 @@ When resources are exhausted:
 - M23 Execution Contract: `M23_EXECUTION_CONTRACT.md`
 - M23 Recovery Design: `M23_RECOVERY_DESIGN.md`
 - M23 Security Architecture: `M23_SECURITY_ARCHITECTURE.md`
+

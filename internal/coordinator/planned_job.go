@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/rs/zerolog/log"
 )
 
@@ -431,3 +431,4 @@ func (s *Server) AdapterRegistry() *adapter.AdapterRegistry {
 func (s *Server) WorkloadRuntime() *adapter.WorkloadRuntime {
 	return s.workloadRuntime
 }
+

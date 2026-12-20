@@ -1,4 +1,4 @@
-package execution
+﻿package execution
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	blenderadapter "github.com/nexus/examples/adapters/blender"
+	blenderadapter "github.com/VivekRay19/NEURON/examples/adapters/blender"
 )
 
 // BlenderExecutor implements TaskExecutor for Blender rendering tasks.

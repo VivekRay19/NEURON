@@ -1,4 +1,4 @@
-package benchmarks
+﻿package benchmarks
 
 import (
 	"context"
@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/compute"
-	"github.com/nexus/internal/compute/pi"
-	"github.com/nexus/internal/coordinator"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/compute"
+	"github.com/VivekRay19/NEURON/internal/compute/pi"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
 )
 
 // BenchmarkIntegrationSingleWorker measures end-to-end with one worker
@@ -395,3 +395,5 @@ func BenchmarkIntegrationNetworkLatency(b *testing.B) {
 		}
 	}
 }
+
+

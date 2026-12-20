@@ -1,4 +1,4 @@
-package benchmarks
+﻿package benchmarks
 
 import (
 	"context"
@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/coordinator"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
 )
 
 // BenchmarkJobCreation measures job creation throughput
@@ -564,3 +564,5 @@ func BenchmarkConcurrentJobs(b *testing.B) {
 	}
 	wg.Wait()
 }
+
+

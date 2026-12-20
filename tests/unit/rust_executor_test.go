@@ -1,4 +1,4 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/execution"
+	"github.com/VivekRay19/NEURON/internal/execution"
 )
 
 // TestRustExecutorSupportedTaskTypes verifies the Rust executor advertises
@@ -127,7 +127,7 @@ func TestRustExecutorCancelMissingTask(t *testing.T) {
 // TestRustExecutorFindExecutable verifies executable discovery.
 func TestRustExecutorFindExecutable(t *testing.T) {
 	// Test with environment variable override
-	t.Setenv("NEXUS_RUST_RUNTIME", "/nonexistent/test/path")
+	t.Setenv("NEURON_RUST_RUNTIME", "/nonexistent/test/path")
 
 	_, err := execution.FindRustExecutable()
 	if err == nil {
@@ -217,3 +217,4 @@ esac
 		t.Logf("fake binary execution result: status=%d error=%s", result.Status, result.Error)
 	}
 }
+

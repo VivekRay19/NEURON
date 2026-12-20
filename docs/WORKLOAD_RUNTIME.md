@@ -1,11 +1,11 @@
-# Workload Runtime
+﻿# Workload Runtime
 
 **Status:** Implemented (M12)
-**Package:** `github.com/nexus/pkg/adapter`
+**Package:** `github.com/neuron/pkg/adapter`
 **Coordinator integration:** `internal/coordinator/planned_job.go`
 
 The workload runtime is the bridge between application adapters and the existing
-NEXUS scheduler. It accepts an application-level `WorkloadRequest`, asks an
+NEURON scheduler. It accepts an application-level `WorkloadRequest`, asks an
 adapter for a `WorkloadPlan`, submits the plan as a normal job, monitors task
 progress, and aggregates results back into an `ApplicationResult`.
 
@@ -20,30 +20,30 @@ SQLite tables as `monte_carlo_pi` and `mandelbrot`.
 
 ```
 Client / CLI / Dashboard
-        │  WorkloadRequest
-        ▼
+        â”‚  WorkloadRequest
+        â–¼
 WorkloadRuntime.SubmitWorkload
-        │
-        ├─ resolve adapter (AdapterID or unique workload type)
-        ├─ adapter.Plan(ctx, request)
-        ├─ plan.Validate()
-        ├─ adapter.Validate(ctx, plan)
-        ├─ optional asset resolution (SHA-256 content-addressed cache)
-        ▼
+        â”‚
+        â”œâ”€ resolve adapter (AdapterID or unique workload type)
+        â”œâ”€ adapter.Plan(ctx, request)
+        â”œâ”€ plan.Validate()
+        â”œâ”€ adapter.Validate(ctx, plan)
+        â”œâ”€ optional asset resolution (SHA-256 content-addressed cache)
+        â–¼
 WorkloadBridge.CreatePlannedJob
-        │
-        ├─ INSERT jobs row (job_id = workload_id)
-        ├─ AddJob to in-memory aggregator
-        └─ EnqueueTask for every TaskDefinition
-        ▼
+        â”‚
+        â”œâ”€ INSERT jobs row (job_id = workload_id)
+        â”œâ”€ AddJob to in-memory aggregator
+        â””â”€ EnqueueTask for every TaskDefinition
+        â–¼
 Existing scheduler / task queue / leases / workers
-        │
-        ▼
+        â”‚
+        â–¼
 WorkloadBridge.GetJobProgress + GetTaskResults
-        │
-        └─ adapter.AggregateResults
-                │
-                ▼
+        â”‚
+        â””â”€ adapter.AggregateResults
+                â”‚
+                â–¼
         ApplicationResult + ActiveWorkload snapshot
 ```
 
@@ -104,23 +104,23 @@ Task statuses map to adapter results:
 
 ```
 DISCOVERED
-   │
-   ▼
-VALIDATING ──(plan/validate error)──► FAILED
-   │
-   ▼
+   â”‚
+   â–¼
+VALIDATING â”€â”€(plan/validate error)â”€â”€â–º FAILED
+   â”‚
+   â–¼
 QUEUED
-   │
-   ▼
+   â”‚
+   â–¼
 RUNNING
-   │
-   ▼
-AGGREGATING ──(aggregation error)──► FAILED
-   │
-   ├──► COMPLETED
-   ├──► PARTIAL
-   ├──► FAILED
-   └──► CANCELLED
+   â”‚
+   â–¼
+AGGREGATING â”€â”€(aggregation error)â”€â”€â–º FAILED
+   â”‚
+   â”œâ”€â”€â–º COMPLETED
+   â”œâ”€â”€â–º PARTIAL
+   â”œâ”€â”€â–º FAILED
+   â””â”€â”€â–º CANCELLED
 ```
 
 - Terminal states are immutable.
@@ -254,3 +254,4 @@ if !worker.MeetsRequirements(task.ResourceNeeds) {
 - **DAG Not Execution-Gated**: Dependencies validated but tasks enqueued immediately
 - **Resource Limits Not Enforced**: Requirements carried to job config but scheduler enforcement is best-effort
 - **No Dynamic Plugin Loading**: Adapters must be linked into coordinator/worker binary
+

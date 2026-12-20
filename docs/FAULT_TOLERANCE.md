@@ -1,8 +1,8 @@
-# NEXUS Fault Tolerance
+﻿# NEURON Fault Tolerance
 
 ## Overview
 
-NEXUS M10 introduces comprehensive fault tolerance mechanisms including:
+NEURON M10 introduces comprehensive fault tolerance mechanisms including:
 
 - **Reliable lease management** with persistence guarantees and fencing
 - **Proactive lease renewal** with heartbeat acknowledgements
@@ -16,8 +16,8 @@ NEXUS M10 introduces comprehensive fault tolerance mechanisms including:
 ### Lease Lifecycle
 
 ```
-Created → Assigned → Renewed (heartbeat) → Completed/Failed/Cancelled/Expired
-                    ↓
+Created â†’ Assigned â†’ Renewed (heartbeat) â†’ Completed/Failed/Cancelled/Expired
+                    â†“
               Released/Recovered
 ```
 
@@ -111,7 +111,7 @@ ALTER TABLE tasks ADD COLUMN checkpoint_updated_at INTEGER;
 
 ### Checkpoint Protocol
 
-**Worker → Coordinator (SaveCheckpoint):**
+**Worker â†’ Coordinator (SaveCheckpoint):**
 ```protobuf
 message SaveCheckpointRequest {
   string worker_id = 1;
@@ -129,7 +129,7 @@ message SaveCheckpointRequest {
 3. Task-lease ID match
 4. Task status = LEASED
 5. Sequence number > current stored sequence
-6. Payload size ≤ 1MB
+6. Payload size â‰¤ 1MB
 
 ### Monte Carlo Pi Checkpoint Implementation
 
@@ -203,7 +203,7 @@ When worker heartbeats stop:
 
 1. Worker process terminates
 2. Heartbeats stop
-3. Coordinator marks worker suspect → offline
+3. Coordinator marks worker suspect â†’ offline
 4. `ExpireWorkerLeases()` reclaims unfinished tasks
 5. Tasks requeued with preserved checkpoints
 6. Another worker receives task with checkpoint data

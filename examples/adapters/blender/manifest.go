@@ -1,19 +1,19 @@
-package blender
+﻿package blender
 
 import (
 	"time"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // Manifest returns the Blender adapter manifest.
 func Manifest() adapter.AdapterManifest {
 	return adapter.AdapterManifest{
-		ID:            "com.nexus.blender",
+		ID:            "com.neuron.blender",
 		Name:          "Blender",
 		Version:       "1.0.0",
 		Description:   "Blender 3D rendering adapter for distributed rendering",
-		Publisher:     "NEXUS",
+		Publisher:     "NEURON",
 		SupportedOS:   []string{"windows", "linux", "darwin"},
 		SupportedArch: []string{"amd64"},
 		SupportedApplications: []adapter.ApplicationIdentity{
@@ -48,3 +48,5 @@ func Manifest() adapter.AdapterManifest {
 		UpdatedAt:             time.Now(),
 	}
 }
+
+

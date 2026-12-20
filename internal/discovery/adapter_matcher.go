@@ -1,4 +1,4 @@
-package discovery
+﻿package discovery
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // AdapterMatcher matches discovered applications to registered adapters
@@ -291,3 +291,4 @@ func (am *AdapterMatcher) ClearCache() {
 	am.cache = make(map[string]*AdapterMatch)
 	am.lastRefresh = time.Time{}
 }
+

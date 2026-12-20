@@ -1,4 +1,4 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nexus/internal/execution"
-	pythonadapter "github.com/nexus/examples/adapters/python"
+	"github.com/VivekRay19/NEURON/internal/execution"
+	pythonadapter "github.com/VivekRay19/NEURON/examples/adapters/python"
 )
 
 // writeFakeRunner creates a deterministic fake inference runner script that
@@ -276,7 +276,7 @@ func TestPythonExecutorRunnerDiscovery(t *testing.T) {
 	}
 
 	// Test environment variable override
-	t.Setenv("NEXUS_PYTHON_RUNNER", fakeRunner)
+	t.Setenv("NEURON_PYTHON_RUNNER", fakeRunner)
 	executor2 := execution.NewPythonExecutor()
 	if executor2 == nil {
 		t.Fatal("expected executor with env override")
@@ -330,3 +330,4 @@ func TestPythonExecutorArtifactResolutionError(t *testing.T) {
 		t.Errorf("expected clear artifact error, got: %s", result.Error)
 	}
 }
+

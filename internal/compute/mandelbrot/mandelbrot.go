@@ -1,4 +1,4 @@
-package mandelbrot
+﻿package mandelbrot
 
 import (
 	"bytes"
@@ -9,8 +9,8 @@ import (
 	"image/png"
 	"math"
 
-	v1 "github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/compute"
+	v1 "github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/compute"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -161,3 +161,5 @@ func colorForIteration(iter, maxIter int) color.RGBA {
 		A: 255,
 	}
 }
+
+

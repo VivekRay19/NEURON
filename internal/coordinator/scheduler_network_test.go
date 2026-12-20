@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"context"
@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/interfaces"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -223,3 +223,4 @@ func TestCanScheduleWithNetworkNoEligibleWorkers(t *testing.T) {
 	assert.False(t, ok)
 	assert.Empty(t, workers)
 }
+

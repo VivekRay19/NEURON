@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"context"
@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/interfaces"
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/storage"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -662,3 +662,5 @@ func TestRebalancerLifecycleReleasesDatabase(t *testing.T) {
 	// The database file is no longer held open; this must not fail on cleanup.
 	require.FileExists(t, filepath.Join(tmpDir, "test.db"))
 }
+
+

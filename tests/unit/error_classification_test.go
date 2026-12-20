@@ -1,9 +1,9 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"testing"
 
-	"github.com/nexus/internal/execution"
+	"github.com/VivekRay19/NEURON/internal/execution"
 )
 
 // TestErrorClassificationTimeout verifies timeout errors are classified correctly.
@@ -229,3 +229,4 @@ func containsHelper(s, substr string) bool {
 	}
 	return false
 }
+

@@ -1,4 +1,4 @@
-package distribution
+﻿package distribution
 
 import (
 	"math"
@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
 	"github.com/rs/zerolog/log"
 	"github.com/shirou/gopsutil/v4/mem"
 )
@@ -422,3 +422,4 @@ func (hp *HostProtectionImpl) GetReservation() interfaces.ResourceAllocation {
 		MaxConcurrentTasks: 2,
 	}
 }
+

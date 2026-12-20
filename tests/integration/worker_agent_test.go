@@ -1,4 +1,4 @@
-package integration_test
+﻿package integration_test
 
 import (
 	"bytes"
@@ -16,17 +16,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/dashboard"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/execution"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/internal/storage"
-	"github.com/nexus/internal/worker"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/dashboard"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/execution"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/internal/storage"
+	"github.com/VivekRay19/NEURON/internal/worker"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // TestWorkerAgentExecutionPath tests the WorkerAgent execution path with real asset download/upload and executor.
@@ -112,7 +112,7 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 	client, csrfToken := authenticateTestUser(t, server, sessionMgr)
 
 	// ===== STEP 1: Host uploads input file via /api/assets/ingest =====
-	inputContent := "NEXUS M19 integration test"
+	inputContent := "NEURON M19 integration test"
 	inputSHA256 := sha256.Sum256([]byte(inputContent))
 	inputSHA256Hex := hex.EncodeToString(inputSHA256[:])
 
@@ -333,7 +333,7 @@ func TestWorkerAgentExecutionPath(t *testing.T) {
 								if err != nil {
 									t.Fatalf("read downloaded artifact %s: %v", name, err)
 								}
-								if string(content) != "NEXUS M19 integration test\nThis is the input content.\n" {
+								if string(content) != "NEURON M19 integration test\nThis is the input content.\n" {
 									t.Fatalf("downloaded artifact content mismatch: got %q", string(content))
 								}
 								t.Logf("Downloaded input artifact %s (%d bytes)", name, len(content))
@@ -529,7 +529,7 @@ func (e *testAssetExecutor) Execute(ctx context.Context, req *execution.Executio
 	}
 
 	if inputContent == "" {
-		inputContent = "NEXUS M19 integration test"
+		inputContent = "NEURON M19 integration test"
 	}
 
 	// Process the input
@@ -553,3 +553,5 @@ func (e *testAssetExecutor) Execute(ctx context.Context, req *execution.Executio
 		},
 	}, nil
 }
+
+

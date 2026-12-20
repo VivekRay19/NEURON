@@ -1,4 +1,4 @@
-package adapter
+﻿package adapter
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -2095,3 +2095,5 @@ func validateExecutionRequirements(er *ExecutionRequirements) error {
 	}
 	return nil
 }
+
+

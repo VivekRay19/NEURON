@@ -1,4 +1,4 @@
-package discovery
+﻿package discovery
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // WorkloadIntelligence provides workload offloading intelligence
@@ -548,3 +548,4 @@ func (wi *WorkloadIntelligence) GetPotentialOffload(ctx context.Context) []*Work
 	}
 	return potential
 }
+

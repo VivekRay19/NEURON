@@ -1,10 +1,10 @@
-package distribution
+﻿package distribution
 
 import (
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/internal/storage"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -187,3 +187,4 @@ func TestDistributionPolicyPersistence_UpdatePolicy(t *testing.T) {
 	assert.Equal(t, 2.0, loaded.MinBenefitThreshold)
 	assert.True(t, loaded.UpdatedAt.After(loaded.CreatedAt))
 }
+

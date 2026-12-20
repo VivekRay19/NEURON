@@ -1,4 +1,4 @@
-package worker
+﻿package worker
 
 import (
 	"context"
@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/rs/zerolog/log"
 )
 
@@ -477,3 +477,4 @@ func (m *WorkerAssetManager) verifyFileSHA256(path, expected string) error {
 	}
 	return nil
 }
+

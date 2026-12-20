@@ -1,8 +1,8 @@
-# NEXUS Firewall & Network Troubleshooting Guide
+﻿# NEURON Firewall & Network Troubleshooting Guide
 
 ## Overview
 
-This guide helps diagnose and resolve network connectivity issues in NEXUS distributed computing clusters on Windows LAN environments.
+This guide helps diagnose and resolve network connectivity issues in NEURON distributed computing clusters on Windows LAN environments.
 
 ## Required Ports
 
@@ -41,17 +41,17 @@ Worker logs show connection errors or timeout when connecting to coordinator.
 3. **Check firewall on coordinator**
    ```powershell
    # Check if rule exists
-   Get-NetFirewallRule -DisplayName "NEXUS*"
+   Get-NetFirewallRule -DisplayName "neuron*"
    
    # Check if rule is enabled
-   Get-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" | Select-Object Enabled, Direction, Action, LocalPort
+   Get-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" | Select-Object Enabled, Direction, Action, LocalPort
    ```
 
 #### Common Causes & Fixes
 
 | Cause | Solution |
 |-------|----------|
-| Firewall blocking port 50051 | Add inbound rule: `New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet` |
+| Firewall blocking port 50051 | Add inbound rule: `New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet` |
 | Network profile is "Public" | Change to Private: `Set-NetConnectionProfile -InterfaceAlias "Ethernet" -NetworkCategory Private` |
 | Wrong IP address | Verify coordinator LAN IP with `ipconfig` |
 | Coordinator not listening on 0.0.0.0 | Use `--grpc-listen=0.0.0.0:50051` |
@@ -83,7 +83,7 @@ Invoke-WebRequest http://localhost:8080 -UseBasicParsing
 #### Fix
 ```powershell
 # Add firewall rule for dashboard
-New-NetFirewallRule -DisplayName "NEXUS Coordinator HTTP" `
+New-NetFirewallRule -DisplayName "NEURON Coordinator HTTP" `
   -Direction Inbound -Protocol TCP -LocalPort 8080 `
   -Action Allow -Profile Private -RemoteAddress LocalSubnet
 ```
@@ -105,7 +105,7 @@ Get-Service dnscache
 Get-NetConnectionProfile
 
 # Test mDNS resolution
-Resolve-DnsName -Name "nexus-coordinator.local" -Type PTR
+Resolve-DnsName -Name "neuron-coordinator.local" -Type PTR
 ```
 
 #### Common Causes & Fixes
@@ -121,8 +121,8 @@ Resolve-DnsName -Name "nexus-coordinator.local" -Type PTR
 #### Manual Connection Fallback
 ```powershell
 # Always works if network connectivity exists
-.\nexus-worker.exe --coordinator=192.168.1.10:50051 `
-  --auth-token=$env:NEXUS_AUTH_TOKEN --id=worker-1 --slots=2
+.\neuron-worker.exe --coordinator=192.168.1.10:50051 `
+  --auth-token=$env:neuron_AUTH_TOKEN --id=worker-1 --slots=2
 ```
 
 ---
@@ -145,7 +145,7 @@ Worker shows "Offline" or "Suspect" in dashboard despite running.
 #### Configuration Tuning
 ```powershell
 # More tolerant settings for unstable networks
-.\nexus-coordinator.exe --heartbeat-interval=10 `
+.\neuron-coordinator.exe --heartbeat-interval=10 `
   --worker-suspect-threshold=30 --worker-offline-threshold=45
 ```
 
@@ -161,11 +161,11 @@ Worker shows "Offline" or "Suspect" in dashboard despite running.
 #### Checks
 ```powershell
 # Verify token matches exactly (case-sensitive, no extra spaces)
-$env:NEXUS_AUTH_TOKEN
+$env:neuron_AUTH_TOKEN
 # Compare on coordinator and worker machines
 
 # Check for special characters that need escaping
-$env:NEXUS_AUTH_TOKEN | ForEach-Object { $_ -replace '[''"]', '' }
+$env:neuron_AUTH_TOKEN | ForEach-Object { $_ -replace '[''"]', '' }
 ```
 
 #### Token Requirements
@@ -227,7 +227,7 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/workers" -Headers $headers
 #### Checks
 ```powershell
 # Verify database integrity
-.\nexusctl db verify --db-path ./data/nexus.db
+.\neuronctl db verify --db-path ./data/neuron.db
 
 # Check database locks
 # Ensure only ONE coordinator instance runs
@@ -271,34 +271,34 @@ netstat -an | FindStr :50051
 netstat -an | FindStr :8080
 
 # Check firewall rules
-Get-NetFirewallRule -DisplayName "NEXUS*" | Format-Table DisplayName, Enabled, Direction, Action, LocalPort
+Get-NetFirewallRule -DisplayName "neuron*" | Format-Table DisplayName, Enabled, Direction, Action, LocalPort
 
 # Check network profile
 Get-NetConnectionProfile
 
 # Test mDNS
-Resolve-DnsName -Name "nexus-coordinator.local" -Type PTR
+Resolve-DnsName -Name "neuron-coordinator.local" -Type PTR
 ```
 
 ### Service Diagnostics
 ```powershell
 # Check if processes running
-Get-Process nexus*
+Get-Process neuron*
 
 # Check logs (if file logging enabled)
-Get-Content nexus.log -Tail 50
+Get-Content neuron.log -Tail 50
 
 # Check database
-.\nexusctl db verify --db-path ./data/nexus.db
+.\neuronctl db verify --db-path ./data/neuron.db
 ```
 
 ### Resource Monitoring
 ```powershell
 # CPU/Memory
-Get-Process nexus* | Select-Object Id, ProcessName, CPU, WorkingSet, PM
+Get-Process neuron* | Select-Object Id, ProcessName, CPU, WorkingSet, PM
 
 # Network connections
-Get-NetTCPConnection -OwningProcess (Get-Process nexus-coordinator).Id
+Get-NetTCPConnection -OwningProcess (Get-Process neuron-coordinator).Id
 ```
 
 ---
@@ -308,13 +308,13 @@ Get-NetTCPConnection -OwningProcess (Get-Process nexus-coordinator).Id
 ### Coordinator Machine (Run as Admin)
 ```powershell
 # gRPC port
-New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet
 
 # HTTP Dashboard
-New-NetFirewallRule -DisplayName "NEXUS Coordinator HTTP" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName "NEURON Coordinator HTTP" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private -RemoteAddress LocalSubnet
 
 # mDNS (if needed)
-New-NetFirewallRule -DisplayName "NEXUS mDNS" -Direction Inbound -Protocol UDP -LocalPort 5353 -Action Allow -Profile Private -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName "NEURON mDNS" -Direction Inbound -Protocol UDP -LocalPort 5353 -Action Allow -Profile Private -RemoteAddress LocalSubnet
 ```
 
 ### Worker Machine (Usually Not Needed)
@@ -328,8 +328,8 @@ New-NetFirewallRule -DisplayName "NEXUS mDNS" -Direction Inbound -Protocol UDP -
 ## Verification Checklist
 
 After applying firewall rules:
-- [ ] `Test-NetConnection -ComputerName <COORD_IP> -Port 50051` → TcpTestSucceeded: True
-- [ ] `Test-NetConnection -ComputerName <COORD_IP> -Port 8080` → TcpTestSucceeded: True (coordinator only)
+- [ ] `Test-NetConnection -ComputerName <COORD_IP> -Port 50051` â†’ TcpTestSucceeded: True
+- [ ] `Test-NetConnection -ComputerName <COORD_IP> -Port 8080` â†’ TcpTestSucceeded: True (coordinator only)
 - [ ] Dashboard loads at `http://<COORD_IP>:8080`
 - [ ] Worker registers and shows "Online" in dashboard
 - [ ] Job submission works and tasks distribute
@@ -341,8 +341,8 @@ After applying firewall rules:
 
 1. **Enable debug logging**:
    ```powershell
-   $env:NEXUS_LOG_LEVEL = "debug"
-   .\nexus-coordinator.exe ...
+   $env:neuron_LOG_LEVEL = "debug"
+   .\neuron-coordinator.exe ...
    ```
 
 2. **Check both coordinator AND worker logs** for error messages
@@ -351,7 +351,7 @@ After applying firewall rules:
 
 4. **Try manual connection** to bypass mDNS:
    ```powershell
-   .\nexus-worker.exe --coordinator=<COORD_IP>:50051 --auth-token=...
+   .\neuron-worker.exe --coordinator=<COORD_IP>:50051 --auth-token=...
    ```
 
 5. **Temporarily disable firewall** (test only!):
@@ -368,5 +368,5 @@ After applying firewall rules:
 If issues persist:
 1. Collect: Coordinator logs, Worker logs, Firewall rules, Network config
 2. Run: `.\scripts\lan-test.ps1` (automated diagnostics)
-3. File issue at: https://github.com/VivekRay19/NEXUS/issues
-4. Include: OS version, Go version, NEXUS version, network topology
+3. File issue at: https://github.com/VivekRay19/NEURON/issues
+4. Include: OS version, Go version, NEURON version, network topology

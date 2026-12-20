@@ -1,4 +1,4 @@
-# NEXUS M19 — Hybrid Multi-Language Runtime Architecture Assessment and Plan
+﻿# NEURON M19 â€” Hybrid Multi-Language Runtime Architecture Assessment and Plan
 
 **Status:** Planning (Pre-Implementation)  
 **Date:** December 2026  
@@ -23,49 +23,49 @@
 ### 1.1 High-Level Components
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                      NEXUS CONTROL PLANE (Go)                   │
-│  ┌─────────────┐  ┌──────────────┐  ┌────────────────────────┐ │
-│  │ Coordinator │  │ Scheduler    │  │ Workload Runtime       │ │
-│  │  - Jobs     │  │  - Fair-share│  │  - Adapter Registry    │ │
-│  │  - Workers  │  │  - Priority  │  │  - Plan/Validate/Agg   │ │
-│  │  - Leases   │  │  - Resource  │  │  - State Monitoring    │ │
-│  │  - Tasks    │  │  - Network   │  └───────────┬────────────┘ │
-│  │  - Aggreg.  │  │  - Rebalance │              │              │
-│  └──────┬──────┘  └──────┬───────┘              │              │
-│         │                │                      ▼              │
-│         │         ┌──────▼───────┐    ┌─────────────────┐    │
-│         │         │ Worker       │    │ Asset Cache     │    │
-│         │         │ Registry     │    │ (Content-addr)  │    │
-│         │         └──────────────┘    └─────────────────┘    │
-│         ▼                                                        │
-│  ┌──────────────────┐                                           │
-│  │ SQLite + gRPC    │                                           │
-│  └──────────────────┘                                           │
-└─────────────────────────────────────────────────────────────────┘
-                              │
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                      NEURON CONTROL PLANE (Go)                   â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”‚
+â”‚  â”‚ Coordinator â”‚  â”‚ Scheduler    â”‚  â”‚ Workload Runtime       â”‚ â”‚
+â”‚  â”‚  - Jobs     â”‚  â”‚  - Fair-shareâ”‚  â”‚  - Adapter Registry    â”‚ â”‚
+â”‚  â”‚  - Workers  â”‚  â”‚  - Priority  â”‚  â”‚  - Plan/Validate/Agg   â”‚ â”‚
+â”‚  â”‚  - Leases   â”‚  â”‚  - Resource  â”‚  â”‚  - State Monitoring    â”‚ â”‚
+â”‚  â”‚  - Tasks    â”‚  â”‚  - Network   â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â”‚
+â”‚  â”‚  - Aggreg.  â”‚  â”‚  - Rebalance â”‚              â”‚              â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”˜              â”‚              â”‚
+â”‚         â”‚                â”‚                      â–¼              â”‚
+â”‚         â”‚         â”Œâ”€â”€â”€â”€â”€â”€â–¼â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”‚
+â”‚         â”‚         â”‚ Worker       â”‚    â”‚ Asset Cache     â”‚    â”‚
+â”‚         â”‚         â”‚ Registry     â”‚    â”‚ (Content-addr)  â”‚    â”‚
+â”‚         â”‚         â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â”‚
+â”‚         â–¼                                                        â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”                                           â”‚
+â”‚  â”‚ SQLite + gRPC    â”‚                                           â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜                                           â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                              â”‚
                     gRPC / Protocol Buffers
-                              │
-        ┌─────────────────────┼─────────────────────┐
-        ▼                     ▼                     ▼
-┌───────────────┐    ┌───────────────┐    ┌───────────────┐
-│ Go Worker     │    │ Go Worker     │    │ Go Worker     │
-│ (Agent)       │    │ (Agent)       │    │ (Agent)       │
-│  - TaskRunner │    │  - TaskRunner │    │  - TaskRunner │
-│  - compute    │    │  - compute    │    │  - compute    │
-│    Registry   │    │    Registry   │    │    Registry   │
-└───────────────┘    └───────────────┘    └───────────────┘
+                              â”‚
+        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+        â–¼                     â–¼                     â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ Go Worker     â”‚    â”‚ Go Worker     â”‚    â”‚ Go Worker     â”‚
+â”‚ (Agent)       â”‚    â”‚ (Agent)       â”‚    â”‚ (Agent)       â”‚
+â”‚  - TaskRunner â”‚    â”‚  - TaskRunner â”‚    â”‚  - TaskRunner â”‚
+â”‚  - compute    â”‚    â”‚  - compute    â”‚    â”‚  - compute    â”‚
+â”‚    Registry   â”‚    â”‚    Registry   â”‚    â”‚    Registry   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### 1.2 Execution Lifecycle (Current)
 
-1. **Workload Submission:** `WorkloadRuntime.SubmitWorkload()` → Adapter `Plan()` → `WorkloadPlan`
-2. **Plan Validation:** Adapter `Validate()` → Bridge `CreatePlannedJob()` → Coordinator creates Job + Tasks
+1. **Workload Submission:** `WorkloadRuntime.SubmitWorkload()` â†’ Adapter `Plan()` â†’ `WorkloadPlan`
+2. **Plan Validation:** Adapter `Validate()` â†’ Bridge `CreatePlannedJob()` â†’ Coordinator creates Job + Tasks
 3. **Task Enqueue:** Tasks inserted into `TaskQueue` with `TaskType`, `Payload`, `ResourceNeeds`
 4. **Worker Lease:** Workers call `LeaseTask()` with `SupportedTaskTypes`
-5. **Task Execution:** Worker looks up handler in `compute.Registry` → `TaskHandler.Execute()`
-6. **Result Submission:** Worker calls `SubmitResult()` → Coordinator persists result
-7. **Aggregation:** `WorkloadRuntime.PollOnce()` detects completion → Adapter `AggregateResults()`
+5. **Task Execution:** Worker looks up handler in `compute.Registry` â†’ `TaskHandler.Execute()`
+6. **Result Submission:** Worker calls `SubmitResult()` â†’ Coordinator persists result
+7. **Aggregation:** `WorkloadRuntime.PollOnce()` detects completion â†’ Adapter `AggregateResults()`
 
 ### 1.3 Adapter Ecosystem
 
@@ -96,7 +96,7 @@
 |-------|---------------|--------|
 | **Worker Agent** | `internal/worker/agent.go` imports `internal/compute` | Workers must be Go binaries |
 | **TaskRunner** | Calls `compute.TaskHandler.Execute()` directly | No pluggable execution runtime |
-| **Compute Registry** | `compute.Registry` maps `TaskType` → Go handler | Task types bound to Go implementations |
+| **Compute Registry** | `compute.Registry` maps `TaskType` â†’ Go handler | Task types bound to Go implementations |
 | **WorkloadRuntime** | Holds `ApplicationAdapter` (Go interface) | Adapters must be Go structs |
 | **Scheduler Bridge** | `schedulerWorkloadBridge` embeds `*Server` | Tied to Go coordinator internals |
 | **Protocol** | gRPC messages use Go-generated protobuf | Language-agnostic on wire, but payloads are Go-centric |
@@ -125,49 +125,49 @@
 
 ### 3.1 Design Principles
 
-1. **Language is a runtime property, not a coordinator concern** — Coordinator schedules based on capabilities, not implementation language
-2. **Versioned execution contracts** — Workers implement gRPC service; new runtimes add service implementations
-3. **Adapter-driven planning** — Adapters declare task requirements; scheduler matches to capable workers
-4. **No FFI unless proven necessary** — Separate processes communicate via gRPC
-5. **Backward compatibility** — Existing Go workers and adapters continue working unchanged
+1. **Language is a runtime property, not a coordinator concern** â€” Coordinator schedules based on capabilities, not implementation language
+2. **Versioned execution contracts** â€” Workers implement gRPC service; new runtimes add service implementations
+3. **Adapter-driven planning** â€” Adapters declare task requirements; scheduler matches to capable workers
+4. **No FFI unless proven necessary** â€” Separate processes communicate via gRPC
+5. **Backward compatibility** â€” Existing Go workers and adapters continue working unchanged
 
 ### 3.2 Component Responsibilities
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                      COORDINATOR (Go)                               │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │ Scheduler                                                     │   │
-│  │  - ScoreWorkerSuitability()  →  uses WorkerRuntimeCapability │   │
-│  │  - CanScheduleWithNetwork()    →  matches requirements       │   │
-│  │  - Rebalancer                  →  runtime-agnostic           │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │ Workload Runtime                                            │   │
-│  │  - SubmitWorkload()    →  Adapter.Plan()  → WorkloadPlan    │   │
-│  │  - Tasks carry: TaskSpec (portable) + RuntimeRequirements   │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │ Worker Registry (Extended)                                  │   │
-│  │  - Worker.RuntimeCapabilities: RuntimeCapability[]          │   │
-│  │  - Worker.SupportedTaskTypes: string[] (legacy + new)       │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
-                              │
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                      COORDINATOR (Go)                               â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚
+â”‚  â”‚ Scheduler                                                     â”‚   â”‚
+â”‚  â”‚  - ScoreWorkerSuitability()  â†’  uses WorkerRuntimeCapability â”‚   â”‚
+â”‚  â”‚  - CanScheduleWithNetwork()    â†’  matches requirements       â”‚   â”‚
+â”‚  â”‚  - Rebalancer                  â†’  runtime-agnostic           â”‚   â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚
+â”‚  â”‚ Workload Runtime                                            â”‚   â”‚
+â”‚  â”‚  - SubmitWorkload()    â†’  Adapter.Plan()  â†’ WorkloadPlan    â”‚   â”‚
+â”‚  â”‚  - Tasks carry: TaskSpec (portable) + RuntimeRequirements   â”‚   â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚
+â”‚  â”‚ Worker Registry (Extended)                                  â”‚   â”‚
+â”‚  â”‚  - Worker.RuntimeCapabilities: RuntimeCapability[]          â”‚   â”‚
+â”‚  â”‚  - Worker.SupportedTaskTypes: string[] (legacy + new)       â”‚   â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                              â”‚
                     gRPC / Protocol Buffers (v2)
-                              │
-        ┌─────────────────────┼─────────────────────┐
-        ▼                     ▼                     ▼
-┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐
-│ Go Worker         │ │ Rust Worker       │ │ Python Worker     │
-│ (Legacy + New)    │ │ (New)             │ │ (Future)          │
-│                   │ │                   │ │                   │
-│ Implements:       │ │ Implements:       │ │ Implements:       │
-│  - NexusCluster   │ │  - NexusCluster   │ │  - NexusCluster   │
-│  - TaskExecutor   │ │  - TaskExecutor   │ │  - TaskExecutor   │
-│  - (optional)     │ │  - Checkpointing  │ │  - Checkpointing  │
-│    Checkpointing  │ │                   │ │                   │
-└───────────────────┘ └───────────────────┘ └───────────────────┘
+                              â”‚
+        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+        â–¼                     â–¼                     â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ Go Worker         â”‚ â”‚ Rust Worker       â”‚ â”‚ Python Worker     â”‚
+â”‚ (Legacy + New)    â”‚ â”‚ (New)             â”‚ â”‚ (Future)          â”‚
+â”‚                   â”‚ â”‚                   â”‚ â”‚                   â”‚
+â”‚ Implements:       â”‚ â”‚ Implements:       â”‚ â”‚ Implements:       â”‚
+â”‚  - neuronCluster   â”‚ â”‚  - neuronCluster   â”‚ â”‚  - neuronCluster   â”‚
+â”‚  - TaskExecutor   â”‚ â”‚  - TaskExecutor   â”‚ â”‚  - TaskExecutor   â”‚
+â”‚  - (optional)     â”‚ â”‚  - Checkpointing  â”‚ â”‚  - Checkpointing  â”‚
+â”‚    Checkpointing  â”‚ â”‚                   â”‚ â”‚                   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### 3.3 New Protocol Contracts (v2)
@@ -329,11 +329,11 @@ type RuntimeRequirements struct {
 #### Task 19.1: Extend Worker Registration & Capability Advertisement
 
 **Files:**
-- `api/nexus/v1/cluster.proto` — Add `RuntimeCapability`, `ResourceInfo`, `CheckpointFeatures`
-- `internal/coordinator/registry.go` — Extend `Worker` struct with `RuntimeCapabilities`
-- `internal/coordinator/server.go` — Update `RegisterWorker` handler
-- `internal/worker/agent.go` — Send capabilities on registration
-- `internal/worker/config.go` — Add `RuntimeCapabilities` to `Config`
+- `api/neuron/v1/cluster.proto` â€” Add `RuntimeCapability`, `ResourceInfo`, `CheckpointFeatures`
+- `internal/coordinator/registry.go` â€” Extend `Worker` struct with `RuntimeCapabilities`
+- `internal/coordinator/server.go` â€” Update `RegisterWorker` handler
+- `internal/worker/agent.go` â€” Send capabilities on registration
+- `internal/worker/config.go` â€” Add `RuntimeCapabilities` to `Config`
 
 **Dependencies:** None (foundational)
 
@@ -356,10 +356,10 @@ type RuntimeRequirements struct {
 #### Task 19.2: Portable Task Specification & Adapter Contract Update
 
 **Files:**
-- `pkg/adapter/workload.go` — Add `RuntimeRequirements` to `TaskDefinition`/`WorkloadPlan`
-- `pkg/adapter/interface.go` — Update `Plan()` return type documentation
-- `internal/coordinator/planned_job.go` — Bridge reads `RuntimeRequirements`
-- `examples/adapters/batch-text-analysis/adapter.go` — Update example
+- `pkg/adapter/workload.go` â€” Add `RuntimeRequirements` to `TaskDefinition`/`WorkloadPlan`
+- `pkg/adapter/interface.go` â€” Update `Plan()` return type documentation
+- `internal/coordinator/planned_job.go` â€” Bridge reads `RuntimeRequirements`
+- `examples/adapters/batch-text-analysis/adapter.go` â€” Update example
 
 **Dependencies:** Task 19.1
 
@@ -382,9 +382,9 @@ type RuntimeRequirements struct {
 #### Task 19.3: Scheduler Runtime-Aware Matching
 
 **Files:**
-- `internal/coordinator/scheduler.go` — Extend `scoreWorkerSuitability`, `CanScheduleWithNetwork`
-- `internal/coordinator/worker_capability.go` — Add runtime filtering
-- `internal/interfaces/interfaces.go` — Add `RuntimeMatcher` interface if needed
+- `internal/coordinator/scheduler.go` â€” Extend `scoreWorkerSuitability`, `CanScheduleWithNetwork`
+- `internal/coordinator/worker_capability.go` â€” Add runtime filtering
+- `internal/interfaces/interfaces.go` â€” Add `RuntimeMatcher` interface if needed
 
 **Dependencies:** Task 19.1, 19.2
 
@@ -408,10 +408,10 @@ type RuntimeRequirements struct {
 #### Task 19.4: TaskExecutor gRPC Service (New Execution Contract)
 
 **Files:**
-- `api/nexus/v1/executor.proto` — New `TaskExecutor` service
-- `internal/coordinator/server.go` — Register `TaskExecutor` service
-- `internal/worker/agent.go` — Optionally implement `TaskExecutor` client
-- `internal/worker/task_executor.go` — New: Go `TaskExecutor` server implementation
+- `api/neuron/v1/executor.proto` â€” New `TaskExecutor` service
+- `internal/coordinator/server.go` â€” Register `TaskExecutor` service
+- `internal/worker/agent.go` â€” Optionally implement `TaskExecutor` client
+- `internal/worker/task_executor.go` â€” New: Go `TaskExecutor` server implementation
 
 **Dependencies:** Task 19.1
 
@@ -419,7 +419,7 @@ type RuntimeRequirements struct {
 1. Define `TaskExecutor` service in `executor.proto`
 2. Generate Go stubs
 3. Implement Go `TaskExecutor` server wrapping `compute.Registry` (legacy bridge)
-4. Coordinator routes: if worker supports `TaskExecutor` service → use it; else legacy `LeaseTask`
+4. Coordinator routes: if worker supports `TaskExecutor` service â†’ use it; else legacy `LeaseTask`
 5. Add `ExecutionMode` to `LeaseTaskResponse`
 
 **Tests:**
@@ -434,10 +434,10 @@ type RuntimeRequirements struct {
 #### Task 19.5: Blender Adapter (Native Integration)
 
 **Files:**
-- `examples/adapters/blender/` — New adapter package
-- `examples/adapters/blender/adapter.go` — Implements `ApplicationAdapter`
-- `examples/adapters/blender/manifest.go` — Blender manifest
-- `examples/adapters/blender/blender.go` — Blender-specific logic (Python API)
+- `examples/adapters/blender/` â€” New adapter package
+- `examples/adapters/blender/adapter.go` â€” Implements `ApplicationAdapter`
+- `examples/adapters/blender/manifest.go` â€” Blender manifest
+- `examples/adapters/blender/blender.go` â€” Blender-specific logic (Python API)
 
 **Dependencies:** Task 19.2 (adapter contract), Task 19.3 (scheduler routing)
 
@@ -461,7 +461,7 @@ type RuntimeRequirements struct {
 #### Task 19.6: FFmpeg Adapter (Native Integration)
 
 **Files:**
-- `examples/adapters/ffmpeg/` — New adapter package
+- `examples/adapters/ffmpeg/` â€” New adapter package
 - Similar structure to Blender adapter
 
 **Dependencies:** Task 19.2, 19.3
@@ -479,7 +479,7 @@ type RuntimeRequirements struct {
 #### Task 19.7: Python AI Inference Adapter (Native Integration)
 
 **Files:**
-- `examples/adapters/python-ai/` — New adapter package
+- `examples/adapters/python-ai/` â€” New adapter package
 
 **Dependencies:** Task 19.2, 19.3
 
@@ -496,9 +496,9 @@ type RuntimeRequirements struct {
 #### Task 19.8: Adapter Registry & Discovery UI Updates
 
 **Files:**
-- `desktop/frontend/src/pages/WorkloadIntelligence.tsx` — Show runtime requirements
-- `desktop/frontend/src/pages/Adapters.tsx` — Show adapter runtime capabilities
-- `internal/desktop/app.go` — Wails methods for adapter runtime info
+- `desktop/frontend/src/pages/WorkloadIntelligence.tsx` â€” Show runtime requirements
+- `desktop/frontend/src/pages/Adapters.tsx` â€” Show adapter runtime capabilities
+- `internal/desktop/app.go` â€” Wails methods for adapter runtime info
 
 **Dependencies:** Task 19.2
 
@@ -514,13 +514,13 @@ type RuntimeRequirements struct {
 #### Task 19.9: Integration Tests & Benchmarks
 
 **Files:**
-- `tests/integration/multi_runtime_test.go` — New integration test
-- `tests/benchmarks/` — Go vs Rust benchmark harness
+- `tests/integration/multi_runtime_test.go` â€” New integration test
+- `tests/benchmarks/` â€” Go vs Rust benchmark harness
 
 **Dependencies:** All prior tasks
 
 **Implementation:**
-1. Integration test: Submit workload with runtime preference → verify routing
+1. Integration test: Submit workload with runtime preference â†’ verify routing
 2. Integration test: Mixed Go + Rust worker cluster (simulated)
 3. Benchmark: Equivalent Go/Rust implementations of matrix multiply, Monte Carlo
 4. Document benchmark methodology and results
@@ -533,26 +533,26 @@ type RuntimeRequirements struct {
 
 ```
 19.1 (Worker Capabilities)
-    │
-    ├── 19.2 (Task Spec + Adapter Contract)
-    │       │
-    │       ├── 19.3 (Scheduler Runtime Matching)
-    │       │       │
-    │       │       ├── 19.4 (TaskExecutor gRPC)
-    │       │       │       │
-    │       │       │       ├── 19.5 (Blender Adapter)
-    │       │       │       ├── 19.6 (FFmpeg Adapter)
-    │       │       │       ├── 19.7 (Python AI Adapter)
-    │       │       │       │
-    │       │       │       └── 19.8 (UI Updates)
-    │       │       │               │
-    │       │       │               └── 19.9 (Integration Tests)
-    │       │       │
-    │       │       └── (19.5, 19.6, 19.7 depend on 19.3 + 19.4)
-    │       │
-    │       └── (19.5, 19.6, 19.7 depend on 19.2)
-    │
-    └── (19.4 depends on 19.1)
+    â”‚
+    â”œâ”€â”€ 19.2 (Task Spec + Adapter Contract)
+    â”‚       â”‚
+    â”‚       â”œâ”€â”€ 19.3 (Scheduler Runtime Matching)
+    â”‚       â”‚       â”‚
+    â”‚       â”‚       â”œâ”€â”€ 19.4 (TaskExecutor gRPC)
+    â”‚       â”‚       â”‚       â”‚
+    â”‚       â”‚       â”‚       â”œâ”€â”€ 19.5 (Blender Adapter)
+    â”‚       â”‚       â”‚       â”œâ”€â”€ 19.6 (FFmpeg Adapter)
+    â”‚       â”‚       â”‚       â”œâ”€â”€ 19.7 (Python AI Adapter)
+    â”‚       â”‚       â”‚       â”‚
+    â”‚       â”‚       â”‚       â””â”€â”€ 19.8 (UI Updates)
+    â”‚       â”‚       â”‚               â”‚
+    â”‚       â”‚       â”‚               â””â”€â”€ 19.9 (Integration Tests)
+    â”‚       â”‚       â”‚
+    â”‚       â”‚       â””â”€â”€ (19.5, 19.6, 19.7 depend on 19.3 + 19.4)
+    â”‚       â”‚
+    â”‚       â””â”€â”€ (19.5, 19.6, 19.7 depend on 19.2)
+    â”‚
+    â””â”€â”€ (19.4 depends on 19.1)
 ```
 
 ---
@@ -562,44 +562,44 @@ type RuntimeRequirements struct {
 ### 5.1 Rust Worker Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    RUST WORKER (Separate Binary)            │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │ NexusCluster Client (gRPC)                            │  │
-│  │  - RegisterWorker (sends RustRuntimeCapability)       │  │
-│  │  - Heartbeat                                          │  │
-│  │  - LeaseTask / TaskExecutor                           │  │
-│  └───────────────────────────────────────────────────────┘  │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │ TaskExecutor Server (gRPC)                            │  │
-│  │  - ExecuteTask: routes to registered TaskHandler      │  │
-│  │  - ExecuteTaskStream: optional streaming              │  │
-│  │  - CancelTask                                         │  │
-│  └───────────────────────────────────────────────────────┘  │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │ Compute Registry (Rust)                               │  │
-│  │  - TaskHandler trait (async)                          │  │
-│  │  - CheckpointableTaskHandler trait                    │  │
-│  │  - Built-in: matrix_multiply, monte_carlo, simd_ops   │  │
-│  └───────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                    RUST WORKER (Separate Binary)            â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚
+â”‚  â”‚ neuronCluster Client (gRPC)                            â”‚  â”‚
+â”‚  â”‚  - RegisterWorker (sends RustRuntimeCapability)       â”‚  â”‚
+â”‚  â”‚  - Heartbeat                                          â”‚  â”‚
+â”‚  â”‚  - LeaseTask / TaskExecutor                           â”‚  â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚
+â”‚  â”‚ TaskExecutor Server (gRPC)                            â”‚  â”‚
+â”‚  â”‚  - ExecuteTask: routes to registered TaskHandler      â”‚  â”‚
+â”‚  â”‚  - ExecuteTaskStream: optional streaming              â”‚  â”‚
+â”‚  â”‚  - CancelTask                                         â”‚  â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚
+â”‚  â”‚ Compute Registry (Rust)                               â”‚  â”‚
+â”‚  â”‚  - TaskHandler trait (async)                          â”‚  â”‚
+â”‚  â”‚  - CheckpointableTaskHandler trait                    â”‚  â”‚
+â”‚  â”‚  - Built-in: matrix_multiply, monte_carlo, simd_ops   â”‚  â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### 5.2 Key Rust Crates
 
 | Crate | Purpose |
 |-------|---------|
-| `nexus-protocol` | Generated gRPC from `cluster.proto`, `executor.proto` |
-| `nexus-worker` | Worker agent library (registration, heartbeat, task loop) |
-| `nexus-compute` | Compute registry, task handlers, checkpointing |
-| `nexus-adapter` | (Optional) Adapter SDK port for Rust-native adapters |
+| `neuron-protocol` | Generated gRPC from `cluster.proto`, `executor.proto` |
+| `neuron-worker` | Worker agent library (registration, heartbeat, task loop) |
+| `neuron-compute` | Compute registry, task handlers, checkpointing |
+| `neuron-adapter` | (Optional) Adapter SDK port for Rust-native adapters |
 
 ### 5.3 Rust Task Handler Trait
 
 ```rust
-// nexus-compute/src/lib.rs
+// neuron-compute/src/lib.rs
 use async_trait::async_trait;
-use nexus_protocol::{ExecuteTaskRequest, ExecuteTaskResponse};
+use neuron_protocol::{ExecuteTaskRequest, ExecuteTaskResponse};
 
 #[async_trait]
 pub trait TaskHandler: Send + Sync {
@@ -624,12 +624,12 @@ pub type CheckpointReporter = Box<dyn Fn(&[u8]) -> Result<(), Error> + Send + Sy
 
 ### 5.4 Registration & Discovery Flow
 
-1. **Rust worker starts** → loads `nexus-worker` config (coordinator addr, auth token)
-2. **RegisterWorker** → sends `RuntimeCapability { runtime_id: "rust", runtime_version: "1.75", supported_task_types: ["matrix_multiply", "monte_carlo"], ... }`
-3. **Coordinator stores** → `Worker.RuntimeCapabilities` includes Rust entry
-4. **Scheduler** → when task has `PreferredRuntimes: ["rust"]`, scores Rust workers higher
-5. **LeaseTask** → coordinator assigns to Rust worker; response includes `execution_mode: TASK_EXECUTOR`
-6. **Rust worker** → calls `TaskExecutor.ExecuteTask` → runs handler → returns result
+1. **Rust worker starts** â†’ loads `neuron-worker` config (coordinator addr, auth token)
+2. **RegisterWorker** â†’ sends `RuntimeCapability { runtime_id: "rust", runtime_version: "1.75", supported_task_types: ["matrix_multiply", "monte_carlo"], ... }`
+3. **Coordinator stores** â†’ `Worker.RuntimeCapabilities` includes Rust entry
+4. **Scheduler** â†’ when task has `PreferredRuntimes: ["rust"]`, scores Rust workers higher
+5. **LeaseTask** â†’ coordinator assigns to Rust worker; response includes `execution_mode: TASK_EXECUTOR`
+6. **Rust worker** â†’ calls `TaskExecutor.ExecuteTask` â†’ runs handler â†’ returns result
 
 ### 5.5 M19 Architectural Decisions Required
 
@@ -658,7 +658,7 @@ pub type CheckpointReporter = Box<dyn Fn(&[u8]) -> Result<(), Error> + Send + Sy
 | Milestone | Objective | Key Deliverables |
 |-----------|-----------|------------------|
 | **M19** | **Native Application Integrations & Hybrid Runtime Foundation** | Blender, FFmpeg, Python adapters; Worker capability advertisement; Portable TaskSpec; Scheduler runtime matching; TaskExecutor gRPC service |
-| **M20** | **Rust Execution Worker & Runtime Integration** | `nexus-worker` crate; Rust `TaskExecutor` server; Rust compute registry; Checkpointing; Mixed Go+Rust cluster test |
+| **M20** | **Rust Execution Worker & Runtime Integration** | `neuron-worker` crate; Rust `TaskExecutor` server; Rust compute registry; Checkpointing; Mixed Go+Rust cluster test |
 | **M21** | **Rust Compute Adapters & Go/Rust Benchmarking** | Rust matrix, Monte Carlo, SIMD handlers; Benchmark harness; Performance comparison; Runtime selection heuristics |
 | **M22** | **Intelligent Hybrid Runtime Scheduling** | Historical performance tracking; Automatic runtime selection; Cost-aware scheduling; Legacy Go mode deprecation |
 | **M23** | **Additional Runtime Support (Python, C++)** | Python worker (AI inference); C++ worker (video encoding); Runtime SDK pattern; Plugin architecture |
@@ -760,7 +760,7 @@ pub type CheckpointReporter = Box<dyn Fn(&[u8]) -> Result<(), Error> + Send + Sy
 
 ### New Files
 ```
-api/nexus/v1/executor.proto                    # TaskExecutor service
+api/neuron/v1/executor.proto                    # TaskExecutor service
 internal/coordinator/runtime_matcher.go        # Runtime requirement matching logic
 internal/worker/task_executor.go               # Go TaskExecutor server implementation
 examples/adapters/blender/adapter.go           # Blender adapter
@@ -774,7 +774,7 @@ tests/integration/multi_runtime_test.go        # Multi-runtime integration tests
 
 ### Modified Files
 ```
-api/nexus/v1/cluster.proto                     # RuntimeCapability, extended LeaseTask
+api/neuron/v1/cluster.proto                     # RuntimeCapability, extended LeaseTask
 pkg/adapter/workload.go                        # RuntimeRequirements in TaskDefinition
 pkg/adapter/interface.go                       # Updated documentation
 internal/coordinator/registry.go               # Worker.RuntimeCapabilities
@@ -790,8 +790,8 @@ desktop/frontend/src/pages/WorkloadIntelligence.tsx  # UI updates
 
 ### Generated Files (Do Not Edit)
 ```
-api/nexus/v1/cluster.pb.go                     # Regenerated from cluster.proto
-api/nexus/v1/executor.pb.go                    # Generated from executor.proto
+api/neuron/v1/cluster.pb.go                     # Regenerated from cluster.proto
+api/neuron/v1/executor.pb.go                    # Generated from executor.proto
 desktop/frontend/wailsjs/go/models.ts          # Regenerated Wails bindings
 desktop/frontend/wailsjs/go/desktop/App.d.ts   # Regenerated Wails bindings
 ```
@@ -800,6 +800,6 @@ desktop/frontend/wailsjs/go/desktop/App.d.ts   # Regenerated Wails bindings
 
 ## Conclusion
 
-The proposed architecture evolves NEXUS from a Go-only execution platform to a language-independent distributed computing system while preserving all M1–M18 functionality. The key insight is that **runtime capability advertisement** and **portable task specifications** enable the scheduler to make intelligent placement decisions without the coordinator needing to understand language-specific implementation details.
+The proposed architecture evolves NEURON from a Go-only execution platform to a language-independent distributed computing system while preserving all M1â€“M18 functionality. The key insight is that **runtime capability advertisement** and **portable task specifications** enable the scheduler to make intelligent placement decisions without the coordinator needing to understand language-specific implementation details.
 
-M19 delivers both the promised native application integrations (Blender, FFmpeg, Python) and the foundational runtime abstraction that makes M20–M23 possible. The phased approach ensures each milestone is independently testable and maintains backward compatibility with existing Go workers and adapters.
+M19 delivers both the promised native application integrations (Blender, FFmpeg, Python) and the foundational runtime abstraction that makes M20â€“M23 possible. The phased approach ensures each milestone is independently testable and maintains backward compatibility with existing Go workers and adapters.

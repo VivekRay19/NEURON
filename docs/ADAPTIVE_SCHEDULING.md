@@ -1,8 +1,8 @@
-# NEXUS Adaptive Scheduling
+﻿# NEURON Adaptive Scheduling
 
 ## Overview
 
-This document describes the evolution of NEXUS scheduling from the current M9 implementation toward the long-term adaptive scheduling vision supporting manual, automatic, and hybrid distribution modes with host resource protection.
+This document describes the evolution of NEURON scheduling from the current M9 implementation toward the long-term adaptive scheduling vision supporting manual, automatic, and hybrid distribution modes with host resource protection.
 
 ---
 
@@ -79,11 +79,11 @@ eligible_wait_intervals = floor((now - last_service_time) / aging_interval)
 
 ### Goals
 
-1. **Host Resource Protection** — Reserve capacity for foreground applications
-2. **Network Cost Awareness** — Account for data transfer overhead
-3. **GPU-Aware Scheduling** — Match GPU tasks to GPU workers
-4. **Manual/Hybrid Allocation** — User-directed + automatic rebalancing
-5. **Measured Performance Feedback** — Learn from actual task durations
+1. **Host Resource Protection** â€” Reserve capacity for foreground applications
+2. **Network Cost Awareness** â€” Account for data transfer overhead
+3. **GPU-Aware Scheduling** â€” Match GPU tasks to GPU workers
+4. **Manual/Hybrid Allocation** â€” User-directed + automatic rebalancing
+5. **Measured Performance Feedback** â€” Learn from actual task durations
 
 ---
 
@@ -326,8 +326,8 @@ type SchedulingConfig struct {
 
 | Phase | Features | Milestone |
 |-------|----------|-----------|
-| 1 | Fair-share, priority aging, resource scoring | M9 ✅ |
-| 2 | Lease-specific reservations, heartbeat reconciliation | M10 ✅ |
+| 1 | Fair-share, priority aging, resource scoring | M9 âœ… |
+| 2 | Lease-specific reservations, heartbeat reconciliation | M10 âœ… |
 | 3 | Host protection, manual allocations | M11 |
 | 4 | GPU-aware scheduling, network cost awareness | M12 |
 | 5 | Performance history, adaptive rebalancing | M13+ |

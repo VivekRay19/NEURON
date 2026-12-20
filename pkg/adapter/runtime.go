@@ -15,7 +15,7 @@ import (
 // ErrWorkloadNotFound is returned when a workload ID is unknown to the runtime.
 var ErrWorkloadNotFound = errors.New("workload not found")
 
-// WorkloadBridge connects the adapter runtime to a task scheduler. The NEXUS
+// WorkloadBridge connects the adapter runtime to a task scheduler. The NEURON
 // coordinator implements this interface using its existing scheduler, task
 // queue, leases, retries, and checkpoints; adapters never create a second queue.
 type WorkloadBridge interface {

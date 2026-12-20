@@ -1,6 +1,6 @@
 {
-  "name": "NEXUS",
-  "outputfilename": "nexus-desktop",
+  "name": "NEURON",
+  "outputfilename": "neuron-desktop",
   "binary": "main.go",
   "frontend:dir": "desktop/frontend",
   "frontend:install": "powershell -Command \"cd desktop/frontend; npm install\"",
@@ -12,11 +12,11 @@
     "email": "vivekray19@example.com"
   },
   "info": {
-    "companyName": "NEXUS",
-    "productName": "NEXUS Desktop",
+    "companyName": "NEURON",
+    "productName": "NEURON Desktop",
     "productVersion": "0.13.0",
     "copyright": "Copyright © 2026 Vivek Ray. All rights reserved.",
-    "comments": "NEXUS Distributed Computing Platform - Desktop Application"
+    "comments": "NEURON Distributed Computing Platform - Desktop Application"
   },
   "windows": {
     "webviewInstallMode": {
@@ -35,8 +35,8 @@
       "allowElevatedProcess": false,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "NEXUS",
-      "uninstallDisplayName": "NEXUS",
+      "shortcutName": "NEURON",
+      "uninstallDisplayName": "NEURON",
       "uninstallDisplayIcon": "build/icon.ico",
       "allowToChangeInstallationDirectory": true,
       "installerIconUrl": "",
@@ -67,9 +67,9 @@
     "gatekeeperAssess": false,
     "entitlements": "build/entitlements.plist",
     "parentalControl": false,
-    "updateUrl": "https://github.com/VivekRay19/NEXUS/releases",
-    "supportUrl": "https://github.com/VivekRay19/NEXUS",
-    "privacyUrl": "https://github.com/VivekRay19/NEXUS"
+    "updateUrl": "https://github.com/VivekRay19/NEURON/releases",
+    "supportUrl": "https://github.com/VivekRay19/NEURON",
+    "privacyUrl": "https://github.com/VivekRay19/NEURON"
   },
   "linux": {
     "icon": "build/icon.png",
@@ -89,16 +89,16 @@
     "replaces": [],
     "section": "devel",
     "priority": "optional",
-    "homepage": "https://github.com/VivekRay19/NEXUS",
-    "description": "NEXUS Distributed Computing Platform - Desktop Application",
-    "vendor": "NEXUS",
+    "homepage": "https://github.com/VivekRay19/NEURON",
+    "description": "NEURON Distributed Computing Platform - Desktop Application",
+    "vendor": "NEURON",
     "architecture": "amd64",
     "section": "devel",
     "priority": "optional"
   },
   "updater": {
     "active": true,
-    "endpoint": "https://github.com/VivekRay19/NEXUS/releases",
+    "endpoint": "https://github.com/VivekRay19/NEURON/releases",
     "pubkey": "",
     "checkInterval": 86400,
     "verifySignature": true

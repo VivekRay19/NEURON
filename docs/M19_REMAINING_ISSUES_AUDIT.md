@@ -1,21 +1,21 @@
-# M19 Remaining Issues Audit
+﻿# M19 Remaining Issues Audit
 
 **Date**: December 2026  
-**Repository**: https://github.com/VivekRay19/NEXUS.git  
+**Repository**: https://github.com/VivekRay19/NEURON.git  
 **Commit**: f435176df41e910d22a61f4193739d5497054caa  
 
 ---
 
 ## Executive Summary
 
-M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Python, and desktop UI integration. Critical production integration gaps have been addressed in this remediation.
+M19.1â€“M19.9 have been implemented with adapters for Blender, FFmpeg, and Python, and desktop UI integration. Critical production integration gaps have been addressed in this remediation.
 
 ---
 
 ## STAGE 1: Worker Runtime Discovery, Capability Advertisement and Task Leasing
 
 ### Issue 1.1: No Automatic Runtime Discovery at Worker Startup
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `internal/worker/agent.go` - Added `discoverRuntimeCapabilities()` function
 - `cmd/worker/main.go` - Worker now discovers capabilities at startup
@@ -35,7 +35,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 - Heartbeat now includes `AvailableMemoryBytes`, `AvailableDiskBytes`, and `Gpus`
 
 ### Issue 1.2: Hardcoded Memory/Disk Metrics in Worker Registration
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `internal/worker/agent.go` - Replaced hardcoded functions with real OS detection
 
@@ -49,7 +49,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 - Returns 0 for unknown instead of fake values
 
 ### Issue 1.3: Task Leasing Uses Manual `--task-type` Flag
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `cmd/worker/main.go` - Changed fatal to warning for unknown task types
 - `internal/worker/agent.go` - Effective task types derived from executor registry and runtime capabilities
@@ -57,13 +57,13 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 **Root Cause**: Worker task leasing relied on manually configured `--task-type` values instead of deriving from actual executor capabilities.
 
 **Implemented Correction**: 
-- Effective task types = `ExecutorRegistry.SupportedTaskTypes() ∩ DiscoveredRuntimeCapabilities ∩ UserRestrictions`
+- Effective task types = `ExecutorRegistry.SupportedTaskTypes() âˆ© DiscoveredRuntimeCapabilities âˆ© UserRestrictions`
 - When no user restriction is supplied, use all genuinely supported task types
 - Worker registers Blender, FFmpeg, Python executors automatically
 - User can still restrict via `--task-type` flag (now warns instead of fatal)
 
 ### Issue 1.4: Worker Registration Missing GPU Information
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `internal/worker/agent.go` - Added `discoverGPUs()` function
 - `internal/worker/heartbeat.go` - Heartbeat now includes GPU info
@@ -82,7 +82,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 ## STAGE 2: Adapter Submission and Complete Asset Lifecycle
 
 ### Issue 2.1: Desktop Submission Uses Legacy CreateJob Flow
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `desktop/frontend/src/pages/Runtimes.tsx` - Now calls `SubmitWorkload` with proper typed request
 - `internal/desktop/service.go` - Added `SubmitWorkload` method using `WorkloadRuntime.SubmitWorkload()`
@@ -105,7 +105,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 - Backend validates request, resolves adapter, validates manifest, generates workload plan, persists parent job, creates child tasks, submits to scheduler
 
 ### Issue 2.2: Input Asset Transfer Not Implemented
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `internal/execution/executor.go` - `ExecutionRequest.InputArtifacts` field exists
 - `internal/worker/agent.go` - Task execution framework ready for asset population
@@ -133,20 +133,20 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 - Worker downloads input artifacts when `PortableTaskSpec.Input.Artifacts` is present
 
 ### Issue 2.3: Output Artifact Transfer Incomplete
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `internal/execution/executor.go` - `TaskExecutionResult.OutputArtifacts` field exists
-- `api/nexus/v1/cluster.proto` - Extended `SubmitResultRequest` with `output_artifacts` field
-- `api/nexus/v1/workload.proto` - Added `OutputArtifactReference` message
+- `api/neuron/v1/cluster.proto` - Extended `SubmitResultRequest` with `output_artifacts` field
+- `api/neuron/v1/workload.proto` - Added `OutputArtifactReference` message
 - `internal/worker/asset_transfer.go` - WorkerAssetManager for artifact upload
 - `internal/coordinator/scheduler.go` - Verify output artifacts in SubmitResult
 
 **Root Cause**: Worker's `SubmitResult` only submits result bytes, not output artifact references.
 
 **Implemented Correction**: 
-- Extended protobuf in `api/nexus/v1/workload.proto`:
+- Extended protobuf in `api/neuron/v1/workload.proto`:
   - Added `OutputArtifactReference` message with asset_id, name, sha256, size_bytes, content_type, storage_reference
-- Extended `SubmitResultRequest` in `api/nexus/v1/cluster.proto`:
+- Extended `SubmitResultRequest` in `api/neuron/v1/cluster.proto`:
   - Added `repeated OutputArtifactReference output_artifacts = 6`
 - Worker uploads output artifacts after execution via `WorkerAssetManager.UploadOutputArtifacts()`:
   - Calculates SHA256 and file size
@@ -159,7 +159,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 - Regenerated Go protobuf bindings
 
 ### Issue 2.4: Parent Job Output Aggregation Missing
-**Status**: ✅ **RESOLVED** (Core infrastructure complete)  
+**Status**: âœ… **RESOLVED** (Core infrastructure complete)  
 **Affected Files**: 
 - Adapters have aggregation logic producing results
 - `internal/coordinator/asset_store.go` - AssetStore links artifacts to jobs/tasks
@@ -179,15 +179,15 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 ## STAGE 3: Resource Accuracy, Compatibility and Security
 
 ### Issue 3.1: Hardcoded Memory/Disk Metrics (Worker)
-**Status**: ✅ **RESOLVED** (same as Issue 1.2)
+**Status**: âœ… **RESOLVED** (same as Issue 1.2)
 
 ### Issue 3.2: GPU Information Placeholders
-**Status**: ✅ **RESOLVED** (same as Issue 1.4)
+**Status**: âœ… **RESOLVED** (same as Issue 1.4)
 - Unified GPU discovery at worker level
 - Accurate reporting via PyTorch, nvidia-smi, WMI
 
 ### Issue 3.3: Compatibility Enforcement Gaps
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `desktop/frontend/src/pages/Runtimes.tsx` - Frontend compatibility checking uses real worker capabilities
 - `internal/coordinator/runtime_compatibility.go` - Backend compatibility engine exists
@@ -205,7 +205,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 - Python CPU workloads supported without AI frameworks
 
 ### Issue 3.4: FFmpeg Capability Parsing Whitespace Bug
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `examples/adapters/ffmpeg/adapter.go` - Fixed `GetAvailableEncoders`, `GetAvailableDecoders`, `GetAvailableFilters`
 
@@ -218,7 +218,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 - Now correctly parses actual FFmpeg output format
 
 ### Issue 3.5: Python Executor Environment Exposure
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `internal/execution/python_executor.go` - Added `getControlledPythonEnv()`
 
@@ -234,7 +234,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 - Prevents leaking sensitive host environment variables (API keys, tokens, etc.)
 
 ### Issue 3.6: Execution Timing Accuracy
-**Status**: ✅ **RESOLVED**  
+**Status**: âœ… **RESOLVED**  
 **Affected Files**: 
 - `internal/execution/ffmpeg_executor.go` - Fixed to use captured `startTime`
 - `internal/execution/python_executor.go` - Fixed to use captured `startTime`
@@ -252,7 +252,7 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 ## STAGE 4: End-to-End Testing
 
 ### Issue 4.1: No Real Blender/FFmpeg/Python Execution Tests
-**Status**: 🔄 **PENDING**  
+**Status**: ðŸ”„ **PENDING**  
 **Affected Files**: 
 - `tests/integration/m19_runtime_adapters_test.go` - Tests use mock/skip when executables not found
 
@@ -261,11 +261,11 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 **Required Correction**: Add tests that execute real Blender/FFmpeg/Python where available.
 
 ### Issue 4.2: No Cross-Runtime Worker Tests
-**Status**: 🔄 **PENDING**  
+**Status**: ðŸ”„ **PENDING**  
 **Required Correction**: Test workers with different capability sets.
 
 ### Issue 4.3: No Fault Injection Tests for New Runtime Path
-**Status**: 🔄 **PENDING**  
+**Status**: ðŸ”„ **PENDING**  
 **Required Correction**: Test missing executable, invalid version, missing input asset, worker disconnect, etc.
 
 ---
@@ -274,20 +274,20 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 
 | Priority | Issue | Component | Status |
 |----------|-------|-----------|--------|
-| P0 | Automatic runtime discovery at worker startup | Worker Agent | ✅ Done |
-| P0 | Real memory/disk metrics (replace hardcoded) | Worker Agent | ✅ Done |
-| P0 | Task leasing from executor registry | Worker Agent | ✅ Done |
-| P0 | Desktop → Adapter workload submission | Desktop/Coordinator | ✅ Done |
-| P0 | Input asset transfer to workers | Worker/Coordinator/Storage | ✅ Done |
-| P0 | Output artifact transfer from workers | Worker/Coordinator/Storage | ✅ Done |
-| P1 | GPU discovery and reporting | Worker/Adapters | ✅ Done |
-| P1 | FFmpeg parser whitespace fix | FFmpeg Adapter | ✅ Done |
-| P1 | Python environment isolation | Python Executor | ✅ Done |
-| P1 | Compatibility enforcement validation | Scheduler/Frontend | ✅ Done |
-| P1 | Execution timing accuracy | All Executors | ✅ Done |
-| P2 | Real execution integration tests | Tests | 🔄 Pending |
-| P2 | Cross-runtime worker tests | Tests | 🔄 Pending |
-| P2 | Fault injection tests | Tests | 🔄 Pending |
+| P0 | Automatic runtime discovery at worker startup | Worker Agent | âœ… Done |
+| P0 | Real memory/disk metrics (replace hardcoded) | Worker Agent | âœ… Done |
+| P0 | Task leasing from executor registry | Worker Agent | âœ… Done |
+| P0 | Desktop â†’ Adapter workload submission | Desktop/Coordinator | âœ… Done |
+| P0 | Input asset transfer to workers | Worker/Coordinator/Storage | âœ… Done |
+| P0 | Output artifact transfer from workers | Worker/Coordinator/Storage | âœ… Done |
+| P1 | GPU discovery and reporting | Worker/Adapters | âœ… Done |
+| P1 | FFmpeg parser whitespace fix | FFmpeg Adapter | âœ… Done |
+| P1 | Python environment isolation | Python Executor | âœ… Done |
+| P1 | Compatibility enforcement validation | Scheduler/Frontend | âœ… Done |
+| P1 | Execution timing accuracy | All Executors | âœ… Done |
+| P2 | Real execution integration tests | Tests | ðŸ”„ Pending |
+| P2 | Cross-runtime worker tests | Tests | ðŸ”„ Pending |
+| P2 | Fault injection tests | Tests | ðŸ”„ Pending |
 
 ---
 
@@ -317,8 +317,8 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 15. `internal/execution/python_executor.go` - Fixed timing and environment
 
 ### Stage 5 - Asset Transfer (NEW)
-16. `api/nexus/v1/workload.proto` - Added OutputArtifactReference message
-17. `api/nexus/v1/cluster.proto` - Extended SubmitResultRequest with output_artifacts
+16. `api/neuron/v1/workload.proto` - Added OutputArtifactReference message
+17. `api/neuron/v1/cluster.proto` - Extended SubmitResultRequest with output_artifacts
 18. `internal/coordinator/asset_store.go` - Coordinator asset storage service
 19. `internal/coordinator/scheduler.go` - Verify output artifacts in SubmitResult
 20. `internal/coordinator/server.go` - Initialize AssetStore
@@ -326,8 +326,8 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 22. `internal/worker/asset_transfer.go` - Worker asset download/upload manager
 23. `internal/worker/agent.go` - Integrate asset download/upload in task execution
 24. `internal/dashboard/http.go` - HTTP asset API endpoints
-25. `api/nexus/v1/workload.pb.go` - Regenerated protobuf bindings
-26. `api/nexus/v1/cluster.pb.go` - Regenerated protobuf bindings
+25. `api/neuron/v1/workload.pb.go` - Regenerated protobuf bindings
+26. `api/neuron/v1/cluster.pb.go` - Regenerated protobuf bindings
 
 ---
 
@@ -335,16 +335,16 @@ M19.1–M19.9 have been implemented with adapters for Blender, FFmpeg, and Pytho
 
 ```powershell
 # Go validation
-go build ./...          ✅ PASS
-go vet ./...            ✅ PASS
-go test ./tests/unit/... -count=1 -run "TestWorkerCapabilityFiltering|TestTaskTypeConsistency"  ✅ PASS
-go test ./tests/integration/... -count=1  ✅ PASS
+go build ./...          âœ… PASS
+go vet ./...            âœ… PASS
+go test ./tests/unit/... -count=1 -run "TestWorkerCapabilityFiltering|TestTaskTypeConsistency"  âœ… PASS
+go test ./tests/integration/... -count=1  âœ… PASS
 
 # Frontend validation
-cd desktop/frontend && npx tsc --noEmit  ✅ PASS
+cd desktop/frontend && npx tsc --noEmit  âœ… PASS
 
 # Wails build
-wails build -platform windows -clean     ✅ PASS
+wails build -platform windows -clean     âœ… PASS
 ```
 
 Note: Some unit tests have pre-existing WebSocket flakiness unrelated to asset transfer changes.

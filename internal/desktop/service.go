@@ -1,4 +1,4 @@
-package desktop
+﻿package desktop
 
 import (
 	"context"
@@ -10,14 +10,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/distribution"
-	"github.com/nexus/internal/interfaces"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/distribution"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/rs/zerolog/log"
 )
 
@@ -1176,3 +1176,4 @@ func randomString(n int) string {
 	}
 	return string(b)
 }
+

@@ -1,4 +1,4 @@
-# M23 Polyglot Architecture
+﻿# M23 Polyglot Architecture
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
@@ -8,7 +8,7 @@
 
 ## Overview
 
-NEXUS M23 introduces a polyglot execution architecture that enables the platform to use appropriate programming languages for different responsibilities while maintaining a unified execution model.
+NEURON M23 introduces a polyglot execution architecture that enables the platform to use appropriate programming languages for different responsibilities while maintaining a unified execution model.
 
 ---
 
@@ -25,35 +25,35 @@ NEXUS M23 introduces a polyglot execution architecture that enables the platform
 ## Component Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                     NEXUS CONTROL PLANE (Go)                     │
-│  ┌─────────────┐  ┌──────────────┐  ┌────────────────────────┐ │
-│  │ Coordinator │  │ Scheduler    │  │ Runtime Registry       │ │
-│  │  - Jobs     │  │  - Fair-share│  │  - Capability Discovery│ │
-│  │  - Workers  │  │  - Priority  │  │  - Health Checks       │ │
-│  │  - Leases   │  │  - Matching  │  │  - Selection           │ │
-│  │  - Recovery │  │  - Leasing   │  │  - Failover            │ │
-│  └──────┬──────┘  └──────┬───────┘  └───────────┬────────────┘ │
-│         │                │                      │              │
-│         └────────────────┴──────────────────────┘              │
-│                          │                                      │
-│                    gRPC / Protocol Buffers                      │
-└──────────────────────────┬──────────────────────────────────────┘
-                           │
-         ┌─────────────────┼─────────────────┐
-         │                 │                 │
-         ▼                 ▼                 ▼
-┌────────────────┐ ┌────────────────┐ ┌────────────────┐
-│  Go Worker     │ │  Python Worker │ │  Rust Worker   │
-│  (Legacy +     │ │  (AI/ML)       │ │  (Native)      │
-│   New)         │ │                │ │                │
-│                │ │                │ │                │
-│ Implements:    │ │ Implements:    │ │ Implements:    │
-│  - TaskExecutor│ │  - TaskExecutor│ │  - TaskExecutor│
-│  - Go runtime  │ │  - AI inference│ │  - JSON-lines  │
-│  - Mandelbrot  │ │  - ONNX/PT/TF  │ │    protocol    │
-│  - Pi calc     │ │                │ │  - Vector ops  │
-└────────────────┘ └────────────────┘ └────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                     NEURON CONTROL PLANE (Go)                     â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”‚
+â”‚  â”‚ Coordinator â”‚  â”‚ Scheduler    â”‚  â”‚ Runtime Registry       â”‚ â”‚
+â”‚  â”‚  - Jobs     â”‚  â”‚  - Fair-shareâ”‚  â”‚  - Capability Discoveryâ”‚ â”‚
+â”‚  â”‚  - Workers  â”‚  â”‚  - Priority  â”‚  â”‚  - Health Checks       â”‚ â”‚
+â”‚  â”‚  - Leases   â”‚  â”‚  - Matching  â”‚  â”‚  - Selection           â”‚ â”‚
+â”‚  â”‚  - Recovery â”‚  â”‚  - Leasing   â”‚  â”‚  - Failover            â”‚ â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â”‚
+â”‚         â”‚                â”‚                      â”‚              â”‚
+â”‚         â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜              â”‚
+â”‚                          â”‚                                      â”‚
+â”‚                    gRPC / Protocol Buffers                      â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                           â”‚
+         â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+         â”‚                 â”‚                 â”‚
+         â–¼                 â–¼                 â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚  Go Worker     â”‚ â”‚  Python Worker â”‚ â”‚  Rust Worker   â”‚
+â”‚  (Legacy +     â”‚ â”‚  (AI/ML)       â”‚ â”‚  (Native)      â”‚
+â”‚   New)         â”‚ â”‚                â”‚ â”‚                â”‚
+â”‚                â”‚ â”‚                â”‚ â”‚                â”‚
+â”‚ Implements:    â”‚ â”‚ Implements:    â”‚ â”‚ Implements:    â”‚
+â”‚  - TaskExecutorâ”‚ â”‚  - TaskExecutorâ”‚ â”‚  - TaskExecutorâ”‚
+â”‚  - Go runtime  â”‚ â”‚  - AI inferenceâ”‚ â”‚  - JSON-lines  â”‚
+â”‚  - Mandelbrot  â”‚ â”‚  - ONNX/PT/TF  â”‚ â”‚    protocol    â”‚
+â”‚  - Pi calc     â”‚ â”‚                â”‚ â”‚  - Vector ops  â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ---
@@ -71,7 +71,7 @@ NEXUS M23 introduces a polyglot execution architecture that enables the platform
 
 **Implementation**: `internal/execution/go_executor.go`
 
-**Status**: ✅ COMPLETE (existing)
+**Status**: âœ… COMPLETE (existing)
 
 ---
 
@@ -89,7 +89,7 @@ NEXUS M23 introduces a polyglot execution architecture that enables the platform
 
 **Implementation**: `internal/execution/python_executor.go`
 
-**Status**: ✅ COMPLETE (M19-M22)
+**Status**: âœ… COMPLETE (M19-M22)
 
 ---
 
@@ -106,7 +106,7 @@ NEXUS M23 introduces a polyglot execution architecture that enables the platform
 - Runtime: `runtimes/rust/src/main.rs`
 - Go bridge: `internal/execution/rust_executor.go`
 
-**Status**: ✅ FOUNDATION COMPLETE (M23)
+**Status**: âœ… FOUNDATION COMPLETE (M23)
 
 **Protocol**: JSON-lines over stdin/stdout (version 1)
 
@@ -122,7 +122,7 @@ NEXUS M23 introduces a polyglot execution architecture that enables the platform
 
 **Implementation**: `internal/execution/blender_executor.go`
 
-**Status**: ✅ COMPLETE (M20)
+**Status**: âœ… COMPLETE (M20)
 
 ---
 
@@ -139,7 +139,7 @@ NEXUS M23 introduces a polyglot execution architecture that enables the platform
 
 **Implementation**: `internal/execution/ffmpeg_executor.go`
 
-**Status**: ✅ COMPLETE (M21)
+**Status**: âœ… COMPLETE (M21)
 
 ---
 
@@ -161,20 +161,20 @@ The Runtime Registry provides centralized runtime discovery, health checking, an
 
 ```
 Worker Start
-    │
-    ▼
+    â”‚
+    â–¼
 Discover Runtimes (Go, Python, Rust, Blender, FFmpeg)
-    │
-    ▼
+    â”‚
+    â–¼
 Health Check Each Runtime
-    │
-    ▼
+    â”‚
+    â–¼
 Build RuntimeCapability List
-    │
-    ▼
+    â”‚
+    â–¼
 Register with Coordinator (gRPC)
-    │
-    ▼
+    â”‚
+    â–¼
 Worker Ready for Task Assignment
 ```
 
@@ -182,7 +182,7 @@ Worker Ready for Task Assignment
 
 ## Local Runtime Protocol
 
-For the Go-to-Rust process bridge, NEXUS uses a bounded JSON-lines protocol.
+For the Go-to-Rust process bridge, NEURON uses a bounded JSON-lines protocol.
 
 ### Protocol Version: 1
 
@@ -335,3 +335,4 @@ No migration required. Rust runtime is additive:
 - M23 Security Architecture: `M23_SECURITY_ARCHITECTURE.md`
 - M23 Runtime Selection: `M23_RUNTIME_SELECTION.md`
 - M23 Acceptance Criteria: `M23_ACCEPTANCE_CRITERIA.md`
+

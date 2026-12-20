@@ -1,4 +1,4 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	python "github.com/nexus/examples/adapters/python"
-	"github.com/nexus/pkg/adapter"
+	python "github.com/VivekRay19/NEURON/examples/adapters/python"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // TestPythonDistributedPlanUniqueArtifactNames verifies that distributed
@@ -540,3 +540,4 @@ func TestPythonDistributedAggregationMalformedResults(t *testing.T) {
 		t.Errorf("expected missing_inputs=1, got %d", aggOutput.MissingInputs)
 	}
 }
+

@@ -1,4 +1,4 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"bytes"
@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/dashboard"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/dashboard"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/internal/storage"
 	"github.com/rs/zerolog"
 )
 
@@ -413,7 +413,7 @@ func TestWelcomePageRendering(t *testing.T) {
 	// Execute the "base" template (which should include the "content" block from welcome.html)
 	var buf bytes.Buffer
 	data := map[string]any{
-		"Title": "Welcome - NEXUS",
+		"Title": "Welcome",
 	}
 
 	err = tmpl.ExecuteTemplate(&buf, "base", data)
@@ -424,10 +424,10 @@ func TestWelcomePageRendering(t *testing.T) {
 	output := buf.String()
 
 	// Verify the rendered output contains expected content
-	if !strings.Contains(output, "NEXUS Cluster Computing") {
+	if !strings.Contains(output, "NEURON Cluster Computing") {
 		t.Errorf("Welcome page missing expected title. Output: %s", output)
 	}
-	if !strings.Contains(output, "Welcome - NEXUS") {
+	if !strings.Contains(output, "Welcome - NEURON") {
 		t.Errorf("Welcome page missing Title in HTML title tag. Output: %s", output)
 	}
 	if !strings.Contains(output, "Create New Cluster") {
@@ -492,7 +492,7 @@ func TestAllPagesRendering(t *testing.T) {
 
 			var buf bytes.Buffer
 			data := map[string]any{
-				"Title": pageName + " - NEXUS",
+				"Title": pageName,
 			}
 
 			err = tmpl.ExecuteTemplate(&buf, "base", data)
@@ -505,7 +505,7 @@ func TestAllPagesRendering(t *testing.T) {
 				t.Errorf("%s page missing DOCTYPE", pageName)
 			}
 			if !strings.Contains(output, pageName) && pageName != "welcome" {
-				// welcome page has "Welcome - NEXUS" as title
+				// welcome page has "Welcome - NEURON" as title
 				t.Errorf("%s page missing expected content", pageName)
 			}
 
@@ -513,3 +513,4 @@ func TestAllPagesRendering(t *testing.T) {
 		})
 	}
 }
+

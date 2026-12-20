@@ -1,14 +1,14 @@
-package desktop
+﻿package desktop
 
 import (
 	"fmt"
 	"sort"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/distribution"
-	"github.com/nexus/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/distribution"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
 	"github.com/rs/zerolog/log"
 )
 
@@ -603,3 +603,4 @@ func formatTime(value time.Time) string {
 	}
 	return value.Format(time.RFC3339)
 }
+

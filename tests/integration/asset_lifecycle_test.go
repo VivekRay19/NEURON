@@ -1,4 +1,4 @@
-package integration_test
+﻿package integration_test
 
 import (
 	"bytes"
@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/dashboard"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/internal/storage"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/dashboard"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/internal/storage"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // TestAssetLifecycleEndToEnd tests the complete asset lifecycle:
@@ -107,7 +107,7 @@ func TestAssetLifecycleEndToEnd(t *testing.T) {
 	client, csrfToken := authenticateTestUser(t, server, sessionMgr)
 
 	// ===== STEP 1: Host uploads input file via /api/assets/ingest =====
-	inputContent := "Hello, NEXUS asset pipeline!\nThis is a test input file.\n"
+	inputContent := "Hello, NEURON asset pipeline!\nThis is a test input file.\n"
 	inputSHA256 := sha256.Sum256([]byte(inputContent))
 	inputSHA256Hex := hex.EncodeToString(inputSHA256[:])
 
@@ -488,11 +488,11 @@ type testAssetAdapter struct {
 func newTestAssetAdapter() *testAssetAdapter {
 	return &testAssetAdapter{
 		manifest: adapter.AdapterManifest{
-			ID:                       "com.nexus.test.asset-processing",
+			ID:                       "com.neuron.test.asset-processing",
 			Name:                     "Test Asset Processor",
 			Version:                  "1.0.0",
 			Description:              "Processes input assets and produces output",
-			Publisher:                "NEXUS Test",
+			Publisher:                "NEURON Test",
 			SupportedWorkloadTypes:   []string{"test-asset-processing"},
 			RequiredCapabilities:     []string{},
 			SupportedOS:              []string{"windows", "linux", "darwin"},
@@ -577,3 +577,6 @@ func (a *testAssetAdapter) AggregateResults(ctx context.Context, plan adapter.Wo
 func (a *testAssetAdapter) OnWorkloadStateChange(ctx context.Context, workloadID string, oldState, newState adapter.WorkloadState) error {
 	return nil
 }
+
+
+

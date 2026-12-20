@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/interfaces"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // WorkerCapabilities represents the capabilities of a worker
@@ -463,3 +463,4 @@ func (wcm *WorkerCapabilityMatcher) InvalidateCache() {
 	wcm.cache = make(map[string]*WorkerCapabilities)
 	wcm.lastRefresh = time.Time{}
 }
+

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -98,11 +98,11 @@ export function Layout() {
               <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
                 <Server className="w-5 h-5 text-white" />
               </div>
-              <span className="font-semibold text-lg text-surface-900 dark:text-white">NEXUS</span>
+              <span className="font-semibold text-lg text-surface-900 dark:text-white">NEURON</span>
             </NavLink>
           )}
           {sidebarCollapsed && (
-            <NavLink to="/overview" className="p-2" aria-label="NEXUS Home">
+            <NavLink to="/overview" className="p-2" aria-label="NEURON Home">
               <Server className="w-6 h-6 text-primary-600" />
             </NavLink>
           )}
@@ -150,7 +150,7 @@ export function Layout() {
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-surface-900 dark:text-white truncate">Local Cluster</p>
                 <p className="text-xs text-surface-500 truncate">
-                  {clusterStatus?.onlineWorkers || 0} workers • {clusterStatus?.activeJobs || 0} active jobs
+                  {clusterStatus?.onlineWorkers || 0} workers â€¢ {clusterStatus?.activeJobs || 0} active jobs
                 </p>
               </div>
             )}
@@ -293,7 +293,7 @@ export function Layout() {
                   <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-surface-900 rounded-lg shadow-lg border border-surface-200 dark:border-surface-700 py-1 z-50">
                     <div className="px-4 py-2 border-b border-surface-200 dark:border-surface-700">
                       <p className="text-sm font-medium text-surface-900 dark:text-white">Administrator</p>
-                      <p className="text-xs text-surface-500">admin@nexus.local</p>
+                      <p className="text-xs text-surface-500">admin@neuron.local</p>
                     </div>
                     <button className="dropdown-item w-full flex items-center gap-2 px-4 py-2 text-sm hover:bg-surface-100 dark:hover:bg-surface-800">
                       <User className="w-4 h-4" />

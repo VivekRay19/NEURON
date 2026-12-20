@@ -1,4 +1,4 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 func testManifest(id, workloadType string) adapter.AdapterManifest {
@@ -618,3 +618,4 @@ func (b *stubBridge) wasCancelled() bool {
 	defer b.mu.Unlock()
 	return b.cancelled
 }
+

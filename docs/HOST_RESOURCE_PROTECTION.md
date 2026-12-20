@@ -1,6 +1,6 @@
-# Host Resource Protection
+﻿# Host Resource Protection
 
-**Milestone:** M18 — System-wide Distribution  
+**Milestone:** M18 â€” System-wide Distribution  
 **Status:** Complete  
 **Primary implementation:** `internal/distribution/host_protection.go`, `host_protection_windows.go`, `metrics.go`
 
@@ -8,7 +8,7 @@
 
 ## 1. Purpose
 
-Host resource protection keeps the desktop responsive while NEXUS distributes background work. It reserves capacity for the user's foreground applications, detects when the host is under pressure, and produces an adaptive throttle level that the scheduler uses when scoring the bundled host worker.
+Host resource protection keeps the desktop responsive while NEURON distributes background work. It reserves capacity for the user's foreground applications, detects when the host is under pressure, and produces an adaptive throttle level that the scheduler uses when scoring the bundled host worker.
 
 The protection is deliberately **soft**: it changes scheduling decisions and can defer local work, but M18 does not impose OS-level CPU affinity, cgroups, or hard memory limits.
 
@@ -20,16 +20,16 @@ The protection is deliberately **soft**: it changes scheduling decisions and can
 
 | Field | Default | Bounds / behaviour |
 |---|---|---|
-| `reserved_cpu_percent` | `30` | Clamped to 0–100. |
-| `reserved_memory_mb` | `2048` | Clamped to ≥ 0. |
-| `reserved_gpu_mb` | `1024` | Clamped to ≥ 0. |
-| `max_background_cpu_percent` | `50` | Clamped to 0–100; 0 is replaced with the default. |
-| `max_background_memory_percent` | `60` | Clamped to 0–100; 0 is replaced with the default. |
+| `reserved_cpu_percent` | `30` | Clamped to 0â€“100. |
+| `reserved_memory_mb` | `2048` | Clamped to â‰¥ 0. |
+| `reserved_gpu_mb` | `1024` | Clamped to â‰¥ 0. |
+| `max_background_cpu_percent` | `50` | Clamped to 0â€“100; 0 is replaced with the default. |
+| `max_background_memory_percent` | `60` | Clamped to 0â€“100; 0 is replaced with the default. |
 | `foreground_threshold_cpu` | `10.0` | Non-positive/NaN/Inf replaced with the default. |
 | `foreground_threshold_mem` | `5.0` | Non-positive/NaN/Inf replaced with the default. |
 | `throttle_cooldown_sec` | `30` | Non-positive replaced with the default. |
-| `min_throttle_level` | `0.0` | Clamped to 0–1. |
-| `max_throttle_level` | `1.0` | Clamped to 0–1; 0 replaced with default; raised to at least `min`. |
+| `min_throttle_level` | `0.0` | Clamped to 0â€“1. |
+| `max_throttle_level` | `1.0` | Clamped to 0â€“1; 0 replaced with default; raised to at least `min`. |
 
 Settings are sanitized in three places: construction, settings load/save, and `UpdateConfig`. The UI cannot persist NaN, Inf, negative reservations, inverted throttle bounds, or zero-length config values.
 
@@ -50,8 +50,8 @@ interfaces.SystemMetrics{
 Rules:
 
 - Failed probes stay `-1` (unavailable), never `0`, so a failed probe is not mistaken for an idle host.
-- `UpdateMetrics` preserves `-1` and clamps all other values to `0–100`.
-- NaN and ±Inf become `-1`.
+- `UpdateMetrics` preserves `-1` and clamps all other values to `0â€“100`.
+- NaN and Â±Inf become `-1`.
 - The desktop runtime calls `UpdateMetrics` immediately on startup and every 5 seconds thereafter.
 
 GPU telemetry is not wired yet. Reporting `-1` keeps the UI honest and prevents a fabricated GPU pressure signal.
@@ -94,9 +94,9 @@ GPU pressure is inactive while GPU utilization is unavailable (`-1`).
 
 ## 5. Adaptive throttling
 
-The throttle is a value in `[minThrottleLevel, maxThrottleLevel]` (default `0.0–1.0`).
+The throttle is a value in `[minThrottleLevel, maxThrottleLevel]` (default `0.0â€“1.0`).
 
-Pressure is normalized to 0–1:
+Pressure is normalized to 0â€“1:
 
 ```
 cpuPressure = clamp((currentCPU - cpuThreshold) / (100 - cpuThreshold), 0, 1)
@@ -229,3 +229,4 @@ The **Host Resource Protection** section of the Distribution Control Centre show
 - metrics sanitization for NaN/Inf
 - concurrent access
 - interface compliance
+

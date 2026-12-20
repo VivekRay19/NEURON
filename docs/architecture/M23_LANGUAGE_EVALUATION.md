@@ -1,4 +1,4 @@
-# M23 Language Evaluation Matrix
+﻿# M23 Language Evaluation Matrix
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-This document evaluates programming languages for use in NEXUS's polyglot execution architecture. Each language is assessed for suitability in specific NEXUS components based on performance, memory safety, security, concurrency, ecosystem, and maintainability.
+This document evaluates programming languages for use in neuron's polyglot execution architecture. Each language is assessed for suitability in specific NEURON components based on performance, memory safety, security, concurrency, ecosystem, and maintainability.
 
 ---
 
@@ -46,7 +46,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 | Integration | 10 | Already integrated |
 | Development Cost | 8 | Easy to learn, good hiring pool |
 
-**Suitability for NEXUS**: **PRIMARY - Control Plane**
+**Suitability for neuron**: **PRIMARY - Control Plane**
 
 **Recommended Responsibilities**:
 - Coordinator
@@ -80,7 +80,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 | Integration | 6 | Requires process bridge or FFI |
 | Development Cost | 5 | Steeper learning curve, smaller hiring pool |
 
-**Suitability for NEXUS**: **SECONDARY - Execution Runtime**
+**Suitability for neuron**: **SECONDARY - Execution Runtime**
 
 **Recommended Responsibilities**:
 - Memory-safe native computation components
@@ -94,7 +94,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 - Rapid prototyping
 - Teams without Rust expertise
 
-**M23 Implementation Status**: ✅ FOUNDATION COMPLETE
+**M23 Implementation Status**: âœ… FOUNDATION COMPLETE
 - Rust runtime scaffold created (`runtimes/rust/`)
 - JSON-lines protocol implemented
 - Go RustExecutor bridge implemented
@@ -118,7 +118,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 | Integration | 7 | Process bridge required |
 | Development Cost | 9 | Easy to learn, large hiring pool |
 
-**Suitability for NEXUS**: **AI/ML EXECUTION**
+**Suitability for neuron**: **AI/ML EXECUTION**
 
 **Recommended Responsibilities**:
 - AI inference (ONNX Runtime, PyTorch, TensorFlow)
@@ -132,7 +132,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 - Performance-critical paths
 - Security-sensitive components
 
-**M19-M22 Implementation Status**: ✅ COMPLETE
+**M19-M22 Implementation Status**: âœ… COMPLETE
 - Python adapter implemented
 - AI inference workloads supported
 - Asset pipeline integrated
@@ -154,7 +154,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 | Integration | 4 | FFI complexity |
 | Development Cost | 6 | Specialized expertise required |
 
-**Suitability for NEXUS**: **EVALUATED - NOT IMPLEMENTED**
+**Suitability for neuron**: **EVALUATED - NOT IMPLEMENTED**
 
 **Potential Future Responsibilities**:
 - Native hardware integrations
@@ -166,7 +166,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 - Security-sensitive components
 - Rapid development
 
-**M23 Implementation Status**: ⏸️ NOT IMPLEMENTED
+**M23 Implementation Status**: â¸ï¸ NOT IMPLEMENTED
 - Evaluated but not implemented in M23 foundation
 - No current use case justifies C/C++ integration complexity
 - Rust preferred for new native components
@@ -188,7 +188,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 | Integration | 8 | Wails frontend integration |
 | Development Cost | 8 | Easy to learn, large pool |
 
-**Suitability for NEXUS**: **UI/UX - ALREADY INTEGRATED**
+**Suitability for neuron**: **UI/UX - ALREADY INTEGRATED**
 
 **Recommended Responsibilities**:
 - Wails desktop application
@@ -202,7 +202,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 - Compute-intensive workloads
 - Security-sensitive components
 
-**M14-M22 Implementation Status**: ✅ COMPLETE
+**M14-M22 Implementation Status**: âœ… COMPLETE
 - Wails desktop app implemented
 - React frontend with TypeScript
 - Dashboard and monitoring
@@ -224,7 +224,7 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 | Integration | 5 | Requires WASM runtime |
 | Development Cost | 6 | Specialized knowledge |
 
-**Suitability for NEXUS**: **EVALUATED - FUTURE PLUGIN ISOLATION**
+**Suitability for neuron**: **EVALUATED - FUTURE PLUGIN ISOLATION**
 
 **Potential Future Responsibilities**:
 - Sandboxed third-party plugins
@@ -235,9 +235,9 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 **Not Recommended For**:
 - Performance-critical workloads
 - Hardware access
-- Current NEXUS requirements
+- Current NEURON requirements
 
-**M23 Implementation Status**: ⏸️ NOT IMPLEMENTED
+**M23 Implementation Status**: â¸ï¸ NOT IMPLEMENTED
 - Evaluated as future plugin isolation mechanism
 - No current use case justifies WASM integration
 - Process isolation sufficient for current needs
@@ -248,12 +248,12 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 
 | Language | Control Plane | Execution Runtime | AI/ML | UI/UX | Plugins |
 |----------|---------------|-------------------|------|-------|---------|
-| Go | ✅ PRIMARY | ⚠️ Legacy | ❌ | ❌ | ❌ |
-| Rust | ❌ | ✅ SECONDARY | ❌ | ❌ | ❌ |
-| Python | ❌ | ❌ | ✅ PRIMARY | ❌ | ❌ |
-| C/C++ | ❌ | ⏸️ Evaluated | ❌ | ❌ | ❌ |
-| TypeScript | ❌ | ❌ | ❌ | ✅ PRIMARY | ❌ |
-| WebAssembly | ❌ | ❌ | ❌ | ❌ | ⏸️ Evaluated |
+| Go | âœ… PRIMARY | âš ï¸ Legacy | âŒ | âŒ | âŒ |
+| Rust | âŒ | âœ… SECONDARY | âŒ | âŒ | âŒ |
+| Python | âŒ | âŒ | âœ… PRIMARY | âŒ | âŒ |
+| C/C++ | âŒ | â¸ï¸ Evaluated | âŒ | âŒ | âŒ |
+| TypeScript | âŒ | âŒ | âŒ | âœ… PRIMARY | âŒ |
+| WebAssembly | âŒ | âŒ | âŒ | âŒ | â¸ï¸ Evaluated |
 
 ---
 
@@ -263,10 +263,10 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 
 | Language | Role | Status |
 |----------|------|--------|
-| Go | Control plane, coordination, scheduling | ✅ COMPLETE (existing) |
-| Rust | Native execution runtime | ✅ FOUNDATION COMPLETE |
-| Python | AI/ML inference | ✅ COMPLETE (M19-M22) |
-| TypeScript | Desktop UI | ✅ COMPLETE (existing) |
+| Go | Control plane, coordination, scheduling | âœ… COMPLETE (existing) |
+| Rust | Native execution runtime | âœ… FOUNDATION COMPLETE |
+| Python | AI/ML inference | âœ… COMPLETE (M19-M22) |
+| TypeScript | Desktop UI | âœ… COMPLETE (existing) |
 
 ### Evaluated but Not Implemented
 
@@ -302,3 +302,4 @@ This document evaluates programming languages for use in NEXUS's polyglot execut
 - M23 Polyglot Architecture: `M23_POLYGLOT_ARCHITECTURE.md`
 - M23 Execution Contract: `M23_EXECUTION_CONTRACT.md`
 - M23 Runtime Selection: `M23_RUNTIME_SELECTION.md`
+

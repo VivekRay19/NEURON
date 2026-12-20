@@ -1,10 +1,10 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/security"
+	"github.com/VivekRay19/NEURON/internal/security"
 )
 
 func TestSessionManagerAuth(t *testing.T) {
@@ -24,3 +24,4 @@ func TestSessionManagerAuth(t *testing.T) {
 	}
 	t.Logf("Session: %+v", session)
 }
+

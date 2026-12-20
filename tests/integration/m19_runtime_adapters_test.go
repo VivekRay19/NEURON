@@ -1,4 +1,4 @@
-package integration_test
+﻿package integration_test
 
 import (
 	"bytes"
@@ -12,18 +12,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	blender "github.com/nexus/examples/adapters/blender"
-	ffmpeg "github.com/nexus/examples/adapters/ffmpeg"
-	python "github.com/nexus/examples/adapters/python"
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/dashboard"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/internal/storage"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	blender "github.com/VivekRay19/NEURON/examples/adapters/blender"
+	ffmpeg "github.com/VivekRay19/NEURON/examples/adapters/ffmpeg"
+	python "github.com/VivekRay19/NEURON/examples/adapters/python"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/dashboard"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/internal/storage"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // skipIfExecutableNotFound checks if an executable error indicates the executable is not found,
@@ -1251,7 +1251,7 @@ func TestHTTPAPIEndToEnd(t *testing.T) {
 		adapterIDs[a["id"].(string)] = true
 	}
 
-	expectedAdapters := []string{"com.nexus.blender", "com.nexus.ffmpeg", "com.nexus.python"}
+	expectedAdapters := []string{"com.neuron.blender", "com.neuron.ffmpeg", "com.neuron.python"}
 	for _, id := range expectedAdapters {
 		if !adapterIDs[id] {
 			t.Logf("Adapter %s not found in catalog (may not be registered in test)", id)
@@ -1260,3 +1260,6 @@ func TestHTTPAPIEndToEnd(t *testing.T) {
 
 	t.Logf("HTTP API end-to-end test completed with %d adapters", len(adapters))
 }
+
+
+

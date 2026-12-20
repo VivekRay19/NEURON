@@ -79,18 +79,22 @@ func NewProcessManager() *ProcessManager {
 	return pm
 }
 
-// findBinDir locates the NEXUS binary directory
+// findBinDir locates the NEURON binary directory
 func findBinDir() string {
 	// Check common locations
 	candidates := []string{
 		"bin",       // Development: ./bin
 		"../bin",    // From cmd/coordinator: ../bin
 		"../../bin", // From internal/...: ../../bin
+		filepath.Join(os.Getenv("HOME"), "neuron", "bin"),
+		filepath.Join(os.Getenv("USERPROFILE"), "neuron", "bin"),
 		filepath.Join(os.Getenv("HOME"), "nexus", "bin"),
 		filepath.Join(os.Getenv("USERPROFILE"), "nexus", "bin"),
-		"C:\\nexus\\bin", // Windows default
+		"C:\\neuron\\bin", // Windows default
+		"C:\\nexus\\bin",  // Windows default (backward compatible)
 		"/usr/local/bin", // Linux default
-		"/opt/nexus/bin", // Linux alternative
+		"/opt/neuron/bin", // Linux alternative
+		"/opt/nexus/bin", // Linux alternative (backward compatible)
 	}
 
 	for _, candidate := range candidates {
@@ -99,7 +103,7 @@ func findBinDir() string {
 			continue
 		}
 		// Check if coordinator binary exists
-		execName := "nexus-coordinator"
+		execName := "neuron-coordinator"
 		if runtime.GOOS == "windows" {
 			execName += ".exe"
 		}
@@ -183,7 +187,7 @@ func (m *ProcessManager) StartCoordinator(ctx context.Context, config map[string
 func (m *ProcessManager) getCoordinatorSpec(config map[string]string) ProcessSpec {
 	grpcAddr := "0.0.0.0:50051"
 	httpAddr := "0.0.0.0:8080"
-	dbPath := "data/nexus.db"
+	dbPath := "data/neuron.db"
 	authToken := ""
 	heartbeatInterval := 5
 	leaseDuration := 20
@@ -254,7 +258,7 @@ func (m *ProcessManager) getCoordinatorSpec(config map[string]string) ProcessSpe
 	return ProcessSpec{
 		Type:       ProcessTypeCoordinator,
 		Name:       "coordinator",
-		Executable: m.getExecutablePath("nexus-coordinator"),
+		Executable: m.getExecutablePath("neuron-coordinator"),
 		Args:       args,
 		WorkingDir: ".",
 		Env:        nil,
@@ -365,6 +369,9 @@ func (m *ProcessManager) getWorkerSpec(config map[string]string) ProcessSpec {
 	}
 	authToken := config["auth_token"]
 	if authToken == "" {
+		authToken = os.Getenv("NEURON_AUTH_TOKEN")
+	}
+	if authToken == "" {
 		authToken = os.Getenv("NEXUS_AUTH_TOKEN")
 	}
 	maxConcurrentTasks := 2
@@ -429,7 +436,7 @@ func (m *ProcessManager) getWorkerSpec(config map[string]string) ProcessSpec {
 	return ProcessSpec{
 		Type:       ProcessTypeWorker,
 		Name:       workerID,
-		Executable: m.getExecutablePath("nexus-worker"),
+		Executable: m.getExecutablePath("neuron-worker"),
 		Args:       args,
 		WorkingDir: ".",
 		Env:        nil,

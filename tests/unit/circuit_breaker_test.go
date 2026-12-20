@@ -1,11 +1,11 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/execution"
+	"github.com/VivekRay19/NEURON/internal/execution"
 )
 
 // TestCircuitBreakerClosedToOpen verifies that a circuit breaker transitions
@@ -303,3 +303,4 @@ func TestCircuitBreakerGetInfo(t *testing.T) {
 		t.Errorf("expected max half-open probes 2, got %d", info.MaxHalfOpenProbes)
 	}
 }
+

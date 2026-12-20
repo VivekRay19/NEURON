@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"context"
@@ -8,11 +8,11 @@ import (
 	"syscall"
 	"time"
 
-	batchtext "github.com/nexus/examples/adapters/batch-text-analysis"
-	"github.com/nexus/internal/compute"
-	"github.com/nexus/internal/compute/mandelbrot"
-	"github.com/nexus/internal/compute/pi"
-	"github.com/nexus/internal/worker"
+	batchtext "github.com/VivekRay19/NEURON/examples/adapters/batch-text-analysis"
+	"github.com/VivekRay19/NEURON/internal/compute"
+	"github.com/VivekRay19/NEURON/internal/compute/mandelbrot"
+	"github.com/VivekRay19/NEURON/internal/compute/pi"
+	"github.com/VivekRay19/NEURON/internal/worker"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 )
@@ -38,10 +38,17 @@ func main() {
 
 	// Get auth token from environment if not provided
 	if *authToken == "" {
-		*authToken = os.Getenv("NEXUS_AUTH_TOKEN")
+		*authToken = os.Getenv("NEURON_AUTH_TOKEN")
 	}
 	if *authToken == "" {
-		log.Fatal().Msg("Authentication token required. Set NEXUS_AUTH_TOKEN environment variable or use --auth-token flag.")
+		// Backward-compatible fallback for existing installations
+		*authToken = os.Getenv("NEXUS_AUTH_TOKEN")
+		if *authToken != "" {
+			log.Warn().Msg("NEXUS_AUTH_TOKEN is deprecated. Use NEURON_AUTH_TOKEN instead.")
+		}
+	}
+	if *authToken == "" {
+		log.Fatal().Msg("Authentication token required. Set NEURON_AUTH_TOKEN environment variable or use --auth-token flag.")
 	}
 
 	// Parse supported task types
@@ -144,3 +151,4 @@ func trim(s string) string {
 	}
 	return s[start:end]
 }
+

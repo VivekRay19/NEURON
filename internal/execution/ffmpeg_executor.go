@@ -1,4 +1,4 @@
-package execution
+﻿package execution
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	ffmpegadapter "github.com/nexus/examples/adapters/ffmpeg"
+	ffmpegadapter "github.com/VivekRay19/NEURON/examples/adapters/ffmpeg"
 )
 
 // FFmpegExecutor implements TaskExecutor for FFmpeg media processing tasks.
@@ -930,3 +930,4 @@ func (e *FFmpegExecutor) getMediaDuration(ffmpegPath, mediaFile string) float64 
 
 	return probeResult.Format.Duration
 }
+

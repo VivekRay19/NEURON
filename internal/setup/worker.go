@@ -1,4 +1,4 @@
-package setup
+﻿package setup
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -283,3 +283,5 @@ func (w *WorkerSetup) heartbeatStep() error {
 	// In real implementation, start heartbeat
 	return nil
 }
+
+

@@ -1,9 +1,9 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"time"
 
-	"github.com/nexus/internal/security"
+	"github.com/VivekRay19/NEURON/internal/security"
 )
 
 // SchedulingPolicy determines how tasks are selected for workers.
@@ -78,3 +78,4 @@ func DefaultConfig() Config {
 		InsecureDevMode:        false,
 	}
 }
+

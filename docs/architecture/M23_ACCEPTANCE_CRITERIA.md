@@ -1,4 +1,4 @@
-# M23 Acceptance Criteria
+﻿# M23 Acceptance Criteria
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
@@ -84,7 +84,7 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 - [x] Runtime registration integrated
 - [x] Runtime capability discovery integrated
 - [x] Worker agent registration updated
-- [x] Missing Rust does not break existing NEXUS workers
+- [x] Missing Rust does not break existing NEURON workers
 - [x] Rust capability only advertised when runtime available
 
 ### Testing
@@ -203,13 +203,13 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 
 | Category | Criteria Met | Total | Status |
 |----------|--------------|-------|--------|
-| Architecture | 7 | 7 | ✅ COMPLETE |
-| M22 Stabilization | 10 | 10 | ✅ COMPLETE |
-| Rust Foundation | 13 | 15 | ⚠️ IN PROGRESS |
-| Recovery & Security | 15 | 16 | ✅ COMPLETE |
-| Documentation | 7 | 7 | ✅ COMPLETE |
-| GitHub Sync | 0 | 5 | ⏸️ PENDING |
-| Validation | 5 | 8 | ⚠️ IN PROGRESS |
+| Architecture | 7 | 7 | âœ… COMPLETE |
+| M22 Stabilization | 10 | 10 | âœ… COMPLETE |
+| Rust Foundation | 13 | 15 | âš ï¸ IN PROGRESS |
+| Recovery & Security | 15 | 16 | âœ… COMPLETE |
+| Documentation | 7 | 7 | âœ… COMPLETE |
+| GitHub Sync | 0 | 5 | â¸ï¸ PENDING |
+| Validation | 5 | 8 | âš ï¸ IN PROGRESS |
 
 **Overall M23 Status**: IN PROGRESS (Foundation Complete)
 
@@ -260,3 +260,4 @@ M23 can only be marked COMPLETE when:
 - M23 Security Architecture: `M23_SECURITY_ARCHITECTURE.md`
 - M23 Runtime Selection: `M23_RUNTIME_SELECTION.md`
 - M22 Audit Report: `docs/audits/M22_POST_IMPLEMENTATION_AUDIT.md`
+

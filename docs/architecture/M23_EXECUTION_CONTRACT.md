@@ -1,4 +1,4 @@
-# M23 Universal Execution Contract
+﻿# M23 Universal Execution Contract
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
@@ -8,7 +8,7 @@
 
 ## Overview
 
-The Universal Execution Contract defines the common interface that all NEXUS execution runtimes must implement. This enables language-independent task execution while maintaining consistency and compatibility.
+The Universal Execution Contract defines the common interface that all NEURON execution runtimes must implement. This enables language-independent task execution while maintaining consistency and compatibility.
 
 ---
 
@@ -100,7 +100,7 @@ Every execution result contains:
 
 ## Local Runtime Protocol
 
-For process-based runtimes (Rust), NEXUS uses a bounded JSON-lines protocol.
+For process-based runtimes (Rust), NEURON uses a bounded JSON-lines protocol.
 
 ### Protocol Version: 1
 
@@ -180,7 +180,7 @@ version, err := GetPythonVersion(pythonPath)
 ### Rust Runtime Health Check
 
 ```
-$ nexus-rust-runtime --health
+$ neuron-rust-runtime --health
 {"runtime":"rust","version":"0.1.0","protocol":1}
 ```
 
@@ -269,11 +269,11 @@ All errors must be classifiable into standard categories:
 
 | Runtime | Interface | Protocol | Status |
 |---------|-----------|----------|--------|
-| Go | TaskExecutor | Direct | ✅ COMPLETE |
-| Python | TaskExecutor | JSON stdin/stdout | ✅ COMPLETE |
-| Rust | TaskExecutor | JSON-lines | ✅ FOUNDATION |
-| Blender | TaskExecutor | CLI arguments | ✅ COMPLETE |
-| FFmpeg | TaskExecutor | CLI arguments | ✅ COMPLETE |
+| Go | TaskExecutor | Direct | âœ… COMPLETE |
+| Python | TaskExecutor | JSON stdin/stdout | âœ… COMPLETE |
+| Rust | TaskExecutor | JSON-lines | âœ… FOUNDATION |
+| Blender | TaskExecutor | CLI arguments | âœ… COMPLETE |
+| FFmpeg | TaskExecutor | CLI arguments | âœ… COMPLETE |
 
 ---
 
@@ -283,3 +283,4 @@ All errors must be classifiable into standard categories:
 - M23 Language Evaluation: `M23_LANGUAGE_EVALUATION.md`
 - M23 Recovery Design: `M23_RECOVERY_DESIGN.md`
 - M23 Security Architecture: `M23_SECURITY_ARCHITECTURE.md`
+

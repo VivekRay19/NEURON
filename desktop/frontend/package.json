@@ -1,7 +1,7 @@
 {
-  "name": "nexus-desktop",
+  "name": "neuron-desktop",
   "version": "0.13.0",
-  "description": "NEXUS Desktop Application",
+  "description": "NEURON Desktop Application",
   "type": "module",
   "scripts": {
     "dev": "vite",

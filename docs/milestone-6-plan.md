@@ -1,8 +1,8 @@
-# Milestone 6: User-Friendly Cluster Management Dashboard & Guided Setup
+﻿# Milestone 6: User-Friendly Cluster Management Dashboard & Guided Setup
 
 ## Implementation Plan
 
-### Phase 1: Architecture & UX Planning ✓ (Current)
+### Phase 1: Architecture & UX Planning âœ“ (Current)
 - [x] Inspect existing project architecture
 - [x] Choose frontend technology (Go templates + HTMX + Alpine.js)
 - [x] Design new API endpoints
@@ -140,100 +140,100 @@ type NetworkInfo struct {
 
 ### Welcome Screen
 ```
-┌─────────────────────────────────────┐
-│         NEXUS Cluster Computing     │
-│                                     │
-│  "Connect multiple computers        │
-│   together to solve large           │
-│   computing tasks as a team."       │
-│                                     │
-│  [ Create New Cluster ]  [primary]  │
-│  [ Join Existing Cluster ] [secondary]
-│                                     │
-│  [ View Current Cluster ] [ghost]   │
-│  [ Settings ] [ghost]               │
-└─────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚         NEURON Cluster Computing     â”‚
+â”‚                                     â”‚
+â”‚  "Connect multiple computers        â”‚
+â”‚   together to solve large           â”‚
+â”‚   computing tasks as a team."       â”‚
+â”‚                                     â”‚
+â”‚  [ Create New Cluster ]  [primary]  â”‚
+â”‚  [ Join Existing Cluster ] [secondary]
+â”‚                                     â”‚
+â”‚  [ View Current Cluster ] [ghost]   â”‚
+â”‚  [ Settings ] [ghost]               â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### Coordinator Setup Wizard
 ```
 Step 1: Environment Check
-├── Go binary detected ✓
-├── Port 50051 available ✓
-├── Port 8080 available ✓
-├── Data directory writable ✓
-└── [ Continue ]
+â”œâ”€â”€ Go binary detected âœ“
+â”œâ”€â”€ Port 50051 available âœ“
+â”œâ”€â”€ Port 8080 available âœ“
+â”œâ”€â”€ Data directory writable âœ“
+â””â”€â”€ [ Continue ]
 
 Step 2: Network Configuration
-├── Detected IP: 192.168.1.42
-├── gRPC Port: 50051 (LAN)
-├── HTTP Port: 8080 (localhost only)
-├── [ Auto-detect ] [ Manual Entry ]
-└── [ Continue ]
+â”œâ”€â”€ Detected IP: 192.168.1.42
+â”œâ”€â”€ gRPC Port: 50051 (LAN)
+â”œâ”€â”€ HTTP Port: 8080 (localhost only)
+â”œâ”€â”€ [ Auto-detect ] [ Manual Entry ]
+â””â”€â”€ [ Continue ]
 
 Step 3: Security
-├── Generated token: abc123... (copy button)
-├── [ Regenerate ] [ Save to file ]
-└── [ Continue ]
+â”œâ”€â”€ Generated token: abc123... (copy button)
+â”œâ”€â”€ [ Regenerate ] [ Save to file ]
+â””â”€â”€ [ Continue ]
 
 Step 4: Starting Coordinator
-├── Launching process... ✓
-├── gRPC server listening ✓
-├── HTTP server listening ✓
-├── Database initialized ✓
-└── [ Finish ]
+â”œâ”€â”€ Launching process... âœ“
+â”œâ”€â”€ gRPC server listening âœ“
+â”œâ”€â”€ HTTP server listening âœ“
+â”œâ”€â”€ Database initialized âœ“
+â””â”€â”€ [ Finish ]
 ```
 
 ### Worker Setup Wizard
 ```
 Step 1: Coordinator Connection
-├── [ Discover Automatically ] (mDNS)
-├── [ Manual Entry: IP:Port ]
-└── [ Test Connection ]
+â”œâ”€â”€ [ Discover Automatically ] (mDNS)
+â”œâ”€â”€ [ Manual Entry: IP:Port ]
+â””â”€â”€ [ Test Connection ]
 
 Step 2: Authentication
-├── Enter cluster token: [__________]
-└── [ Test Auth ]
+â”œâ”€â”€ Enter cluster token: [__________]
+â””â”€â”€ [ Test Auth ]
 
 Step 3: Resources
-├── CPU Cores: 8 (detected)
-├── Computing Slots: [4] (slider 1-8)
-└── [ Continue ]
+â”œâ”€â”€ CPU Cores: 8 (detected)
+â”œâ”€â”€ Computing Slots: [4] (slider 1-8)
+â””â”€â”€ [ Continue ]
 
 Step 4: Starting Worker
-├── Connecting to coordinator... ✓
-├── Authentication... ✓
-├── Registered as worker-2 ✓
-├── Heartbeat confirmed ✓
-└── [ Finish ]
+â”œâ”€â”€ Connecting to coordinator... âœ“
+â”œâ”€â”€ Authentication... âœ“
+â”œâ”€â”€ Registered as worker-2 âœ“
+â”œâ”€â”€ Heartbeat confirmed âœ“
+â””â”€â”€ [ Finish ]
 ```
 
 ### Main Dashboard (Simple Mode)
 ```
-┌─────────────────────────────────────────────────────────────┐
-│ NEXUS Cluster          [Simple ▼] [Advanced] [Settings]    │
-├─────────────────────────────────────────────────────────────┤
-│ CLUSTER OVERVIEW                         WORKERS (3)       │
-│ ┌─────────────────────────────────┐   ┌─────────────────┐  │
-│ │ Status: ● RUNNING               │   │ worker-1        │  │
-│ │ Coordinator: laptop-1.local     │   │ ● ONLINE  2/2   │  │
-│ │ Workers: 3/3 online             │   │ 0% CPU  2 tasks │  │
-│ │ Slots: 6 total, 6 available     │   │ Last: 2s ago    │  │
-│ │ Jobs: 1 active, 12 completed    │   ├─────────────────┤  │
-│ └─────────────────────────────────┘   │ worker-2        │  │
-│                                       │ ● ONLINE  2/2   │  │
-│ SUBMIT JOB                             │ 0% CPU  1 task  │  │
-│ ┌─────────────────────────────────┐   │ Last: 5s ago    │  │
-│ │ Monte Carlo Pi  [Quick] [Normal]│   ├─────────────────┤  │
-│ │ Samples: [30,000,000 ▼]         │   │ worker-3        │  │
-│ │ [ Start Job ] [primary]         │   │ ○ OFFLINE       │  │
-│ └─────────────────────────────────┘   │ Last: 2h ago    │  │
-│                                       └─────────────────┘  │
-│ RECENT ACTIVITY                          [Manage Workers]  │
-│ • 10:42:15  Job completed (Pi: 3.14159)                    │
-│ • 10:41:03  worker-3 joined cluster                        │
-│ • 10:39:22  worker-1 disconnected (recovering tasks)      │
-└─────────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ NEURON Cluster          [Simple â–¼] [Advanced] [Settings]    â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ CLUSTER OVERVIEW                         WORKERS (3)       â”‚
+â”‚ â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚
+â”‚ â”‚ Status: â— RUNNING               â”‚   â”‚ worker-1        â”‚  â”‚
+â”‚ â”‚ Coordinator: laptop-1.local     â”‚   â”‚ â— ONLINE  2/2   â”‚  â”‚
+â”‚ â”‚ Workers: 3/3 online             â”‚   â”‚ 0% CPU  2 tasks â”‚  â”‚
+â”‚ â”‚ Slots: 6 total, 6 available     â”‚   â”‚ Last: 2s ago    â”‚  â”‚
+â”‚ â”‚ Jobs: 1 active, 12 completed    â”‚   â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤  â”‚
+â”‚ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚ worker-2        â”‚  â”‚
+â”‚                                       â”‚ â— ONLINE  2/2   â”‚  â”‚
+â”‚ SUBMIT JOB                             â”‚ 0% CPU  1 task  â”‚  â”‚
+â”‚ â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚ Last: 5s ago    â”‚  â”‚
+â”‚ â”‚ Monte Carlo Pi  [Quick] [Normal]â”‚   â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤  â”‚
+â”‚ â”‚ Samples: [30,000,000 â–¼]         â”‚   â”‚ worker-3        â”‚  â”‚
+â”‚ â”‚ [ Start Job ] [primary]         â”‚   â”‚ â—‹ OFFLINE       â”‚  â”‚
+â”‚ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚ Last: 2h ago    â”‚  â”‚
+â”‚                                       â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚
+â”‚ RECENT ACTIVITY                          [Manage Workers]  â”‚
+â”‚ â€¢ 10:42:15  Job completed (Pi: 3.14159)                    â”‚
+â”‚ â€¢ 10:41:03  worker-3 joined cluster                        â”‚
+â”‚ â€¢ 10:39:22  worker-1 disconnected (recovering tasks)      â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ---
@@ -309,53 +309,53 @@ All dependencies are free, open-source, and have permissive licenses.
 ## File Structure Changes
 
 ```
-nexus/
-├── cmd/
-│   ├── coordinator/main.go           # Updated: embed assets, add setup routes
-│   ├── worker/main.go                # Minor: add process info endpoint
-│   └── nexusctl/main.go              # Unchanged
-├── internal/
-│   ├── coordinator/                  # Unchanged (core logic)
-│   ├── worker/                       # Unchanged (core logic)
-│   ├── compute/                      # Unchanged
-│   ├── storage/                      # Unchanged
-│   ├── dashboard/
-│   │   ├── http.go                   # Extended with new routes
-│   │   └── templates/                # NEW: Go templates
-│   ├── setup/                        # NEW: Setup wizards
-│   │   ├── coordinator.go
-│   │   ├── worker.go
-│   │   └── state.go
-│   ├── process/                      # NEW: Process management
-│   │   ├── manager.go
-│   │   └── windows.go                # Windows-specific process ops
-│   ├── discovery/                    # NEW: mDNS discovery
-│   │   ├── announce.go
-│   │   └── browse.go
-│   └── storage/                      # Unchanged
-├── web/                              # NEW: Frontend source (for dev)
-│   ├── static/
-│   │   ├── css/dashboard.css
-│   │   └── js/app.js
-│   └── templates/
-│       ├── base.html
-│       ├── welcome.html
-│       ├── setup-coordinator.html
-│       ├── setup-worker.html
-│       ├── dashboard.html
-│       └── partials/
-│           ├── worker-card.html
-│           ├── job-form.html
-│           └── activity-feed.html
-├── scripts/                          # Updated build script
-├── docs/
-│   ├── milestone-6-plan.md           # This file
-│   ├── user-guide.md                 # NEW: Non-technical guide
-│   └── ...                           # Updated existing docs
-└── tests/
-    ├── unit/
-    ├── integration/
-    └── e2e/                          # NEW: End-to-end tests
+neuron/
+â”œâ”€â”€ cmd/
+â”‚   â”œâ”€â”€ coordinator/main.go           # Updated: embed assets, add setup routes
+â”‚   â”œâ”€â”€ worker/main.go                # Minor: add process info endpoint
+â”‚   â””â”€â”€ neuronctl/main.go              # Unchanged
+â”œâ”€â”€ internal/
+â”‚   â”œâ”€â”€ coordinator/                  # Unchanged (core logic)
+â”‚   â”œâ”€â”€ worker/                       # Unchanged (core logic)
+â”‚   â”œâ”€â”€ compute/                      # Unchanged
+â”‚   â”œâ”€â”€ storage/                      # Unchanged
+â”‚   â”œâ”€â”€ dashboard/
+â”‚   â”‚   â”œâ”€â”€ http.go                   # Extended with new routes
+â”‚   â”‚   â””â”€â”€ templates/                # NEW: Go templates
+â”‚   â”œâ”€â”€ setup/                        # NEW: Setup wizards
+â”‚   â”‚   â”œâ”€â”€ coordinator.go
+â”‚   â”‚   â”œâ”€â”€ worker.go
+â”‚   â”‚   â””â”€â”€ state.go
+â”‚   â”œâ”€â”€ process/                      # NEW: Process management
+â”‚   â”‚   â”œâ”€â”€ manager.go
+â”‚   â”‚   â””â”€â”€ windows.go                # Windows-specific process ops
+â”‚   â”œâ”€â”€ discovery/                    # NEW: mDNS discovery
+â”‚   â”‚   â”œâ”€â”€ announce.go
+â”‚   â”‚   â””â”€â”€ browse.go
+â”‚   â””â”€â”€ storage/                      # Unchanged
+â”œâ”€â”€ web/                              # NEW: Frontend source (for dev)
+â”‚   â”œâ”€â”€ static/
+â”‚   â”‚   â”œâ”€â”€ css/dashboard.css
+â”‚   â”‚   â””â”€â”€ js/app.js
+â”‚   â””â”€â”€ templates/
+â”‚       â”œâ”€â”€ base.html
+â”‚       â”œâ”€â”€ welcome.html
+â”‚       â”œâ”€â”€ setup-coordinator.html
+â”‚       â”œâ”€â”€ setup-worker.html
+â”‚       â”œâ”€â”€ dashboard.html
+â”‚       â””â”€â”€ partials/
+â”‚           â”œâ”€â”€ worker-card.html
+â”‚           â”œâ”€â”€ job-form.html
+â”‚           â””â”€â”€ activity-feed.html
+â”œâ”€â”€ scripts/                          # Updated build script
+â”œâ”€â”€ docs/
+â”‚   â”œâ”€â”€ milestone-6-plan.md           # This file
+â”‚   â”œâ”€â”€ user-guide.md                 # NEW: Non-technical guide
+â”‚   â””â”€â”€ ...                           # Updated existing docs
+â””â”€â”€ tests/
+    â”œâ”€â”€ unit/
+    â”œâ”€â”€ integration/
+    â””â”€â”€ e2e/                          # NEW: End-to-end tests
 ```
 
 ---
@@ -374,9 +374,9 @@ nexus/
 | Live progress | Planned | WebSocket updates |
 | Worker monitoring | Planned | Worker cards with metrics |
 | Error handling | Planned | User-friendly messages |
-| Localhost-only dashboard | ✓ Done | Already implemented |
-| Auth token security | ✓ Done | No logging, secure copy |
-| Existing tests pass | ✓ Done | 15 unit + 3 integration |
+| Localhost-only dashboard | âœ“ Done | Already implemented |
+| Auth token security | âœ“ Done | No logging, secure copy |
+| Existing tests pass | âœ“ Done | 15 unit + 3 integration |
 | New tests for new features | Planned | API, process, setup tests |
 | Physical LAN testing | Pending | Requires 4 laptops |
 | Documentation | Planned | User guide + updated docs |

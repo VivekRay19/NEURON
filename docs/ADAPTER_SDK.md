@@ -1,16 +1,16 @@
-# NEXUS Adapter SDK
+﻿# NEURON Adapter SDK
 
 **Status:** Implemented (M12)
-**Package:** `github.com/nexus/pkg/adapter`
+**Package:** `github.com/neuron/pkg/adapter`
 **API version:** `adapter.AdapterAPIVersion` (currently `1`)
 
-The Adapter SDK lets application integrations plan work as NEXUS tasks without
+The Adapter SDK lets application integrations plan work as NEURON tasks without
 forking the coordinator. Adapters describe what to execute, how tasks depend on
 each other, which resources they need, and how results combine. The coordinator
 remains responsible for scheduling, leases, retries, checkpoints, and fair-share
 allocation.
 
-> NEXUS does not split arbitrary applications automatically. An adapter must
+> NEURON does not split arbitrary applications automatically. An adapter must
 > understand the application's workload format, inputs, and outputs.
 
 ---
@@ -242,7 +242,7 @@ type WorkloadBridge interface {
 }
 ```
 
-The NEXUS coordinator implements this interface with its existing scheduler;
+The NEURON coordinator implements this interface with its existing scheduler;
 there is no second queue. Runtime usage:
 
 ```go
@@ -262,10 +262,10 @@ workloads := runtime.ListWorkloads()
 Workload states:
 
 ```
-DISCOVERED → VALIDATING → QUEUED → RUNNING → AGGREGATING → COMPLETED
-                                                     ↘ PARTIAL
-                                                     ↘ FAILED
-                                                     ↘ CANCELLED
+DISCOVERED â†’ VALIDATING â†’ QUEUED â†’ RUNNING â†’ AGGREGATING â†’ COMPLETED
+                                                     â†˜ PARTIAL
+                                                     â†˜ FAILED
+                                                     â†˜ CANCELLED
 ```
 
 `Partial` is terminal and means some tasks failed while others produced usable
@@ -344,7 +344,7 @@ See [ADAPTER_DEVELOPMENT.md](ADAPTER_DEVELOPMENT.md) for a step-by-step guide an
 ## Security (M13)
 
 ### Adapter Trust & Registration
-- **Trust Levels**: `Untrusted` (default) → `Trusted` (admin-approved) → `System` (built-in)
+- **Trust Levels**: `Untrusted` (default) â†’ `Trusted` (admin-approved) â†’ `System` (built-in)
 - **Explicit Trust**: Adapters cannot submit workloads until admin grants trust via dashboard
 - **Permission Model**: 11 granular permissions; adapters declare `RequiredPermissions` in manifest
 - **Enforcement**: Permissions checked at workload submission and task execution time
@@ -413,13 +413,13 @@ Manifest: AdapterManifest{
 ### Trust Lifecycle
 ```
 Register (Untrusted, Disabled)
-    ↓ Admin review manifest
+    â†“ Admin review manifest
 Trusted (Enabled, Permissions granted)
-    ↓ Admin revokes trust
+    â†“ Admin revokes trust
 Untrusted (Disabled)
-    ↓ Admin grants trust
+    â†“ Admin grants trust
 Trusted
-    ↓ Admin revokes certificate
+    â†“ Admin revokes certificate
 Revoked (Cannot register)
 ```
 
@@ -437,11 +437,11 @@ DefaultPermissions = {
 Configurable via `PermissionManager.SetDefaultPermissions()`.
 
 ### Security Best Practices for Adapter Authors
-1. **Declare minimal permissions** — Only request what the adapter actually needs
-2. **Validate inputs** — Never trust task payloads; schema-validate all config
-3. **Limit resource requests** — Request only what tasks genuinely need
-4. **Handle cancellation** — Respect `context.Context` cancellation in all methods
-5. **Audit logging** — All permission checks and enforcement actions are logged
+1. **Declare minimal permissions** â€” Only request what the adapter actually needs
+2. **Validate inputs** â€” Never trust task payloads; schema-validate all config
+3. **Limit resource requests** â€” Request only what tasks genuinely need
+4. **Handle cancellation** â€” Respect `context.Context` cancellation in all methods
+5. **Audit logging** â€” All permission checks and enforcement actions are logged
 
 ### Limitations (M12 + M13)
 - Workload runtime state is in memory; after a coordinator restart the tasks
@@ -456,3 +456,4 @@ Configurable via `PermissionManager.SetDefaultPermissions()`.
 - The race detector cannot run in the current Windows build environment because
   no 64-bit GCC toolchain is installed. Race-sensitive tests are reported as
   skipped, not passed.
+

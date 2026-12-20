@@ -1,7 +1,7 @@
-package coordinator
+﻿package coordinator
 
 import (
-	"github.com/nexus/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
 )
 
 // WorkerProviderImpl implements interfaces.WorkerProvider using the coordinator's WorkerRegistry.
@@ -28,3 +28,4 @@ func (wp *WorkerProviderImpl) GetOnlineWorkers() []*interfaces.WorkerInfo {
 	}
 	return result
 }
+

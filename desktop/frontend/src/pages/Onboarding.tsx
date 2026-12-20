@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import {
   ArrowRight,
   ArrowLeft,
@@ -15,7 +15,7 @@ import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
 
 const steps = [
-  { id: 0, title: 'Welcome', description: 'Welcome to NEXUS - your distributed computing platform' },
+  { id: 0, title: 'Welcome', description: 'Welcome to NEURON - your distributed computing platform' },
   { id: 1, title: 'Cluster Setup', description: 'Create a new cluster or join an existing one' },
   { id: 2, title: 'Security', description: 'Configure TLS certificates and security settings' },
   { id: 3, title: 'Host Worker', description: 'Set up local worker participation' },
@@ -61,7 +61,7 @@ export function Onboarding() {
     setLoading(true)
     try {
       await new Promise(resolve => setTimeout(resolve, 2000))
-      window.localStorage.setItem('nexus-onboarding-complete', 'true')
+      window.localStorage.setItem('neuron-onboarding-complete', 'true')
     } catch (error) {
       console.error('Onboarding failed:', error)
     } finally {
@@ -154,9 +154,9 @@ export function Onboarding() {
                   <div className="w-20 h-20 mx-auto mb-6 bg-primary-100 dark:bg-primary-900/30 rounded-2xl flex items-center justify-center">
                     <Server className="w-10 h-10 text-primary-600 dark:text-primary-400" />
                   </div>
-                  <h2 className="text-xl font-semibold text-surface-900 dark:text-white">Welcome to NEXUS</h2>
+                  <h2 className="text-xl font-semibold text-surface-900 dark:text-white">Welcome to NEURON</h2>
                   <p className="text-surface-600 dark:text-surface-400 mt-2 max-w-md mx-auto">
-                    NEXUS allows multiple computers to combine their computing resources
+                    NEURON allows multiple computers to combine their computing resources
                     to execute distributed workloads. Let's get you set up in a few minutes.
                   </p>
                 </div>
@@ -206,7 +206,7 @@ export function Onboarding() {
                       <div>
                         <h4 className="font-semibold text-surface-900 dark:text-white">Create New Cluster</h4>
                         <p className="text-sm text-surface-600 dark:text-surface-400 mt-1">
-                          Set up a new NEXUS cluster on this machine. This computer will act as the coordinator.
+                          Set up a new NEURON cluster on this machine. This computer will act as the coordinator.
                         </p>
                       </div>
                     </div>
@@ -227,7 +227,7 @@ export function Onboarding() {
                       <div>
                         <h4 className="font-semibold text-surface-900 dark:text-white">Join Existing Cluster</h4>
                         <p className="text-sm text-surface-600 dark:text-surface-400 mt-1">
-                          Connect to an existing NEXUS cluster. You'll need the coordinator address and a pairing code.
+                          Connect to an existing NEURON cluster. You'll need the coordinator address and a pairing code.
                         </p>
                       </div>
                     </div>
@@ -244,7 +244,7 @@ export function Onboarding() {
                         value={formData.clusterName}
                         onChange={(e) => handleChange('clusterName', e.target.value)}
                         className="input"
-                        placeholder="My NEXUS Cluster"
+                        placeholder="My NEURON Cluster"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
@@ -259,7 +259,7 @@ export function Onboarding() {
                     </div>
                     <div>
                       <label className="label">Database Path</label>
-                      <input type="text" className="input" value="./data/nexus.db" readOnly />
+                      <input type="text" className="input" value="./data/neuron.db" readOnly />
                     </div>
                   </div>
                 )}
@@ -362,7 +362,7 @@ export function Onboarding() {
                     <div>
                       <h4 className="font-medium text-blue-800 dark:text-blue-200">Automatic Certificate Management</h4>
                       <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
-                        NEXUS will automatically generate and manage self-signed certificates for development.
+                        NEURON will automatically generate and manage self-signed certificates for development.
                         For production, you can provide your own CA-signed certificates.
                       </p>
                     </div>
@@ -448,7 +448,7 @@ export function Onboarding() {
                 </div>
                 <h2 className="text-2xl font-bold text-surface-900 dark:text-white">You're All Set!</h2>
                 <p className="text-surface-600 dark:text-surface-400 max-w-md mx-auto">
-                  NEXUS is now configured and ready to use. Your cluster is ready to distribute workloads.
+                  NEURON is now configured and ready to use. Your cluster is ready to distribute workloads.
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">

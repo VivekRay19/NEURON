@@ -1,4 +1,4 @@
-# NEXUS Configuration Example
+# NEURON Configuration Example
 # Copy this file to config.yaml and modify as needed
 
 # Coordinator Configuration
@@ -8,7 +8,7 @@ coordinator:
   # HTTP API server address
   http_listen: "0.0.0.0:8080"
   # Database path
-  database_path: "./data/nexus.db"
+  database_path: "./data/neuron.db"
   # Shared authentication token for worker registration
   auth_token: "CHANGE_THIS_TO_A_SECURE_RANDOM_TOKEN"
   # Heartbeat interval in seconds

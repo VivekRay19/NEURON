@@ -1,4 +1,4 @@
-package python
+﻿package python
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // PythonAdapter implements the ApplicationAdapter interface for Python execution.
@@ -2259,3 +2259,4 @@ func toFloat(value any, fallback float64) float64 {
 	}
 	return fallback
 }
+

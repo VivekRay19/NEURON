@@ -1,4 +1,4 @@
-package coordinator_test
+﻿package coordinator_test
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/execution"
+	"github.com/VivekRay19/NEURON/internal/execution"
 )
 
 // writeFakeRustRuntime creates a fake Rust runtime executable that simulates
@@ -420,3 +420,4 @@ func TestAgentErrorClassificationIntegration(t *testing.T) {
 		t.Errorf("expected PROCESS_RESTART for runtime crash, got %d", level)
 	}
 }
+

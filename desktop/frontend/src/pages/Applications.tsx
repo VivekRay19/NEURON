@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   Search,
   Loader2,
@@ -695,7 +695,7 @@ function getMockApplications(): any[] {
       executablePath: 'C:\\Program Files\\Microsoft VS Code\\Code.exe',
       workloadPotential: 'ready',
       adapterMatch: {
-        adapterId: 'com.nexus.adapters.vscode',
+        adapterId: 'com.neuron.adapters.vscode',
         adapterName: 'VS Code Extension Host',
         adapterVersion: '1.0.0',
         trusted: true,
@@ -713,7 +713,7 @@ function getMockApplications(): any[] {
         workloadPotential: 'ready',
         confidence: 0.92,
         recommendedAdapters: [
-          { id: 'com.nexus.adapters.vscode', name: 'VS Code Extension Host', version: '1.0.0' },
+          { id: 'com.neuron.adapters.vscode', name: 'VS Code Extension Host', version: '1.0.0' },
         ],
         resourceEstimate: {
           estimatedCpuPercent: 30,
@@ -751,7 +751,7 @@ function getMockApplications(): any[] {
       executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
       workloadPotential: 'potential',
       adapterMatch: {
-        adapterId: 'com.nexus.adapters.chrome',
+        adapterId: 'com.neuron.adapters.chrome',
         adapterName: 'Chrome Remote Interface',
         adapterVersion: '0.5.0',
         trusted: false,
@@ -769,7 +769,7 @@ function getMockApplications(): any[] {
         workloadPotential: 'potential',
         confidence: 0.55,
         recommendedAdapters: [
-          { id: 'com.nexus.adapters.chrome', name: 'Chrome Remote Interface', version: '0.5.0' },
+          { id: 'com.neuron.adapters.chrome', name: 'Chrome Remote Interface', version: '0.5.0' },
         ],
         resourceEstimate: {
           estimatedCpuPercent: 20,
@@ -806,7 +806,7 @@ function getMockApplications(): any[] {
       executablePath: 'C:\\Program Files\\Blender Foundation\\Blender 4.0\\blender.exe',
       workloadPotential: 'ready',
       adapterMatch: {
-        adapterId: 'com.nexus.adapters.blender',
+        adapterId: 'com.neuron.adapters.blender',
         adapterName: 'Blender Render Farm',
         adapterVersion: '2.1.0',
         trusted: true,
@@ -824,7 +824,7 @@ function getMockApplications(): any[] {
         workloadPotential: 'ready',
         confidence: 0.96,
         recommendedAdapters: [
-          { id: 'com.nexus.adapters.blender', name: 'Blender Render Farm', version: '2.1.0' },
+          { id: 'com.neuron.adapters.blender', name: 'Blender Render Farm', version: '2.1.0' },
         ],
         resourceEstimate: {
           estimatedCpuPercent: 90,
@@ -860,7 +860,7 @@ function getMockApplications(): any[] {
       executablePath: 'C:\\Users\\vivek\\AppData\\Local\\Programs\\Python\\Python311\\python.exe',
       workloadPotential: 'ready',
       adapterMatch: {
-        adapterId: 'com.nexus.adapters.python-ml',
+        adapterId: 'com.neuron.adapters.python-ml',
         adapterName: 'Python ML Distributed',
         adapterVersion: '1.2.0',
         trusted: true,
@@ -878,7 +878,7 @@ function getMockApplications(): any[] {
         workloadPotential: 'ready',
         confidence: 0.9,
         recommendedAdapters: [
-          { id: 'com.nexus.adapters.python-ml', name: 'Python ML Distributed', version: '1.2.0' },
+          { id: 'com.neuron.adapters.python-ml', name: 'Python ML Distributed', version: '1.2.0' },
         ],
         resourceEstimate: {
           estimatedCpuPercent: 95,

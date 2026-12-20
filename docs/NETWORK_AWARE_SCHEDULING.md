@@ -1,6 +1,6 @@
-# Network-Aware Scheduling
+﻿# Network-Aware Scheduling
 
-**Milestone:** M18 — System-wide Distribution  
+**Milestone:** M18 â€” System-wide Distribution  
 **Status:** Complete  
 **Primary implementation:** `internal/distribution/network.go`, `internal/coordinator/scheduler.go`, `internal/coordinator/worker_capability.go`
 
@@ -28,7 +28,7 @@ Transferring work to a worker is only worthwhile if the link is fast and reliabl
 | `WorkerID` | worker identity |
 | `LatencyMs` | milliseconds |
 | `BandwidthMBps` | megabytes per second |
-| `PacketLossPct` | 0–100 |
+| `PacketLossPct` | 0â€“100 |
 | `Timestamp` | measurement time |
 
 `NetworkMonitorImpl` keeps up to **100** measurements per worker, a **5-minute** staleness TTL, and conservative defaults for unknown or stale links:
@@ -47,7 +47,7 @@ Transferring work to a worker is only worthwhile if the link is fast and reliabl
 - NaN/Inf or negative latency;
 - NaN/Inf, zero, or negative bandwidth.
 
-Packet loss is clamped to 0–100; missing timestamps are filled with the current time. This prevents corrupt measurements from poisoning scoring.
+Packet loss is clamped to 0â€“100; missing timestamps are filled with the current time. This prevents corrupt measurements from poisoning scoring.
 
 ### Aggregation
 
@@ -74,7 +74,7 @@ The desktop runtime injects `coordinator.NewWorkerProvider(coordinator.WorkerReg
 
 ## 3. Transfer-cost estimation
 
-`EstimateTransferCost(workerID, dataSizeBytes)` uses health data when fresh, otherwise defaults with a **1.5× cost penalty**.
+`EstimateTransferCost(workerID, dataSizeBytes)` uses health data when fresh, otherwise defaults with a **1.5Ã— cost penalty**.
 
 Let:
 
@@ -166,10 +166,10 @@ It picks the destination with the lowest estimated transfer cost for the task pa
 | Situation | Scheduler ranking | Compatible-worker filter | Rebalancer destination |
 |---|---|---|---|
 | Fresh measurement | Cost penalty from actual values | Excluded only if extreme (>500 ms, >20% loss, cost >100) | Eligible; cost-ranked |
-| Stale measurement | Uses defaults × 1.5 cost | Uses default-derived cost; kept unless above ceiling | Not used as destination; source can trigger degradation |
-| No measurement | Uses defaults × 1.5 cost | Uses default-derived cost; kept unless above ceiling | Not used as destination; source silently skipped |
+| Stale measurement | Uses defaults Ã— 1.5 cost | Uses default-derived cost; kept unless above ceiling | Not used as destination; source can trigger degradation |
+| No measurement | Uses defaults Ã— 1.5 cost | Uses default-derived cost; kept unless above ceiling | Not used as destination; source silently skipped |
 
-This balances safety and availability: NEXUS never assumes an unknown link is perfect, but it does not refuse to schedule simply because a measurement has not arrived yet.
+This balances safety and availability: NEURON never assumes an unknown link is perfect, but it does not refuse to schedule simply because a measurement has not arrived yet.
 
 ---
 
@@ -218,5 +218,6 @@ The **Network Intelligence** section of the Distribution Control Centre shows ca
 - Active RTT/throughput probing is not implemented; the periodic loop uses load-derived estimates until a probe client is added.
 - Bandwidth is modeled as megabytes per second (as named by the field), not megabits per second.
 - Link quality is per worker, not per network path or interface.
-- Packet-loss retransmission overhead is a simplified 2× factor capped at 50%.
+- Packet-loss retransmission overhead is a simplified 2Ã— factor capped at 50%.
 - No historical persistence of network measurements across coordinator restarts.
+

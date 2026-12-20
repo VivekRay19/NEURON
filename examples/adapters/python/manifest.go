@@ -1,19 +1,19 @@
-package python
+﻿package python
 
 import (
 	"time"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // Manifest returns the Python adapter manifest.
 func Manifest() adapter.AdapterManifest {
 	return adapter.AdapterManifest{
-		ID:            "com.nexus.python",
+		ID:            "com.neuron.python",
 		Name:          "Python",
 		Version:       "1.0.0",
 		Description:   "Python runtime adapter for distributed Python execution and AI/ML workloads",
-		Publisher:     "NEXUS",
+		Publisher:     "NEURON",
 		SupportedOS:   []string{"windows", "linux", "darwin"},
 		SupportedArch: []string{"amd64", "arm64"},
 		SupportedApplications: []adapter.ApplicationIdentity{
@@ -68,3 +68,5 @@ func Manifest() adapter.AdapterManifest {
 		UpdatedAt:             time.Now(),
 	}
 }
+
+

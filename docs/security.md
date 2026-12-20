@@ -1,8 +1,8 @@
-# NEXUS Security Architecture
+﻿# NEURON Security Architecture
 
 ## Overview
 
-This document describes the security architecture implemented in M13 for the NEXUS distributed computing platform. The security model addresses authentication, authorization, transport security, execution isolation, and audit logging across all system components.
+This document describes the security architecture implemented in M13 for the NEURON Distributed Computing Platform. The security model addresses authentication, authorization, transport security, execution isolation, and audit logging across all system components.
 
 ## Transport Security (TLS/mTLS)
 
@@ -69,7 +69,7 @@ Pairing codes are:
 - **Session Management**: Secure, HttpOnly, SameSite=Lax cookies
 - **Session TTL**: 24 hours (configurable)
 - **CSRF Protection**: Double-submit cookie pattern for state-changing operations
-- **Rate Limiting**: 5 failed attempts → 15-minute lockout
+- **Rate Limiting**: 5 failed attempts â†’ 15-minute lockout
 - **No Hardcoded Credentials**: Initial admin created during setup
 
 ### Role-Based Access Control
@@ -104,7 +104,7 @@ Adapters are explicitly trusted by administrators before they can submit workloa
 
 1. Adapter registers with coordinator (built-in or dynamic)
 2. Administrator reviews manifest and capabilities
-3. Administrator sets trust level: `untrusted` → `trusted` → `system`
+3. Administrator sets trust level: `untrusted` â†’ `trusted` â†’ `system`
 4. Administrator grants specific permissions
 
 ### Permission Model

@@ -1,4 +1,4 @@
-package desktop
+﻿package desktop
 
 import (
 	"crypto/rand"
@@ -14,7 +14,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/nexus/internal/security"
+	"github.com/VivekRay19/NEURON/internal/security"
 )
 
 // DistributionConfig holds M18 distribution and rebalancing defaults.
@@ -123,20 +123,26 @@ func LoadConfig() (*Config, error) {
 	}
 
 	// Override from environment variables
-	if token := os.Getenv("NEXUS_AUTH_TOKEN"); token != "" {
+	if token := os.Getenv("NEURON_AUTH_TOKEN"); token != "" {
+		config.AuthToken = token
+	} else if token := os.Getenv("NEXUS_AUTH_TOKEN"); token != "" {
 		config.AuthToken = token
 	}
-	if dbPath := os.Getenv("NEXUS_DATABASE_PATH"); dbPath != "" {
+	if dbPath := os.Getenv("NEURON_DATABASE_PATH"); dbPath != "" {
+		config.DatabasePath = dbPath
+	} else if dbPath := os.Getenv("NEXUS_DATABASE_PATH"); dbPath != "" {
 		config.DatabasePath = dbPath
 	}
-	if dataDir := os.Getenv("NEXUS_DATA_DIR"); dataDir != "" {
+	if dataDir := os.Getenv("NEURON_DATA_DIR"); dataDir != "" {
+		config.DataDir = dataDir
+	} else if dataDir := os.Getenv("NEXUS_DATA_DIR"); dataDir != "" {
 		config.DataDir = dataDir
 	}
 
 	// Set defaults for paths
 	if config.DatabasePath == "" {
 		dataDir := GetDataDir()
-		config.DatabasePath = filepath.Join(dataDir, "nexus.db")
+		config.DatabasePath = filepath.Join(dataDir, "neuron.db")
 	}
 	if config.DataDir == "" {
 		config.DataDir = GetDataDir()
@@ -164,16 +170,16 @@ func GetDataDir() string {
 	if runtime.GOOS == "windows" {
 		appData := os.Getenv("APPDATA")
 		if appData != "" {
-			return filepath.Join(appData, "NEXUS")
+			return filepath.Join(appData, "NEURON")
 		}
-		return filepath.Join(os.Getenv("USERPROFILE"), "AppData", "Roaming", "NEXUS")
+		return filepath.Join(os.Getenv("USERPROFILE"), "AppData", "Roaming", "NEURON")
 	}
 	// Linux/macOS
 	home := os.Getenv("HOME")
 	if home != "" {
-		return filepath.Join(home, ".config", "nexus")
+		return filepath.Join(home, ".config", "neuron")
 	}
-	return "/tmp/nexus"
+	return "/tmp/neuron"
 }
 
 // GetRuntimeDir returns the directory where runtime binaries are installed
@@ -249,8 +255,8 @@ func generateSelfSignedCerts(config *security.TLSConfig) error {
 	caCert := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		Subject: pkix.Name{
-			Organization: []string{"NEXUS Cluster"},
-			CommonName:   "NEXUS Local CA",
+			Organization: []string{"NEURON Cluster"},
+			CommonName:   "NEURON Local CA",
 		},
 		NotBefore:             time.Now(),
 		NotAfter:              time.Now().Add(10 * 365 * 24 * time.Hour),
@@ -282,7 +288,7 @@ func generateSelfSignedCerts(config *security.TLSConfig) error {
 	serverCert := &x509.Certificate{
 		SerialNumber: big.NewInt(2),
 		Subject: pkix.Name{
-			Organization: []string{"NEXUS Cluster"},
+			Organization: []string{"NEURON Cluster"},
 			CommonName:   "localhost",
 		},
 		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)},
@@ -312,3 +318,4 @@ func generateSelfSignedCerts(config *security.TLSConfig) error {
 func generateRSAKey() (*rsa.PrivateKey, error) {
 	return rsa.GenerateKey(rand.Reader, 2048)
 }
+

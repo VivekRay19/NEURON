@@ -1,7 +1,7 @@
-# M19 Asset Pipeline Audit
+﻿# M19 Asset Pipeline Audit
 
 **Date**: December 2026  
-**Repository**: https://github.com/VivekRay19/NEXUS.git  
+**Repository**: https://github.com/VivekRay19/NEURON.git  
 **Latest Commit**: d517c4c5498079b97aed9bec285a27b4ef265a4e
 
 ---
@@ -107,7 +107,7 @@ The M19 asset transfer implementation has significant integration gaps that prev
 
 ### 4. Machine-to-Machine Authentication
 - Dedicated asset API endpoints with worker token auth (no session/CSRF)
-- Validate worker identity via token → worker registry
+- Validate worker identity via token â†’ worker registry
 - Bind authenticated worker ID to lease validation
 - Keep dashboard session auth for browser endpoints
 
@@ -118,7 +118,7 @@ The M19 asset transfer implementation has significant integration gaps that prev
 - PortableTaskSpec populated with asset references
 
 ### 6. Portable Asset References
-- Host ingestion → asset ID/SHA256 → PortableTaskSpec.Input.Artifacts
+- Host ingestion â†’ asset ID/SHA256 â†’ PortableTaskSpec.Input.Artifacts
 - Worker downloads by SHA256, verifies, populates ExecutionRequest.InputArtifacts
 - Executors receive resolved local paths
 
@@ -149,7 +149,7 @@ The M19 asset transfer implementation has significant integration gaps that prev
 - M2M authentication middleware
 
 ### Integration Tests
-- Host ingest → workload submit → worker download → execute → upload → verify
+- Host ingest â†’ workload submit â†’ worker download â†’ execute â†’ upload â†’ verify
 - Blender: real scene file transfer and render
 - FFmpeg: real media file transfer and transcode
 - Python: real script/dataset transfer and execution

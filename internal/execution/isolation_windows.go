@@ -174,7 +174,7 @@ func ExecuteWithJobObject(ctx context.Context, spec ExecutionSpec, limits Resour
 	// Prepare working directory
 	workingDir := spec.WorkingDir
 	if workingDir == "" {
-		workingDir, err = os.MkdirTemp("", "nexus-exec-*")
+		workingDir, err = os.MkdirTemp("", "neuron-exec-*")
 		if err != nil {
 			return nil, fmt.Errorf("create working dir: %w", err)
 		}

@@ -1,8 +1,8 @@
-# M17: Workload Compatibility & Offloading Intelligence
+﻿# M17: Workload Compatibility & Offloading Intelligence
 
 ## Overview
 
-Milestone 17 introduces comprehensive workload compatibility analysis and offloading intelligence to the NEXUS distributed computing platform. This milestone enables the system to:
+Milestone 17 introduces comprehensive workload compatibility analysis and offloading intelligence to the NEURON Distributed Computing Platform. This milestone enables the system to:
 
 1. **Automatically discover applications** running on the host machine
 2. **Match applications to compatible adapters** based on capabilities, versions, and trust
@@ -16,56 +16,56 @@ Milestone 17 introduces comprehensive workload compatibility analysis and offloa
 ### Core Components
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    CompatibilityEngine                          │
-├─────────────────────────────────────────────────────────────────┤
-│  • Adapter Registry Integration                                 │
-│  • Worker Capability Matching                                   │
-│  • Version Compatibility (SemVer)                               │
-│  • Security & Trust Validation                                  │
-│  • Runtime Compatibility (OS/Arch)                              │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                  WorkloadIntelligence                           │
-├─────────────────────────────────────────────────────────────────┤
-│  • Application Discovery                                        │
-│  • Adapter Matching                                             │
-│  • Workload Assessment Caching                                  │
-│  • Offload Recommendations                                      │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-              ┌───────────────┼───────────────┐
-              ▼               ▼               ▼
-       ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
-       │Decomposition│ │  Estimator  │ │  Matcher    │
-       │  Engine     │ │             │ │             │
-       └─────────────┘ └─────────────┘ └─────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                    CompatibilityEngine                          â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚  â€¢ Adapter Registry Integration                                 â”‚
+â”‚  â€¢ Worker Capability Matching                                   â”‚
+â”‚  â€¢ Version Compatibility (SemVer)                               â”‚
+â”‚  â€¢ Security & Trust Validation                                  â”‚
+â”‚  â€¢ Runtime Compatibility (OS/Arch)                              â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                              â”‚
+                              â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                  WorkloadIntelligence                           â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚  â€¢ Application Discovery                                        â”‚
+â”‚  â€¢ Adapter Matching                                             â”‚
+â”‚  â€¢ Workload Assessment Caching                                  â”‚
+â”‚  â€¢ Offload Recommendations                                      â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                              â”‚
+              â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+              â–¼               â–¼               â–¼
+       â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+       â”‚Decompositionâ”‚ â”‚  Estimator  â”‚ â”‚  Matcher    â”‚
+       â”‚  Engine     â”‚ â”‚             â”‚ â”‚             â”‚
+       â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### Data Flow
 
-1. **Process Discovery** → Discovers running applications via `ProcessDiscovery`
-2. **Application Classification** → Categorizes applications via `AppClassifier`
-3. **Adapter Matching** → Finds compatible adapters via `AdapterMatcher`
-4. **Compatibility Evaluation** → `CompatibilityEngine` evaluates:
+1. **Process Discovery** â†’ Discovers running applications via `ProcessDiscovery`
+2. **Application Classification** â†’ Categorizes applications via `AppClassifier`
+3. **Adapter Matching** â†’ Finds compatible adapters via `AdapterMatcher`
+4. **Compatibility Evaluation** â†’ `CompatibilityEngine` evaluates:
    - Adapter capabilities & permissions
    - Version compatibility (SemVer)
    - Resource requirements vs worker capabilities
    - Security & trust levels
    - Runtime compatibility (OS/Arch/Container)
-5. **Decomposition Analysis** → `DecompositionEngine` determines:
+5. **Decomposition Analysis** â†’ `DecompositionEngine` determines:
    - Supported decomposition strategies
    - Task partitioning schemes
    - Output aggregation methods
    - Retry safety & checkpointing
-6. **Benefit Estimation** → `BenefitEstimator` calculates:
+6. **Benefit Estimation** â†’ `BenefitEstimator` calculates:
    - Local vs distributed execution time
    - Communication/scheduling/serialization overhead
    - Break-even analysis
    - Resource savings & cost estimates
-7. **Worker Matching** → `WorkerCapabilityMatcher` finds:
+7. **Worker Matching** â†’ `WorkerCapabilityMatcher` finds:
    - Compatible workers based on real capabilities
    - GPU availability & VRAM
    - Cluster capacity breakdown

@@ -1,15 +1,15 @@
-package distribution
+﻿package distribution
 
 import (
 	"context"
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/interfaces"
-	"github.com/nexus/internal/storage"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/storage"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -438,3 +438,4 @@ func TestDistributionEngineSetGlobalMode(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, interfaces.ModeHybrid, decision.EffectiveMode)
 }
+

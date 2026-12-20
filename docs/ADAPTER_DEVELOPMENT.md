@@ -1,10 +1,10 @@
-# Adapter Development Guide
+﻿# Adapter Development Guide
 
 **Status:** Implemented (M12)
-**Applies to:** `github.com/nexus/pkg/adapter` API version 1
+**Applies to:** `github.com/neuron/pkg/adapter` API version 1
 
-This guide walks through building a NEXUS application adapter: the small Go
-package that turns an application's work into NEXUS tasks and turns task results
+This guide walks through building a NEURON application adapter: the small Go
+package that turns an application's work into NEURON tasks and turns task results
 back into application output. The bundled
 [`examples/adapters/batch-text-analysis`](../examples/adapters/batch-text-analysis)
 adapter is the reference implementation for every step.
@@ -18,7 +18,7 @@ writing code, answer:
 
 - **What is the unit of work?** A file, a frame, a tile, a sample batch, a
   shard of a dataset, a record range.
-- **Are units independent?** NEXUS schedules tasks in parallel and retries them
+- **Are units independent?** NEURON schedules tasks in parallel and retries them
   individually. Units that mutate shared state need extra design.
 - **Where do inputs live?** Local files, a URL, or generated data. Every input
   that workers need must be referenced by the plan (see section 6).
@@ -27,7 +27,7 @@ writing code, answer:
   task's result as a list.
 - **What worker capability is required?** Task type, CPU, memory, OS, GPU.
 
-If the application cannot expose independent units, NEXUS cannot currently
+If the application cannot expose independent units, NEURON cannot currently
 distribute it; do not wrap the whole application as one task and call it
 distributed.
 
@@ -40,12 +40,12 @@ coordinator and the worker can link it:
 
 ```text
 my-adapter/
-├── go.mod
-├── adapter.go        // ApplicationAdapter implementation
-├── manifest.go       // manifest construction
-└── cmd/
-    └── my-adapter/
-        └── main.go   // optional plan/submit CLI
+â”œâ”€â”€ go.mod
+â”œâ”€â”€ adapter.go        // ApplicationAdapter implementation
+â”œâ”€â”€ manifest.go       // manifest construction
+â””â”€â”€ cmd/
+    â””â”€â”€ my-adapter/
+        â””â”€â”€ main.go   // optional plan/submit CLI
 ```
 
 `go.mod`:
@@ -55,9 +55,9 @@ module example.com/my-adapter
 
 go 1.26.0
 
-require github.com/nexus v0.0.0
+require github.com/NEURON v0.0.0
 
-replace github.com/nexus => ../path/to/nexus
+replace github.com/NEURON => ../path/to/neuron
 ```
 
 A `replace` is appropriate while the SDK is versioned with the main repository.
@@ -74,7 +74,7 @@ not change between releases; the version changes when behavior changes.
 // manifest.go
 package myadapter
 
-import "github.com/nexus/pkg/adapter"
+import "github.com/neuron/pkg/adapter"
 
 const (
     AdapterID    = "com.example.my-adapter"
@@ -122,7 +122,7 @@ import (
     "encoding/json"
     "fmt"
 
-    "github.com/nexus/pkg/adapter"
+    "github.com/neuron/pkg/adapter"
 )
 
 type Adapter struct {
@@ -313,7 +313,7 @@ func (a *Adapter) AggregateResults(ctx context.Context, plan adapter.WorkloadPla
 ```
 
 Use `adapter.ApplicationResultStatusPartial` when usable output exists but some
-tasks failed. NEXUS treats `PARTIAL` as terminal and still serves the result.
+tasks failed. NEURON treats `PARTIAL` as terminal and still serves the result.
 
 ### State callbacks (optional)
 
@@ -342,7 +342,7 @@ import (
     "encoding/json"
     "fmt"
 
-    "github.com/nexus/internal/compute"
+    "github.com/neuron/internal/compute"
 )
 
 type RenderTaskHandler struct{}
@@ -405,7 +405,7 @@ At submission the runtime can resolve dependencies through an `AssetCache`:
 
 ```go
 cache, err := adapter.NewAssetCache(
-    `D:\nexus-cache`,
+    `D:\neuron-cache`,
     adapter.WithAssetBaseDir(`D:\Projects\demo`),
 )
 if err != nil {
@@ -495,12 +495,12 @@ go run ./examples/adapters/batch-text-analysis/cmd/example-adapter -mode submit 
 
 At minimum:
 
-1. **Manifest test** — validates, and ID/version are stable.
-2. **Plan test** — expected task count, unique IDs, payload round-trip.
-3. **Validation test** — rejects bad configuration with useful errors.
-4. **Aggregation test** — completed, partial, and all-failed inputs.
-5. **Handler test** — executes a representative payload without global state.
-6. **End-to-end test** — register the adapter with a coordinator, register
+1. **Manifest test** â€” validates, and ID/version are stable.
+2. **Plan test** â€” expected task count, unique IDs, payload round-trip.
+3. **Validation test** â€” rejects bad configuration with useful errors.
+4. **Aggregation test** â€” completed, partial, and all-failed inputs.
+5. **Handler test** â€” executes a representative payload without global state.
+6. **End-to-end test** â€” register the adapter with a coordinator, register
    logical workers, lease tasks, submit results, poll, and assert the
    aggregated output. `tests/integration/adapter_workload_test.go` is the
    template.
@@ -530,8 +530,9 @@ and results.
 
 ## Related Documentation
 
-- [ADAPTER_SDK.md](ADAPTER_SDK.md) — SDK types, validation rules, HTTP API.
-- [WORKLOAD_RUNTIME.md](WORKLOAD_RUNTIME.md) — runtime lifecycle and bridge.
-- [WORKLOAD_ARCHITECTURE.md](WORKLOAD_ARCHITECTURE.md) — overall execution model.
-- [APPLICATION_INTEGRATIONS.md](APPLICATION_INTEGRATIONS.md) — integration catalog
+- [ADAPTER_SDK.md](ADAPTER_SDK.md) â€” SDK types, validation rules, HTTP API.
+- [WORKLOAD_RUNTIME.md](WORKLOAD_RUNTIME.md) â€” runtime lifecycle and bridge.
+- [WORKLOAD_ARCHITECTURE.md](WORKLOAD_ARCHITECTURE.md) â€” overall execution model.
+- [APPLICATION_INTEGRATIONS.md](APPLICATION_INTEGRATIONS.md) â€” integration catalog
   and per-application plans.
+

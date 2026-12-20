@@ -1,10 +1,10 @@
-package distribution
+﻿package distribution
 
 import (
 	"encoding/json"
 	"time"
 
-	"github.com/nexus/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
 )
 
 // DistributionMode is the canonical distribution mode defined in interfaces.
@@ -126,3 +126,4 @@ func DefaultDistributionPolicy(appID string) *DistributionPolicy {
 		UpdatedAt:                time.Now(),
 	}
 }
+

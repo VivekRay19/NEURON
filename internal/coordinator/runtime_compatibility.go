@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"context"
@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/interfaces"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // RuntimeCompatibilityEngine evaluates worker compatibility against portable workload specifications.
@@ -328,11 +328,11 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 		if float64(snapshot.CPUCores) >= rr.MinCPUCores {
 			resourceMatch.CPUSatisfied = true
 			resourceMatch.Details = append(resourceMatch.Details,
-				fmt.Sprintf("CPU cores: required %.2f, available %d ✓", rr.MinCPUCores, snapshot.CPUCores))
+				fmt.Sprintf("CPU cores: required %.2f, available %d âœ“", rr.MinCPUCores, snapshot.CPUCores))
 		} else {
 			resourceMatch.CPUSatisfied = false
 			resourceMatch.Details = append(resourceMatch.Details,
-				fmt.Sprintf("CPU cores: required %.2f, available %d ✗", rr.MinCPUCores, snapshot.CPUCores))
+				fmt.Sprintf("CPU cores: required %.2f, available %d âœ—", rr.MinCPUCores, snapshot.CPUCores))
 		}
 
 		// Memory
@@ -344,11 +344,11 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 		if availMem >= rr.MinMemoryBytes {
 			resourceMatch.MemorySatisfied = true
 			resourceMatch.Details = append(resourceMatch.Details,
-				fmt.Sprintf("Memory: required %d bytes, available %d ✓", rr.MinMemoryBytes, availMem))
+				fmt.Sprintf("Memory: required %d bytes, available %d âœ“", rr.MinMemoryBytes, availMem))
 		} else {
 			resourceMatch.MemorySatisfied = false
 			resourceMatch.Details = append(resourceMatch.Details,
-				fmt.Sprintf("Memory: required %d bytes, available %d ✗", rr.MinMemoryBytes, availMem))
+				fmt.Sprintf("Memory: required %d bytes, available %d âœ—", rr.MinMemoryBytes, availMem))
 		}
 
 		// Disk
@@ -360,10 +360,10 @@ func (rce *RuntimeCompatibilityEngine) Evaluate(ctx context.Context, workerID st
 		if availDisk >= rr.MinDiskBytes {
 			resourceMatch.DiskSatisfied = true
 			resourceMatch.Details = append(resourceMatch.Details,
-				fmt.Sprintf("Disk: required %d bytes, available %d ✓", rr.MinDiskBytes, availDisk))
+				fmt.Sprintf("Disk: required %d bytes, available %d âœ“", rr.MinDiskBytes, availDisk))
 		} else {
 			resourceMatch.Details = append(resourceMatch.Details,
-				fmt.Sprintf("Disk: required %d bytes, available %d ✗", rr.MinDiskBytes, availDisk))
+				fmt.Sprintf("Disk: required %d bytes, available %d âœ—", rr.MinDiskBytes, availDisk))
 		}
 
 		// GPU
@@ -677,3 +677,5 @@ func (rce *RuntimeCompatibilityEngine) RefreshCache() {
 		rce.cache[worker.ID] = cap
 	}
 }
+
+

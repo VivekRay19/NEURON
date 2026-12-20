@@ -1,8 +1,8 @@
-# NEXUS Architecture
+﻿# NEURON Architecture
 
 ## Overview
 
-NEXUS is a distributed computing platform with a **coordinator-worker** architecture. The coordinator manages job scheduling, task distribution, and result aggregation. Workers pull tasks, execute them, and submit results.
+NEURON is a distributed computing platform with a **coordinator-worker** architecture. The coordinator manages job scheduling, task distribution, and result aggregation. Workers pull tasks, execute them, and submit results.
 
 The architecture is organized into six layers representing the evolution from current implementation to the long-term vision.
 
@@ -11,24 +11,24 @@ The architecture is organized into six layers representing the evolution from cu
 ## Current Architecture (Implemented)
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                      Wi-Fi Network (LAN)                        │
-│                                                                 │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐     │
-│  │  Laptop 1    │    │  Laptop 2    │    │  Laptop 3    │     │
-│  │  Coordinator │◄───│  Worker 1    │    │  Worker 2    │     │
-│  │  (Port 50051)│    │  (Slots: 2)  │    │  (Slots: 2)  │     │
-│  │  (Port 8080) │    │              │    │              │     │
-│  └──────────────┘    └──────────────┘    └──────────────┘     │
-│         │                                          ▲            │
-│         │                                          │            │
-│         ▼                                          │            │
-│  ┌──────────────┐                                 │            │
-│  │  Laptop 4    │                                 │            │
-│  │  Worker 3    │─────────────────────────────────┘            │
-│  │  (Slots: 2)  │                                                │
-│  └──────────────┘                                                │
-└─────────────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                      Wi-Fi Network (LAN)                        â”‚
+â”‚                                                                 â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     â”‚
+â”‚  â”‚  Laptop 1    â”‚    â”‚  Laptop 2    â”‚    â”‚  Laptop 3    â”‚     â”‚
+â”‚  â”‚  Coordinator â”‚â—„â”€â”€â”€â”‚  Worker 1    â”‚    â”‚  Worker 2    â”‚     â”‚
+â”‚  â”‚  (Port 50051)â”‚    â”‚  (Slots: 2)  â”‚    â”‚  (Slots: 2)  â”‚     â”‚
+â”‚  â”‚  (Port 8080) â”‚    â”‚              â”‚    â”‚              â”‚     â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜     â”‚
+â”‚         â”‚                                          â–²            â”‚
+â”‚         â”‚                                          â”‚            â”‚
+â”‚         â–¼                                          â”‚            â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”                                 â”‚            â”‚
+â”‚  â”‚  Laptop 4    â”‚                                 â”‚            â”‚
+â”‚  â”‚  Worker 3    â”‚â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜            â”‚
+â”‚  â”‚  (Slots: 2)  â”‚                                                â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜                                                â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### Components
@@ -49,7 +49,7 @@ The architecture is organized into six layers representing the evolution from cu
 |--------|------|----------------|
 | Server | `internal/coordinator/server.go` | gRPC server, HTTP/WS endpoints, lifecycle |
 | Scheduler | `internal/coordinator/scheduler.go` | Task selection, fair-share, priority aging, worker eligibility |
-| Task Queue | `internal/coordinator/task_queue.go` | Task state machine (QUEUED→LEASED→COMPLETED/FAILED) |
+| Task Queue | `internal/coordinator/task_queue.go` | Task state machine (QUEUEDâ†’LEASEDâ†’COMPLETED/FAILED) |
 | Lease Manager | `internal/coordinator/lease_manager.go` | Lease creation, expiry, renewal, recovery |
 | Aggregator | `internal/coordinator/aggregator.go` | Job progress, result aggregation, persistence |
 | Worker Registry | `internal/coordinator/registry.go` | Worker registration, heartbeats, capacity tracking |
@@ -80,7 +80,7 @@ The architecture is organized into six layers representing the evolution from cu
 
 The following layers represent the architectural evolution from current implementation toward the long-term vision. **Implemented layers are marked; planned layers are clearly identified.**
 
-### Layer 1 — Desktop Experience ✅ IMPLEMENTED
+### Layer 1 â€” Desktop Experience âœ… IMPLEMENTED
 
 **Current:** Web-based dashboard with HTMX + Alpine.js, served from embedded assets in coordinator binary.
 
@@ -99,7 +99,7 @@ The following layers represent the architectural evolution from current implemen
 - Windows auto-start
 - Native notifications
 
-### Layer 2 — Application and Process Discovery 🟡 PARTIAL / PLANNED
+### Layer 2 â€” Application and Process Discovery ðŸŸ¡ PARTIAL / PLANNED
 
 **Current:** Manual workload submission via dashboard/API. Worker reports CPU cores, memory, max concurrent tasks.
 
@@ -111,7 +111,7 @@ The following layers represent the architectural evolution from current implemen
 - Application status (running, idle, busy)
 - Supported application registry
 
-### Layer 3 — Workload Intelligence 🟡 PARTIAL (SDK implemented in M12)
+### Layer 3 â€” Workload Intelligence ðŸŸ¡ PARTIAL (SDK implemented in M12)
 
 **Current (M12):** Built-in `monte_carlo_pi` and `mandelbrot` workloads plus the public adapter SDK for application-specific workloads.
 
@@ -129,7 +129,7 @@ The following layers represent the architectural evolution from current implemen
 - Expected-benefit estimation before offloading
 - DAG-aware scheduling and per-task resource enforcement
 
-### Layer 4 — Adaptive Scheduling ✅ IMPLEMENTED (M9)
+### Layer 4 â€” Adaptive Scheduling âœ… IMPLEMENTED (M9)
 
 **Current Implementation:**
 - **Fair-Share Scheduling:** Weighted Deficit Round Robin with virtual runtime
@@ -157,12 +157,12 @@ Config{
 - GPU-aware scheduling
 - Manual/hybrid allocation modes
 
-### Layer 5 — Distributed Execution ✅ IMPLEMENTED (M5, M8, M10, M12)
+### Layer 5 â€” Distributed Execution âœ… IMPLEMENTED (M5, M8, M10, M12)
 
 **Current Implementation:**
 - **Worker-Pull Task Assignment:** Workers request tasks via `LeaseTask`
 - **Lease-Based Fault Tolerance:** Configurable lease duration, expiry, recovery
-- **Task State Machine:** QUEUED → LEASED → COMPLETED/FAILED/CANCELLED
+- **Task State Machine:** QUEUED â†’ LEASED â†’ COMPLETED/FAILED/CANCELLED
 - **Checkpointing (M10):** `CheckpointableTaskHandler` interface, `SaveCheckpoint` RPC, Monte Carlo Pi implementation
 - **Adapter Workloads (M12):** Plans submitted through the same queue/lease path, adapter aggregation after terminal task states
 - **Asset Cache (M12):** SHA-256 content-addressed inputs with size limits and traversal protection
@@ -176,7 +176,7 @@ Config{
 - Streaming results for long-running tasks
 - GPU task execution support
 
-### Layer 5.5 — Security & Isolation ✅ IMPLEMENTED (M13)
+### Layer 5.5 â€” Security & Isolation âœ… IMPLEMENTED (M13)
 
 **Transport Security:**
 - **TLS/mTLS**: All remote gRPC/HTTP communication encrypted with TLS 1.2+
@@ -187,9 +187,9 @@ Config{
 
 **Worker Identity & Authorization:**
 - **Certificate Identity**: Worker ID in SAN, cluster ID in OU, bound to lease/task submission
-- **Secure Enrollment**: Pairing code → admin approval → certificate issuance
+- **Secure Enrollment**: Pairing code â†’ admin approval â†’ certificate issuance
 - **Credential Rotation**: New certificates on demand, immediate revocation
-- **Identity Consistency**: TLS cert ↔ worker registration ↔ leases ↔ task submission
+- **Identity Consistency**: TLS cert â†” worker registration â†” leases â†” task submission
 
 **Dashboard Security:**
 - **Authentication**: bcrypt (cost 12), secure cookies (HttpOnly, Secure, SameSite=Lax), 24hr TTL
@@ -198,7 +198,7 @@ Config{
 - **WebSocket Auth**: Authenticated sessions required for real-time updates
 
 **Adapter Trust & Permissions:**
-- **Trust Levels**: Untrusted → Trusted → System (built-in)
+- **Trust Levels**: Untrusted â†’ Trusted â†’ System (built-in)
 - **11 Granular Permissions**: submit_workloads, read_input_assets, remote_execution, etc.
 - **Enforcement**: At submission and task execution time
 - **Default Grants**: 6 core permissions for new trusted adapters
@@ -219,7 +219,7 @@ Config{
 - **20+ Event Types**: Login, enrollment, cert rotation, revocation, adapter trust, workload submit, process ops, TLS failures, access denials, resource limits
 - **Format**: JSON Lines, append-only, admin-only access, sensitive data excluded
 
-### Layer 6 — Feedback and Optimization 🟡 PLANNED
+### Layer 6 â€” Feedback and Optimization ðŸŸ¡ PLANNED
 
 **Current:** Basic metrics (CPU%, memory%, task duration) reported in heartbeats.
 
@@ -235,7 +235,7 @@ Config{
 
 ## Communication Protocols
 
-### gRPC (Primary) — Protocol Buffers (`api/nexus/v1`)
+### gRPC (Primary) â€” Protocol Buffers (`api/neuron/v1`)
 
 - `RegisterWorker` / `UnregisterWorker`
 - `LeaseTask` / `SubmitResult` / `ReportTaskFailure`
@@ -253,7 +253,7 @@ Config{
 
 ## Storage
 
-### Database: SQLite (`modernc.org/sqlite` — pure Go, no CGO)
+### Database: SQLite (`modernc.org/sqlite` â€” pure Go, no CGO)
 
 - Single connection with WAL mode
 - Schema migrations on startup
@@ -300,18 +300,18 @@ Config{
 ### Single Binary
 
 ```
-nexus-coordinator  (server + dashboard assets embedded)
-nexus-worker       (agent + compute handlers)
+neuron-coordinator  (server + dashboard assets embedded)
+neuron-worker       (agent + compute handlers)
 ```
 
 ### Configuration
 
 Environment variables or config file:
 ```bash
-NEXUS_AUTH_TOKEN="secure-token"
-NEXUS_COORDINATOR_ADDR=":50051"
-NEXUS_HTTP_ADDR=":8080"
-NEXUS_DB_PATH="./data/nexus.db"
+neuron_AUTH_TOKEN="secure-token"
+neuron_COORDINATOR_ADDR=":50051"
+neuron_HTTP_ADDR=":8080"
+neuron_DB_PATH="./data/neuron.db"
 ```
 
 ### Network
@@ -352,8 +352,8 @@ NEXUS_DB_PATH="./data/nexus.db"
 
 ## Known Limitations
 
-1. **Race detector unavailable on Windows** — Requires 64-bit GCC toolchain (`cc1.exe: sorry, unimplemented: 64-bit mode not compiled in`). Cannot run `go test -race`.
-2. **Single coordinator** — No HA/failover or leader election.
-3. **Mandelbrot checkpointing** — Not implemented (tile-based complexity).
-4. **Physical LAN validation** — Requires 4 laptops; documented but not yet executed.
-5. **No application discovery** — Layer 2 not yet implemented.
+1. **Race detector unavailable on Windows** â€” Requires 64-bit GCC toolchain (`cc1.exe: sorry, unimplemented: 64-bit mode not compiled in`). Cannot run `go test -race`.
+2. **Single coordinator** â€” No HA/failover or leader election.
+3. **Mandelbrot checkpointing** â€” Not implemented (tile-based complexity).
+4. **Physical LAN validation** â€” Requires 4 laptops; documented but not yet executed.
+5. **No application discovery** â€” Layer 2 not yet implemented.

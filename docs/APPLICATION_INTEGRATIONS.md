@@ -1,15 +1,15 @@
-# NEXUS Application Integrations
+﻿# NEURON Application Integrations
 
 ## Overview
 
-This document describes the adapter ecosystem for NEXUS, providing examples for development environments, web browsers, video editors, image editors, 3D rendering applications, command-line tools, and AI workloads.
+This document describes the adapter ecosystem for neuron, providing examples for development environments, web browsers, video editors, image editors, 3D rendering applications, command-line tools, and AI workloads.
 
 For each application, we explain possible integration approaches and technical limitations.
 
 **Implementation status:** The adapter SDK itself is implemented in M12
 ([ADAPTER_SDK.md](ADAPTER_SDK.md), [ADAPTER_DEVELOPMENT.md](ADAPTER_DEVELOPMENT.md),
 [WORKLOAD_RUNTIME.md](WORKLOAD_RUNTIME.md)). The application-specific integrations
-below remain *proposed* unless explicitly marked otherwise. NEXUS does not support
+below remain *proposed* unless explicitly marked otherwise. NEURON does not support
 arbitrary applications automatically: each integration requires a dedicated
 adapter that understands the application's workload format, input dependencies,
 and output aggregation.
@@ -38,30 +38,30 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 
 ```
 1. Adapter Discovery
-   ├── Scan for running supported applications
-   ├── Detect application version and capabilities
-   └── Report to coordinator as available workload source
+   â”œâ”€â”€ Scan for running supported applications
+   â”œâ”€â”€ Detect application version and capabilities
+   â””â”€â”€ Report to coordinator as available workload source
 
 2. Workload Discovery (User or Automatic)
-   ├── User selects application/workload in dashboard
-   ├── Adapter queries application for offloadable work
-   └── Presents workload options (e.g., "Render frames 1-100", "Encode video")
+   â”œâ”€â”€ User selects application/workload in dashboard
+   â”œâ”€â”€ Adapter queries application for offloadable work
+   â””â”€â”€ Presents workload options (e.g., "Render frames 1-100", "Encode video")
 
 3. Task Extraction
-   ├── Adapter converts workload to NEXUS tasks
-   ├── Defines input dependencies (files, assets)
-   ├── Specifies compatibility requirements
-   └── Submits job to coordinator
+   â”œâ”€â”€ Adapter converts workload to NEURON tasks
+   â”œâ”€â”€ Defines input dependencies (files, assets)
+   â”œâ”€â”€ Specifies compatibility requirements
+   â””â”€â”€ Submits job to coordinator
 
 4. Distributed Execution
-   ├── Workers pull tasks
-   ├── Execute with checkpointing
-   ├── Return results
+   â”œâ”€â”€ Workers pull tasks
+   â”œâ”€â”€ Execute with checkpointing
+   â”œâ”€â”€ Return results
 
 5. Result Aggregation
-   ├── Adapter collects task results
-   ├── Assembles final output (image, video, model, etc.)
-   ├── Returns to application or saves artifact
+   â”œâ”€â”€ Adapter collects task results
+   â”œâ”€â”€ Assembles final output (image, video, model, etc.)
+   â”œâ”€â”€ Returns to application or saves artifact
 ```
 
 ---
@@ -73,7 +73,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 | Aspect | Details |
 |--------|---------|
 | **Workload Types** | Build compilation, test parallelization, linting, type checking |
-| **Integration Approach** | VS Code Extension → Language Server Protocol → Task API |
+| **Integration Approach** | VS Code Extension â†’ Language Server Protocol â†’ Task API |
 | **Task Extraction** | Parse `tasks.json`, detect build systems (msbuild, cmake, ninja, gradle) |
 | **Input Dependencies** | Source files, headers, build configs, SDK paths |
 | **Output** | Object files, test results, lint diagnostics |
@@ -84,7 +84,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 | Aspect | Details |
 |--------|---------|
 | **Workload Types** | Build, test, inspection, code generation |
-| **Integration Approach** | IDE Plugin → External Build System API |
+| **Integration Approach** | IDE Plugin â†’ External Build System API |
 | **Task Extraction** | Gradle/Maven/Gradle tasks, CMake targets, pytest suites |
 | **Input Dependencies** | Source roots, module dependencies, SDK |
 | **Output** | Compiled classes, test reports, inspection results |
@@ -94,7 +94,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 
 | Aspect | Details |
 |--------|---------|
-| **Workload Types** | Compilation units (`.c`/`.cpp` → `.o`) |
+| **Workload Types** | Compilation units (`.c`/`.cpp` â†’ `.o`) |
 | **Integration Approach** | Distcc-style protocol or custom wrapper |
 | **Task Extraction** | Parse compilation database (`compile_commands.json`) |
 | **Input Dependencies** | Source file + all transitive headers |
@@ -126,7 +126,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 |--------|---------|
 | **Workload Types** | Frame encoding, Fusion composition rendering, color grading LUT application |
 | **Integration Approach** | Resolve Scripting API (Python/Lua) + Render Queue monitoring |
-| **Task Extraction** | Timeline → individual frames or frame ranges; Fusion compositions as separate jobs |
+| **Task Extraction** | Timeline â†’ individual frames or frame ranges; Fusion compositions as separate jobs |
 | **Input Dependencies** | Media files (footage, audio), Fusion macros, LUTs, project settings |
 | **Output** | Encoded frames (ProRes, DNxHR, H.264/HEVC), EXR sequences |
 | **Limitations** | Render queue not designed for external control; Fusion compositions may have inter-frame dependencies; GPU effects require compatible GPU on workers |
@@ -137,7 +137,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 |--------|---------|
 | **Workload Types** | Frame encoding, effects rendering, Lumetri color, After Effects compositions |
 | **Integration Approach** | CEP/UXP Panel + ExtendScript/JS API |
-| **Task Extraction** | Sequence → frame ranges; After Effects comps as separate workloads |
+| **Task Extraction** | Sequence â†’ frame ranges; After Effects comps as separate workloads |
 | **Input Dependencies** | Project media, MOGRT templates, LUTs, plugin presets |
 | **Output** | Encoded frames, MXF/OP1a, QuickTime, H.264/HEVC |
 | **Limitations** | ExtendScript deprecated; UXP panel limited; no official render farm API; dynamic link with After Effects complex |
@@ -150,7 +150,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 | **Integration Approach** | Argument-parallel wrapper; frame-level or segment-level distribution |
 | **Task Extraction** | Split input into segments (GOP-aligned) or filter graph nodes |
 | **Input Dependencies** | Source media, filter graphs, font files, subtitle files |
-| **Output** | Encoded segments → reassembly |
+| **Output** | Encoded segments â†’ reassembly |
 | **Limitations** | Filter graphs with temporal dependencies (optical flow, motion interpolation) not parallelizable; audio-video sync requires careful segment boundaries |
 
 ---
@@ -163,7 +163,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 |--------|---------|
 | **Workload Types** | Filter application (blur, sharpen, neural filters), batch processing, smart object rendering |
 | **Integration Approach** | UXP Plugin + Batch/Action API |
-| **Task Extraction** | Layer stack → filter per layer/region; batch actions across files |
+| **Task Extraction** | Layer stack â†’ filter per layer/region; batch actions across files |
 | **Input Dependencies** | PSD/PSB files, smart objects, LUTs, preset files |
 | **Output** | Rendered layers, flattened images, PSD with applied filters |
 | **Limitations** | UXP limited filesystem access; neural filters run on Adobe cloud; smart object rendering requires host Photoshop |
@@ -174,7 +174,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 |--------|---------|
 | **Workload Types** | Filter application, batch processing (BIMP), GEGL graph execution |
 | **Integration Approach** | Python-Fu / Script-Fu + GEGL operation graph |
-| **Task Extraction** | GEGL operation graph → individual operations or tile-based |
+| **Task Extraction** | GEGL operation graph â†’ individual operations or tile-based |
 | **Input Dependencies** | XCF files, brushes, patterns, gradients |
 | **Output** | Processed layers, exported images |
 | **Limitations** | Single-threaded core; GEGL graph dependencies complex; Python-Fu deprecated in GIMP 3.0 |
@@ -190,14 +190,14 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 | **Workload Types** | Frame rendering (Cycles, Eevee), tile rendering, simulation baking (fluid, smoke, cloth), geometry nodes evaluation |
 | **Integration Approach** | Python API (`bpy`) + Render Farm protocol (Blender's built-in) |
 | **Task Extraction** | 
-- **Frame-based**: Frame range → individual frames
-- **Tile-based**: Single frame → tile grid (Cycles supports native tile distribution)
-- **Simulation**: Frame range → cache files per frame |
+- **Frame-based**: Frame range â†’ individual frames
+- **Tile-based**: Single frame â†’ tile grid (Cycles supports native tile distribution)
+- **Simulation**: Frame range â†’ cache files per frame |
 | **Input Dependencies** | `.blend` file, textures (images, UDIM), HDRI, cache files, external libraries |
 | **Output** | 
 - Frames: EXR, PNG, OpenEXR Multilayer
 - Simulations: `.bphys`, `.vdb`, Alembic cache
-- Tile rendering: Individual tile EXRs → reassembly |
+- Tile rendering: Individual tile EXRs â†’ reassembly |
 | **Compatibility** | 
 - Cycles: Native tile distribution, GPU (CUDA/OptiX/HIP/Metal) and CPU
 - Eevee: Frame-based only, GPU required
@@ -228,13 +228,13 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 | Aspect | Details |
 |--------|---------|
 | **Workload Types** | Transcoding, filtering, concatenation, audio processing, thumbnail generation |
-| **Integration Approach** | Native argument parsing → task graph → segment distribution |
+| **Integration Approach** | Native argument parsing â†’ task graph â†’ segment distribution |
 | **Task Extraction** | 
 - **Segment-level**: Split by keyframes/GOP boundaries
 - **Filter graph**: Decompose into independent filter chains
 - **Audio**: Channel splitting, filter chains |
 | **Input Dependencies** | Source files, font files, subtitle files, filter graph presets |
-| **Output** | Encoded segments → `concat` demuxer reassembly |
+| **Output** | Encoded segments â†’ `concat` demuxer reassembly |
 | **Limitations** | Temporal filters (optical flow, minterpolate) need neighbor frames; audio-video sync at segment boundaries |
 
 ### ImageMagick
@@ -242,7 +242,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 | Aspect | Details |
 |--------|---------|
 | **Workload Types** | Batch convert, resize, filter, composite, montage |
-| **Integration Approach** | Command parsing → operation graph → parallel execution |
+| **Integration Approach** | Command parsing â†’ operation graph â†’ parallel execution |
 | **Task Extraction** | Per-image operations; montage/composite as graph |
 | **Input Dependencies** | Source images, fonts, ICC profiles, delegates |
 | **Output** | Processed images, montages, animated GIFs |
@@ -254,7 +254,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 |--------|---------|
 | **Workload Types** | Pandas/NumPy operations, scikit-learn training, multiprocessing.Pool workloads |
 | **Integration Approach** | Decorator-based `@distributed` + pickle/cloudpickle serialization |
-| **Task Extraction** | Function + arguments → task; iterable → map tasks |
+| **Task Extraction** | Function + arguments â†’ task; iterable â†’ map tasks |
 | **Input Dependencies** | Pickled function + args, data files (Parquet, CSV, HDF5) |
 | **Output** | Pickled return values, written files |
 | **Limitations** | Serialization overhead; global state not captured; C extensions not pickleable; memory explosion with large data |
@@ -270,15 +270,15 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 | **Workload Types** | Model inference (batched), distributed data parallel training, hyperparameter search |
 | **Integration Approach** | `torch.distributed` + custom autograd Function for checkpointing |
 | **Task Extraction** | 
-- **Inference**: Batch → micro-batches
-- **Training**: Data parallel (DDP) — NEXUS manages worker group, not gradient sync
-- **Hyperparameter**: Config space → trial tasks |
+- **Inference**: Batch â†’ micro-batches
+- **Training**: Data parallel (DDP) â€” NEURON manages worker group, not gradient sync
+- **Hyperparameter**: Config space â†’ trial tasks |
 | **Input Dependencies** | Model weights (`.pt`, `.safetensors`), tokenizer, dataset shards |
 | **Output** | Inference predictions, model checkpoints, metrics |
-| **GPU Requirements** | CUDA 11.8+, VRAM per worker ≥ model size + batch overhead |
+| **GPU Requirements** | CUDA 11.8+, VRAM per worker â‰¥ model size + batch overhead |
 | **Limitations** | 
-- DDP requires fast interconnect (NVLink/InfiniBand) — LAN too slow for gradient sync
-- NEXUS suitable for *inference* and *independent training runs* (hyperparameter search), not synchronized distributed training
+- DDP requires fast interconnect (NVLink/InfiniBand) â€” LAN too slow for gradient sync
+- NEURON suitable for *inference* and *independent training runs* (hyperparameter search), not synchronized distributed training
 - Model sharding (FSDP, tensor parallel) not supported |
 
 ### TensorFlow
@@ -288,7 +288,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 | **Workload Types** | Inference serving, distributed training (parameter server, mirrored strategy) |
 | **Integration Approach** | `tf.distribute` + SavedModel format |
 | **Task Extraction** | Similar to PyTorch |
-| **Limitations** | Same as PyTorch — LAN unsuitable for synchronized training |
+| **Limitations** | Same as PyTorch â€” LAN unsuitable for synchronized training |
 
 ### ONNX Runtime
 
@@ -296,7 +296,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 |--------|---------|
 | **Workload Types** | Cross-platform model inference (CPU, CUDA, TensorRT, OpenVINO, CoreML) |
 | **Integration Approach** | ONNX Runtime session + session options for execution providers |
-| **Task Extraction** | Batched inputs → micro-batches per worker |
+| **Task Extraction** | Batched inputs â†’ micro-batches per worker |
 | **Input Dependencies** | `.onnx` model, input tensors (numpy/ORT values) |
 | **Output** | Inference results (numpy/ORT values) |
 | **Advantages** | Execution provider abstraction; runs on CPU/GPU without app changes |
@@ -308,7 +308,7 @@ The reference implementation is `examples/adapters/batch-text-analysis`.
 |--------|---------|
 | **Workload Types** | LLM inference (batched), Stable Diffusion image generation, LoRA training |
 | **Integration Approach** | `pipeline()` + `accelerate` + custom sharding |
-| **Task Extraction** | Prompts → batched generation; diffusion steps → tile/region distribution |
+| **Task Extraction** | Prompts â†’ batched generation; diffusion steps â†’ tile/region distribution |
 | **Limitations** | 
 - LLM KV cache sharing across workers not supported
 - Diffusion: attention slicing, VAE tiling possible but complex

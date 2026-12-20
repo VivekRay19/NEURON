@@ -1,4 +1,4 @@
-package batchtext
+﻿package batchtext
 
 import (
 	"context"
@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/compute"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/compute"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // BatchTextAnalysisAdapter implements the ApplicationAdapter interface for batch text analysis.
@@ -474,3 +474,4 @@ func (h *BatchTextAnalysisTaskHandler) Execute(ctx context.Context, payload []by
 func Register(registry *adapter.AdapterRegistry) error {
 	return registry.Register(NewBatchTextAnalysisAdapter(registry))
 }
+

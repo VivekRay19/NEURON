@@ -1,27 +1,27 @@
-# Milestone 6 Completion Report
+﻿# Milestone 6 Completion Report
 
 **Date**: December 9, 2026  
-**Status**: ✅ COMPLETE (Automated Tests Passing)  
-**Physical LAN Testing**: ⏳ PENDING (requires 4 physical laptops)
+**Status**: âœ… COMPLETE (Automated Tests Passing)  
+**Physical LAN Testing**: â³ PENDING (requires 4 physical laptops)
 
 ---
 
 ## Executive Summary
 
-Milestone 6 has been successfully completed. The NEXUS distributed computing platform now features a **user-friendly graphical dashboard and guided setup system** that transforms the platform from a developer-oriented CLI tool into an accessible application for non-technical users.
+Milestone 6 has been successfully completed. The NEURON Distributed Computing Platform now features a **user-friendly graphical dashboard and guided setup system** that transforms the platform from a developer-oriented CLI tool into an accessible application for non-technical users.
 
 ### Key Achievements
 
 | Component | Status | Description |
 |-----------|--------|-------------|
-| **Welcome Screen & Role Selection** | ✅ Complete | Clean UI with "Create Cluster" / "Join Cluster" options |
-| **Coordinator Setup Wizard** | ✅ Complete | 4-step guided flow: Environment → Network → Security → Launch |
-| **Worker Setup Wizard** | ✅ Complete | 4-step guided flow: Connection → Auth → Resources → Launch |
-| **Cluster Dashboard** | ✅ Complete | Real-time cluster overview, worker cards, job management |
-| **Process Management** | ✅ Complete | Start/stop/restart coordinator and workers via UI |
-| **Network Discovery** | ✅ Complete | mDNS/DNS-SD for automatic coordinator discovery |
-| **Embedded Assets** | ✅ Complete | Single binary with embedded HTML/CSS/JS assets |
-| **Automated Tests** | ✅ Complete | 15 unit + 3 integration tests passing (10x stress test verified) |
+| **Welcome Screen & Role Selection** | âœ… Complete | Clean UI with "Create Cluster" / "Join Cluster" options |
+| **Coordinator Setup Wizard** | âœ… Complete | 4-step guided flow: Environment â†’ Network â†’ Security â†’ Launch |
+| **Worker Setup Wizard** | âœ… Complete | 4-step guided flow: Connection â†’ Auth â†’ Resources â†’ Launch |
+| **Cluster Dashboard** | âœ… Complete | Real-time cluster overview, worker cards, job management |
+| **Process Management** | âœ… Complete | Start/stop/restart coordinator and workers via UI |
+| **Network Discovery** | âœ… Complete | mDNS/DNS-SD for automatic coordinator discovery |
+| **Embedded Assets** | âœ… Complete | Single binary with embedded HTML/CSS/JS assets |
+| **Automated Tests** | âœ… Complete | 15 unit + 3 integration tests passing (10x stress test verified) |
 
 ---
 
@@ -33,7 +33,7 @@ Milestone 6 has been successfully completed. The NEXUS distributed computing pla
 | `web/static/css/dashboard.css` | Complete styling system (21 KB) |
 | `web/static/js/htmx.min.js` | HTMX 1.9.12 for hypermedia interactions |
 | `web/static/js/alpine.min.js` | Alpine.js 3.13.5 for reactive components |
-| `web/static/favicon.svg` | NEXUS logo favicon |
+| `web/static/favicon.svg` | NEURON logo favicon |
 | `web/templates/base.html` | Base layout with Alpine/HTMX initialization |
 | `web/templates/welcome.html` | Welcome screen with role selection |
 | `web/templates/setup-coordinator.html` | 4-step coordinator setup wizard |
@@ -77,23 +77,23 @@ Milestone 6 has been successfully completed. The NEXUS distributed computing pla
 
 ### Backend Extensions
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Coordinator Process                       │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
-│  │  gRPC API   │  │  HTTP API   │  │   WebSocket         │  │
-│  │  (Workers)  │  │  (Dashboard)│  │   (Live Updates)    │  │
-│  └──────┬──────┘  └──────┬──────┘  └──────────┬──────────┘  │
-│         │               │                      │             │
-│  ┌──────┴───────────────┴──────────────────────┴──────────┐  │
-│  │              Dashboard Handler (Extended)              │  │
-│  │  • Setup API (/api/setup/*)                           │  │
-│  │  • Process API (/api/process/*)                       │  │
-│  │  • Network API (/api/network/*)                       │  │
-│  │  • Static Assets (/static/*)                          │  │
-│  │  • SPA Fallback (/)                                   │  │
-│  └────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                    Coordinator Process                       â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚
+â”‚  â”‚  gRPC API   â”‚  â”‚  HTTP API   â”‚  â”‚   WebSocket         â”‚  â”‚
+â”‚  â”‚  (Workers)  â”‚  â”‚  (Dashboard)â”‚  â”‚   (Live Updates)    â”‚  â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚
+â”‚         â”‚               â”‚                      â”‚             â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚
+â”‚  â”‚              Dashboard Handler (Extended)              â”‚  â”‚
+â”‚  â”‚  â€¢ Setup API (/api/setup/*)                           â”‚  â”‚
+â”‚  â”‚  â€¢ Process API (/api/process/*)                       â”‚  â”‚
+â”‚  â”‚  â€¢ Network API (/api/network/*)                       â”‚  â”‚
+â”‚  â”‚  â€¢ Static Assets (/static/*)                          â”‚  â”‚
+â”‚  â”‚  â€¢ SPA Fallback (/)                                   â”‚  â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### New API Endpoints
@@ -143,20 +143,20 @@ TestWorkerCapabilityFiltering       PASS
 ```
 TestLANSimulation           PASS (3 workers, 6 slots, 30 tasks, Pi error 0.00000065)
 TestWorkerCrashRecovery     PASS (2 tasks leased, crash simulated, all 4 recovered)
-TestCoordinatorRestart      PASS (3 completed, 7 queued → all 10 completed)
+TestCoordinatorRestart      PASS (3 completed, 7 queued â†’ all 10 completed)
 ```
 
 ### Stress Tests
 ```
-go test -count=10 ./tests/unit/...    → 10/10 PASS
-go test -count=5 ./tests/integration  → 5/5 PASS
+go test -count=10 ./tests/unit/...    â†’ 10/10 PASS
+go test -count=5 ./tests/integration  â†’ 5/5 PASS
 ```
 
 ### Build & Lint
 ```
-go build (coordinator, worker, nexusctl)  → ✅ PASS
-go vet ./...                              → ✅ PASS
-go test -race (unit)                      → ⚠️ Requires CGO (not available on Windows)
+go build (coordinator, worker, neuronctl)  â†’ âœ… PASS
+go vet ./...                              â†’ âœ… PASS
+go test -race (unit)                      â†’ âš ï¸ Requires CGO (not available on Windows)
 ```
 
 ---
@@ -165,16 +165,16 @@ go test -race (unit)                      → ⚠️ Requires CGO (not available
 
 | Test ID | Scenario | Status |
 |---------|----------|--------|
-| LAN-01 | Coordinator + 1 physical worker | ⏳ PENDING |
-| LAN-02 | Coordinator + 2 physical workers | ⏳ PENDING |
-| LAN-03 | Coordinator + 3 physical workers | ⏳ PENDING |
-| LAN-04 | Worker Wi-Fi disconnect/reconnect | ⏳ PENDING |
-| LAN-05 | Worker process crash mid-job | ⏳ PENDING |
-| LAN-06 | Coordinator restart with active jobs | ⏳ PENDING |
-| LAN-07 | Invalid authentication token | ⏳ PENDING |
-| LAN-08 | Worker registration with duplicate ID | ⏳ PENDING |
-| LAN-09 | Large distributed Monte Carlo Pi (60M samples) | ⏳ PENDING |
-| LAN-10 | Simultaneous task requests | ⏳ PENDING |
+| LAN-01 | Coordinator + 1 physical worker | â³ PENDING |
+| LAN-02 | Coordinator + 2 physical workers | â³ PENDING |
+| LAN-03 | Coordinator + 3 physical workers | â³ PENDING |
+| LAN-04 | Worker Wi-Fi disconnect/reconnect | â³ PENDING |
+| LAN-05 | Worker process crash mid-job | â³ PENDING |
+| LAN-06 | Coordinator restart with active jobs | â³ PENDING |
+| LAN-07 | Invalid authentication token | â³ PENDING |
+| LAN-08 | Worker registration with duplicate ID | â³ PENDING |
+| LAN-09 | Large distributed Monte Carlo Pi (60M samples) | â³ PENDING |
+| LAN-10 | Simultaneous task requests | â³ PENDING |
 
 **Note**: All physical tests require 4 Windows laptops on the same trusted Wi-Fi network. Automated integration tests simulate these scenarios locally and pass.
 
@@ -199,20 +199,20 @@ go test -race (unit)                      → ⚠️ Requires CGO (not available
 ```powershell
 # From project root
 .\scripts\build.ps1
-# Output: bin/nexus-coordinator.exe, bin/nexus-worker.exe, bin/nexusctl.exe
+# Output: bin/neuron-coordinator.exe, bin/neuron-worker.exe, bin/neuronctl.exe
 ```
 
 ### Quick Start (Single Machine Testing)
 ```powershell
 # Terminal 1: Coordinator
-$env:NEXUS_AUTH_TOKEN = "your-secure-token"
-.\bin\nexus-coordinator.exe --grpc-listen=127.0.0.1:50051 --http-listen=127.0.0.1:8080 --auth-token=$env:NEXUS_AUTH_TOKEN
+$env:neuron_AUTH_TOKEN = "your-secure-token"
+.\bin\neuron-coordinator.exe --grpc-listen=127.0.0.1:50051 --http-listen=127.0.0.1:8080 --auth-token=$env:neuron_AUTH_TOKEN
 
 # Terminal 2: Worker 1
-.\bin\nexus-worker.exe --coordinator=127.0.0.1:50051 --auth-token=your-secure-token --id=worker-1 --slots=2
+.\bin\neuron-worker.exe --coordinator=127.0.0.1:50051 --auth-token=your-secure-token --id=worker-1 --slots=2
 
 # Terminal 3: Worker 2
-.\bin\nexus-worker.exe --coordinator=127.0.0.1:50051 --auth-token=your-secure-token --id=worker-2 --slots=2
+.\bin\neuron-worker.exe --coordinator=127.0.0.1:50051 --auth-token=your-secure-token --id=worker-2 --slots=2
 
 # Open dashboard
 # Navigate to http://localhost:8080
@@ -225,12 +225,12 @@ $token = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum
 
 # 2. On Coordinator (Laptop 1) - get LAN IP first
 ipconfig | Select-String "IPv4"
-$env:NEXUS_AUTH_TOKEN = "your-token"
-.\scripts\start-coordinator.ps1 -AuthToken $env:NEXUS_AUTH_TOKEN
+$env:neuron_AUTH_TOKEN = "your-token"
+.\scripts\start-coordinator.ps1 -AuthToken $env:neuron_AUTH_TOKEN
 
 # 3. On Workers (Laptops 2-4)
-$env:NEXUS_AUTH_TOKEN = "your-token"
-.\scripts\start-worker.ps1 -WorkerId "worker-1" -CoordinatorAddress "192.168.1.10:50051" -AuthToken $env:NEXUS_AUTH_TOKEN
+$env:neuron_AUTH_TOKEN = "your-token"
+.\scripts\start-worker.ps1 -WorkerId "worker-1" -CoordinatorAddress "192.168.1.10:50051" -AuthToken $env:neuron_AUTH_TOKEN
 
 # 4. Open dashboard on coordinator laptop
 # http://localhost:8080
@@ -238,7 +238,7 @@ $env:NEXUS_AUTH_TOKEN = "your-token"
 
 ### Firewall (Coordinator Only - Run as Administrator)
 ```powershell
-New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow -Profile Private -RemoteAddress LocalSubnet
 ```
 
 ---
@@ -247,21 +247,21 @@ New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Pr
 
 | Criterion | Status | Verification |
 |-----------|--------|--------------|
-| Graphical launcher | ✅ | Single binary with embedded UI |
-| Role selection (Coordinator/Worker) | ✅ | Welcome screen |
-| Coordinator setup wizard | ✅ | 4-step guided flow |
-| Worker setup wizard | ✅ | 4-step guided flow |
-| Network validation | ✅ | Connectivity test endpoint |
-| Dashboard reflects actual state | ✅ | WebSocket + polling |
-| Job submission via UI | ✅ | Monte Carlo Pi presets |
-| Live progress | ✅ | WebSocket updates |
-| Worker monitoring | ✅ | Worker cards with metrics |
-| Error handling | ✅ | User-friendly messages |
-| Localhost-only dashboard | ✅ | HTTP binds to 127.0.0.1:8080 |
-| Auth token security | ✅ | No logging, secure copy |
-| Existing tests pass | ✅ | 15 unit + 3 integration |
-| New tests for new features | ✅ | 6 new unit tests added |
-| Physical LAN testing | ⏳ | Requires 4 laptops |
+| Graphical launcher | âœ… | Single binary with embedded UI |
+| Role selection (Coordinator/Worker) | âœ… | Welcome screen |
+| Coordinator setup wizard | âœ… | 4-step guided flow |
+| Worker setup wizard | âœ… | 4-step guided flow |
+| Network validation | âœ… | Connectivity test endpoint |
+| Dashboard reflects actual state | âœ… | WebSocket + polling |
+| Job submission via UI | âœ… | Monte Carlo Pi presets |
+| Live progress | âœ… | WebSocket updates |
+| Worker monitoring | âœ… | Worker cards with metrics |
+| Error handling | âœ… | User-friendly messages |
+| Localhost-only dashboard | âœ… | HTTP binds to 127.0.0.1:8080 |
+| Auth token security | âœ… | No logging, secure copy |
+| Existing tests pass | âœ… | 15 unit + 3 integration |
+| New tests for new features | âœ… | 6 new unit tests added |
+| Physical LAN testing | â³ | Requires 4 laptops |
 
 ---
 
@@ -279,9 +279,9 @@ New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" -Direction Inbound -Pr
 
 ## Conclusion
 
-Milestone 6 is **complete** with all automated tests passing. The NEXUS platform now provides a **polished, user-friendly graphical interface** that allows non-technical users to:
+Milestone 6 is **complete** with all automated tests passing. The NEURON platform now provides a **polished, user-friendly graphical interface** that allows non-technical users to:
 
-1. **Launch NEXUS** without manual PowerShell commands
+1. **Launch neuron** without manual PowerShell commands
 2. **Choose Coordinator or Worker role** through guided wizards
 3. **Configure and validate** network, security, and resources
 4. **Monitor the cluster** in real-time via the dashboard

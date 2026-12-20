@@ -1,11 +1,11 @@
-package execution
+﻿package execution
 
 import (
 	"context"
 	"fmt"
 	"sync"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // ExecutionRequest contains all information needed to execute a task.
@@ -183,3 +183,4 @@ func (r *ExecutorRegistry) SupportedTaskTypes() []string {
 	}
 	return types
 }
+

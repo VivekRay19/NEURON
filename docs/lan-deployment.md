@@ -1,28 +1,28 @@
-# NEXUS LAN Deployment Guide
+﻿# NEURON LAN Deployment Guide
 
-This guide describes how to deploy the NEXUS distributed computing platform across multiple Windows laptops connected via a local Wi-Fi network.
+This guide describes how to deploy the NEURON Distributed Computing Platform across multiple Windows laptops connected via a local Wi-Fi network.
 
 ## Physical Network Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                      Wi-Fi Network (LAN)                        │
-│                                                                 │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐     │
-│  │  Laptop 1    │    │  Laptop 2    │    │  Laptop 3    │     │
-│  │  Coordinator │◄───│  Worker 1    │    │  Worker 2    │     │
-│  │  (Port 50051)│    │  (Slots: 2)  │    │  (Slots: 2)  │     │
-│  │  (Port 8080) │    │              │    │              │     │
-│  └──────────────┘    └──────────────┘    └──────────────┘     │
-│         │                                          ▲            │
-│         │                                          │            │
-│         ▼                                          │            │
-│  ┌──────────────┐                                 │            │
-│  │  Laptop 4    │                                 │            │
-│  │  Worker 3    │─────────────────────────────────┘            │
-│  │  (Slots: 2)  │                                                │
-│  └──────────────┘                                                │
-└─────────────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                      Wi-Fi Network (LAN)                        â”‚
+â”‚                                                                 â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     â”‚
+â”‚  â”‚  Laptop 1    â”‚    â”‚  Laptop 2    â”‚    â”‚  Laptop 3    â”‚     â”‚
+â”‚  â”‚  Coordinator â”‚â—„â”€â”€â”€â”‚  Worker 1    â”‚    â”‚  Worker 2    â”‚     â”‚
+â”‚  â”‚  (Port 50051)â”‚    â”‚  (Slots: 2)  â”‚    â”‚  (Slots: 2)  â”‚     â”‚
+â”‚  â”‚  (Port 8080) â”‚    â”‚              â”‚    â”‚              â”‚     â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜     â”‚
+â”‚         â”‚                                          â–²            â”‚
+â”‚         â”‚                                          â”‚            â”‚
+â”‚         â–¼                                          â”‚            â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”                                 â”‚            â”‚
+â”‚  â”‚  Laptop 4    â”‚                                 â”‚            â”‚
+â”‚  â”‚  Worker 3    â”‚â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜            â”‚
+â”‚  â”‚  (Slots: 2)  â”‚                                                â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜                                                â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 - **Coordinator**: Runs on one laptop, listens on `0.0.0.0:50051` (gRPC) and `127.0.0.1:8080` (HTTP/WebSocket)
@@ -50,14 +50,14 @@ This guide describes how to deploy the NEXUS distributed computing platform acro
 On a machine with Go installed:
 
 ```powershell
-cd D:\Projects\nexus
+cd D:\Projects\neuron
 .\scripts\build.ps1
 ```
 
 This creates three executables in `bin/`:
-- `nexus-coordinator.exe` - Coordinator server
-- `nexus-worker.exe` - Worker agent
-- `nexusctl.exe` - CLI tool (optional)
+- `neuron-coordinator.exe` - Coordinator server
+- `neuron-worker.exe` - Worker agent
+- `neuronctl.exe` - CLI tool (optional)
 
 Copy the `bin/` folder to each target machine, or copy individual executables as needed.
 
@@ -75,7 +75,7 @@ Example output: `IPv4 Address. . . . . . . . . . . : 192.168.1.15`
 
 Create a shared token (same on all machines):
 ```powershell
-$env:NEXUS_AUTH_TOKEN = "your-secure-random-token-here"
+$env:neuron_AUTH_TOKEN = "your-secure-random-token-here"
 ```
 Or create a `config.yaml`:
 ```yaml
@@ -83,19 +83,19 @@ coordinator:
   auth_token: "your-secure-random-token-here"
   grpc_listen: "0.0.0.0:50051"
   http_listen: "0.0.0.0:8080"
-  database_path: "./data/nexus.db"
+  database_path: "./data/neuron.db"
 ```
 
 ### 3. Start Coordinator
 
 ```powershell
-cd D:\Projects\nexus
-$env:NEXUS_AUTH_TOKEN = "your-secure-random-token-here"
-.\bin\nexus-coordinator.exe `
+cd D:\Projects\neuron
+$env:neuron_AUTH_TOKEN = "your-secure-random-token-here"
+.\bin\neuron-coordinator.exe `
   --grpc-listen=0.0.0.0:50051 `
   --http-listen=127.0.0.1:8080 `
-  --database-path=./data/nexus.db `
-  --auth-token=$env:NEXUS_AUTH_TOKEN `
+  --database-path=./data/neuron.db `
+  --auth-token=$env:neuron_AUTH_TOKEN `
   --lease-duration=20
 ```
 
@@ -109,7 +109,7 @@ Or use the startup script (auth token required):
 
 Expected output:
 ```
-2026-12-08T10:00:00Z INF Database opened successfully path=./data/nexus.db
+2026-12-08T10:00:00Z INF Database opened successfully path=./data/neuron.db
 2026-12-08T10:00:00Z INF Scheduler started
 2026-12-08T10:00:00Z INF Coordinator server started
 2026-12-08T10:00:00Z INF Starting gRPC server address=0.0.0.0:50051
@@ -131,11 +131,11 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/cluster"
 ### On Each Worker Machine
 
 ```powershell
-cd D:\Projects\nexus
-$env:NEXUS_AUTH_TOKEN = "your-secure-random-token-here"
-.\bin\nexus-worker.exe `
+cd D:\Projects\neuron
+$env:neuron_AUTH_TOKEN = "your-secure-random-token-here"
+.\bin\neuron-worker.exe `
   --coordinator=192.168.1.15:50051 `
-  --auth-token=$env:NEXUS_AUTH_TOKEN `
+  --auth-token=$env:neuron_AUTH_TOKEN `
   --id=worker-1 `
   --slots=2
 ```
@@ -171,7 +171,7 @@ Expected output shows all registered workers with status "ONLINE".
 
 ```powershell
 # gRPC port - allow from local subnet only
-New-NetFirewallRule -DisplayName "NEXUS Coordinator gRPC" `
+New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" `
   -Direction Inbound -Protocol TCP -LocalPort 50051 -Action Allow `
   -Profile Private -RemoteAddress LocalSubnet
 
@@ -213,7 +213,7 @@ The authentication token must be identical on all machines:
 
 ```powershell
 # Option 1: Environment variable (recommended)
-$env:NEXUS_AUTH_TOKEN = "your-secure-random-token-here"
+$env:neuron_AUTH_TOKEN = "your-secure-random-token-here"
 
 # Option 2: Command line flag
 --auth-token=your-secure-random-token-here
@@ -296,7 +296,7 @@ Note: Dashboard is restricted to localhost. For remote viewing, use SSH tunnel o
 ### 1. Worker Crash During Computation
 ```powershell
 # On worker laptop, kill the worker process
-taskkill /F /IM nexus-worker.exe
+taskkill /F /IM neuron-worker.exe
 
 # Observe on coordinator: tasks reassigned to other workers
 # Job should still complete
@@ -316,7 +316,7 @@ taskkill /F /IM nexus-worker.exe
 ### 3. Coordinator Restart
 ```powershell
 # Kill coordinator
-taskkill /F /IM nexus-coordinator.exe
+taskkill /F /IM neuron-coordinator.exe
 
 # Restart coordinator (same database)
 .\scripts\start-coordinator.ps1 -AuthToken "shared-token-123"
@@ -328,7 +328,7 @@ taskkill /F /IM nexus-coordinator.exe
 
 ## Security Considerations
 
-⚠️ **IMPORTANT**: The current gRPC transport is **insecure (plaintext)** and suitable ONLY for:
+âš ï¸ **IMPORTANT**: The current gRPC transport is **insecure (plaintext)** and suitable ONLY for:
 - Trusted private LAN testing
 - Development environments
 - Isolated networks
@@ -355,7 +355,7 @@ For production deployment, implement:
 |-----------|-------------|----------|--------------|
 | Coordinator gRPC | 50051 | gRPC/TCP | `0.0.0.0:50051` |
 | Coordinator HTTP | 8080 | HTTP/WS | `127.0.0.1:8080` |
-| Worker → Coordinator | 50051 | gRPC/TCP | (connects to coordinator LAN IP) |
+| Worker â†’ Coordinator | 50051 | gRPC/TCP | (connects to coordinator LAN IP) |
 
 | Flag | Description | Default |
 |------|-------------|---------|

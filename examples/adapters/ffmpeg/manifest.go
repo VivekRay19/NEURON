@@ -1,19 +1,19 @@
-package ffmpeg
+﻿package ffmpeg
 
 import (
 	"time"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // Manifest returns the FFmpeg adapter manifest.
 func Manifest() adapter.AdapterManifest {
 	return adapter.AdapterManifest{
-		ID:            "com.nexus.ffmpeg",
+		ID:            "com.neuron.ffmpeg",
 		Name:          "FFmpeg",
 		Version:       "1.0.0",
 		Description:   "FFmpeg media processing adapter for distributed video/audio processing",
-		Publisher:     "NEXUS",
+		Publisher:     "NEURON",
 		SupportedOS:   []string{"windows", "linux", "darwin"},
 		SupportedArch: []string{"amd64", "arm64"},
 		SupportedApplications: []adapter.ApplicationIdentity{
@@ -66,3 +66,5 @@ func Manifest() adapter.AdapterManifest {
 		UpdatedAt:             time.Now(),
 	}
 }
+
+

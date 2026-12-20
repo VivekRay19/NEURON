@@ -1,10 +1,10 @@
-package distribution
+﻿package distribution
 
 import (
 	"math"
 	"testing"
 
-	"github.com/nexus/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -173,3 +173,4 @@ func TestHostProtectionMetricsRejectInvalidValues(t *testing.T) {
 	assert.Equal(t, -1.0, metrics.MemoryPercent, "Inf must be reported as unavailable")
 	assert.False(t, math.IsNaN(hp.GetStatus().ThrottleLevel))
 }
+

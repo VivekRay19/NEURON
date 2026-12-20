@@ -1,4 +1,4 @@
-package worker
+﻿package worker
 
 import (
 	"context"
@@ -15,12 +15,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	blenderadapter "github.com/nexus/examples/adapters/blender"
-	ffmpegadapter "github.com/nexus/examples/adapters/ffmpeg"
-	pythonadapter "github.com/nexus/examples/adapters/python"
-	"github.com/nexus/internal/execution"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	blenderadapter "github.com/VivekRay19/NEURON/examples/adapters/blender"
+	ffmpegadapter "github.com/VivekRay19/NEURON/examples/adapters/ffmpeg"
+	pythonadapter "github.com/VivekRay19/NEURON/examples/adapters/python"
+	"github.com/VivekRay19/NEURON/internal/execution"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
@@ -173,7 +173,7 @@ func NewAgentWithExecutorRegistry(config Config, executorRegistry *execution.Exe
 	config.SupportedTaskTypes = effectiveSupportedTypes
 
 	// Create asset cache for input artifact caching
-	cacheDir := filepath.Join(os.TempDir(), "nexus-asset-cache")
+	cacheDir := filepath.Join(os.TempDir(), "neuron-asset-cache")
 	assetCache, err := adapter.NewAssetCache(cacheDir, adapter.WithMaxAssetSize(10<<30))
 	if err != nil {
 		fmt.Printf("Warning: failed to create asset cache: %v\n", err)
@@ -1795,3 +1795,5 @@ func discoverLinuxGPUs() []*v1.GPUInfo {
 	}
 	return gpus
 }
+
+

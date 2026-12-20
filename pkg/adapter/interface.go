@@ -9,7 +9,7 @@ import (
 // It provides methods for discovering workloads, creating execution plans,
 // and aggregating results.
 //
-// Adapters should implement this interface to integrate with the NEXUS workload runtime.
+// Adapters should implement this interface to integrate with the NEURON workload runtime.
 // For optional capabilities, use the OptionalCapabilities method to declare support.
 type ApplicationAdapter interface {
 	// Manifest returns the adapter's manifest with metadata and capabilities.

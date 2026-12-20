@@ -1,4 +1,4 @@
-package worker
+﻿package worker
 
 import (
 	"crypto/tls"
@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/nexus/internal/compute"
+	"github.com/VivekRay19/NEURON/internal/compute"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -115,3 +115,4 @@ func (c *Config) GetDialOptions() []grpc.DialOption {
 
 	return opts
 }
+

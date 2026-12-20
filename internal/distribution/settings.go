@@ -1,4 +1,4 @@
-package distribution
+﻿package distribution
 
 import (
 	"database/sql"
@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/internal/storage"
 )
 
 // RuntimeSettings holds the persisted, user-editable distribution settings.
@@ -136,3 +136,4 @@ func (s *SettingsStore) Save(settings *RuntimeSettings) error {
 	)
 	return err
 }
+

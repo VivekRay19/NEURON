@@ -1,4 +1,4 @@
-package dashboard
+﻿package dashboard
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // handleAdapterRoutes serves adapter discovery and workload submission.
@@ -213,3 +213,4 @@ func (h *Handler) handleWorkloadRoutes(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "Not found")
 	}
 }
+

@@ -1,4 +1,4 @@
-# NEXUS LAN Test Report
+﻿# NEURON LAN Test Report
 
 **Date**: December 8, 2026  
 **Version**: Milestone 4  
@@ -23,21 +23,21 @@ All unit tests executed on local machine with isolated temporary databases.
 
 | Test Name | Status | Duration | Description |
 |-----------|--------|----------|-------------|
-| TestTaskSchedulingFIFO | ✅ PASS | 117ms | Verifies tasks are dequeued in FIFO order by creation time |
-| TestConcurrentTaskAssignment | ✅ PASS | 410ms | Verifies no duplicate task assignments under concurrent worker requests |
-| TestLeaseExpiration | ✅ PASS | 114ms | Verifies lease creation and validation |
-| TestWorkerStateTransitions | ✅ PASS | 96ms | Verifies ONLINE → SUSPECT → OFFLINE transitions |
-| TestAuthentication | ✅ PASS | 92ms | Verifies token validation (rejects invalid, accepts valid) |
-| TestResultAggregation | ✅ PASS | 255ms | Verifies Monte Carlo Pi result aggregation across tasks |
-| TestPersistenceAndRecovery | ✅ PASS | 179ms | Verifies job/task state survives coordinator restart |
-| TestRetryLimits | ✅ PASS | 280ms | Verifies tasks fail permanently after max retries (3) |
-| TestWorkerRegistrationDuplicate | ✅ PASS | 232ms | Verifies duplicate worker ID updates existing registration |
-| TestUnsupportedWorkloadRejection | ✅ PASS | 45ms | Verifies mandelbrot/matrix_multiply/unknown rejected |
-| TestAPIWorkloadRejection | ✅ PASS | 38ms | Verifies HTTP API rejects unsupported workloads |
-| TestAuthenticationOnAllRPCs | ✅ PASS | 52ms | Verifies auth required on all business RPCs |
-| TestTaskTypeConsistency | ✅ PASS | 28ms | Verifies API advertises only monte_carlo_pi |
-| TestFIFOTieBreaking | ✅ PASS | 41ms | Verifies equal timestamps use task ID for ordering |
-| TestWorkerCapabilityFiltering | ✅ PASS | 67ms | Verifies workers only get supported task types |
+| TestTaskSchedulingFIFO | âœ… PASS | 117ms | Verifies tasks are dequeued in FIFO order by creation time |
+| TestConcurrentTaskAssignment | âœ… PASS | 410ms | Verifies no duplicate task assignments under concurrent worker requests |
+| TestLeaseExpiration | âœ… PASS | 114ms | Verifies lease creation and validation |
+| TestWorkerStateTransitions | âœ… PASS | 96ms | Verifies ONLINE â†’ SUSPECT â†’ OFFLINE transitions |
+| TestAuthentication | âœ… PASS | 92ms | Verifies token validation (rejects invalid, accepts valid) |
+| TestResultAggregation | âœ… PASS | 255ms | Verifies Monte Carlo Pi result aggregation across tasks |
+| TestPersistenceAndRecovery | âœ… PASS | 179ms | Verifies job/task state survives coordinator restart |
+| TestRetryLimits | âœ… PASS | 280ms | Verifies tasks fail permanently after max retries (3) |
+| TestWorkerRegistrationDuplicate | âœ… PASS | 232ms | Verifies duplicate worker ID updates existing registration |
+| TestUnsupportedWorkloadRejection | âœ… PASS | 45ms | Verifies mandelbrot/matrix_multiply/unknown rejected |
+| TestAPIWorkloadRejection | âœ… PASS | 38ms | Verifies HTTP API rejects unsupported workloads |
+| TestAuthenticationOnAllRPCs | âœ… PASS | 52ms | Verifies auth required on all business RPCs |
+| TestTaskTypeConsistency | âœ… PASS | 28ms | Verifies API advertises only monte_carlo_pi |
+| TestFIFOTieBreaking | âœ… PASS | 41ms | Verifies equal timestamps use task ID for ordering |
+| TestWorkerCapabilityFiltering | âœ… PASS | 67ms | Verifies workers only get supported task types |
 
 ---
 
@@ -47,9 +47,9 @@ Integration tests simulate multi-worker scenarios with actual gRPC communication
 
 | Test Name | Status | Duration | Key Metrics |
 |-----------|--------|----------|-------------|
-| TestLANSimulation | ✅ PASS | 2.01s | 3 workers, 6 slots, 30 tasks distributed evenly (10 each), Pi error: 0.00000065 |
-| TestWorkerCrashRecovery | ✅ PASS | 6.16s | Worker crash simulated, 2 tasks leased before crash, all 4 tasks completed after recovery |
-| TestCoordinatorRestart | ✅ PASS | 0.99s | 3 tasks completed before restart, 7 queued tasks processed after restart, all 10 completed |
+| TestLANSimulation | âœ… PASS | 2.01s | 3 workers, 6 slots, 30 tasks distributed evenly (10 each), Pi error: 0.00000065 |
+| TestWorkerCrashRecovery | âœ… PASS | 6.16s | Worker crash simulated, 2 tasks leased before crash, all 4 tasks completed after recovery |
+| TestCoordinatorRestart | âœ… PASS | 0.99s | 3 tasks completed before restart, 7 queued tasks processed after restart, all 10 completed |
 
 ### TestLANSimulation Details
 - **Workers**: 3 (lan-worker-1, lan-worker-2, lan-worker-3)
@@ -70,7 +70,7 @@ Integration tests simulate multi-worker scenarios with actual gRPC communication
 - **Tasks leased before crash**: 2
 - **Recovery**: Lease expiration detected, tasks requeued
 - **Final result**: All 4 tasks completed, 0 failed
-- **Worker crash recovery**: ✅ VERIFIED
+- **Worker crash recovery**: âœ… VERIFIED
 
 ### TestCoordinatorRestart Details
 - **Phase 1**: Coordinator creates job (10 tasks), 3 tasks completed
@@ -78,7 +78,7 @@ Integration tests simulate multi-worker scenarios with actual gRPC communication
 - **Verification**: Job state loaded (3 completed, 7 queued)
 - **Phase 3**: New worker completes remaining 7 tasks
 - **Final result**: All 10 tasks completed, results aggregated correctly
-- **Database recovery**: ✅ VERIFIED
+- **Database recovery**: âœ… VERIFIED
 
 ---
 
@@ -88,16 +88,16 @@ The following tests require 4 physical laptops connected via Wi-Fi and have NOT 
 
 | Test ID | Scenario | Status | Notes |
 |---------|----------|--------|-------|
-| LAN-01 | Coordinator + 1 physical worker | ⏳ AWAITING PHYSICAL VERIFICATION | Verify gRPC connection, registration, heartbeat |
-| LAN-02 | Coordinator + 2 physical workers | ⏳ AWAITING PHYSICAL VERIFICATION | Verify task distribution across 2 machines |
-| LAN-03 | Coordinator + 3 physical workers | ⏳ AWAITING PHYSICAL VERIFICATION | Verify task distribution across 3 machines |
-| LAN-04 | Worker Wi-Fi disconnect/reconnect | ⏳ AWAITING PHYSICAL VERIFICATION | Verify lease recovery on network loss |
-| LAN-05 | Worker process crash mid-job | ⏳ AWAITING PHYSICAL VERIFICATION | Verify task reassignment on physical machine |
-| LAN-06 | Coordinator restart with active jobs | ⏳ AWAITING PHYSICAL VERIFICATION | Verify database recovery on physical machine |
-| LAN-07 | Invalid authentication token | ⏳ AWAITING PHYSICAL VERIFICATION | Verify auth rejection on physical network |
-| LAN-08 | Worker registration with duplicate ID | ⏳ AWAITING PHYSICAL VERIFICATION | Verify duplicate ID handling on physical machine |
-| LAN-09 | Large distributed Monte Carlo Pi workload | ⏳ AWAITING PHYSICAL VERIFICATION | Verify large job execution on 3 workers |
-| LAN-10 | Multiple workers requesting tasks simultaneously | ⏳ AWAITING PHYSICAL VERIFICATION | Verify concurrent task assignment on physical machines |
+| LAN-01 | Coordinator + 1 physical worker | â³ AWAITING PHYSICAL VERIFICATION | Verify gRPC connection, registration, heartbeat |
+| LAN-02 | Coordinator + 2 physical workers | â³ AWAITING PHYSICAL VERIFICATION | Verify task distribution across 2 machines |
+| LAN-03 | Coordinator + 3 physical workers | â³ AWAITING PHYSICAL VERIFICATION | Verify task distribution across 3 machines |
+| LAN-04 | Worker Wi-Fi disconnect/reconnect | â³ AWAITING PHYSICAL VERIFICATION | Verify lease recovery on network loss |
+| LAN-05 | Worker process crash mid-job | â³ AWAITING PHYSICAL VERIFICATION | Verify task reassignment on physical machine |
+| LAN-06 | Coordinator restart with active jobs | â³ AWAITING PHYSICAL VERIFICATION | Verify database recovery on physical machine |
+| LAN-07 | Invalid authentication token | â³ AWAITING PHYSICAL VERIFICATION | Verify auth rejection on physical network |
+| LAN-08 | Worker registration with duplicate ID | â³ AWAITING PHYSICAL VERIFICATION | Verify duplicate ID handling on physical machine |
+| LAN-09 | Large distributed Monte Carlo Pi workload | â³ AWAITING PHYSICAL VERIFICATION | Verify large job execution on 3 workers |
+| LAN-10 | Multiple workers requesting tasks simultaneously | â³ AWAITING PHYSICAL VERIFICATION | Verify concurrent task assignment on physical machines |
 
 ### Required Hardware for Physical Testing
 - 4 Windows laptops
@@ -122,52 +122,52 @@ The following tests require 4 physical laptops connected via Wi-Fi and have NOT 
 ### Scenario 1: Worker Crash During Computation
 | Test | Status | Details |
 |------|--------|---------|
-| Simulated worker crash | ✅ PASS | Integration test `TestWorkerCrashRecovery` verifies task recovery |
-| Lease expiration detection | ✅ PASS | Lease reaper detects expired leases, requeues tasks |
-| Task reassignment | ✅ PASS | Requeued tasks picked up by surviving workers |
-| No duplicate execution | ✅ PASS | Completed tasks not re-executed |
-| Job completion | ✅ PASS | All tasks eventually completed |
+| Simulated worker crash | âœ… PASS | Integration test `TestWorkerCrashRecovery` verifies task recovery |
+| Lease expiration detection | âœ… PASS | Lease reaper detects expired leases, requeues tasks |
+| Task reassignment | âœ… PASS | Requeued tasks picked up by surviving workers |
+| No duplicate execution | âœ… PASS | Completed tasks not re-executed |
+| Job completion | âœ… PASS | All tasks eventually completed |
 
 ### Scenario 2: Network Disconnect (Simulated)
 | Test | Status | Details |
 |------|--------|---------|
-| Heartbeat timeout → SUSPECT | ✅ PASS | Worker marked SUSPECT after 10s (configurable) |
-| SUSPECT → OFFLINE | ✅ PASS | Worker marked OFFLINE after 15s (configurable) |
-| Task recovery on OFFLINE | ✅ PASS | Lease reaper recovers tasks from OFFLINE workers |
-| Auto-reconnect | ✅ PASS | Worker reconnects with exponential backoff |
-| Resume processing | ✅ PASS | Reconnected worker pulls new tasks |
+| Heartbeat timeout â†’ SUSPECT | âœ… PASS | Worker marked SUSPECT after 10s (configurable) |
+| SUSPECT â†’ OFFLINE | âœ… PASS | Worker marked OFFLINE after 15s (configurable) |
+| Task recovery on OFFLINE | âœ… PASS | Lease reaper recovers tasks from OFFLINE workers |
+| Auto-reconnect | âœ… PASS | Worker reconnects with exponential backoff |
+| Resume processing | âœ… PASS | Reconnected worker pulls new tasks |
 
 ### Scenario 3: Coordinator Restart
 | Test | Status | Details |
 |------|--------|---------|
-| Job metadata persistence | ✅ PASS | Jobs table survives restart |
-| Task state persistence | ✅ PASS | Tasks table with statuses survives restart |
-| Lease persistence | ✅ PASS | Active leases loaded on startup |
-| Worker registry persistence | ✅ PASS | Registered workers loaded (marked OFFLINE) |
-| Result aggregation persistence | ✅ PASS | Partial results preserved |
-| No double-counting | ✅ PASS | Completed tasks not re-aggregated |
+| Job metadata persistence | âœ… PASS | Jobs table survives restart |
+| Task state persistence | âœ… PASS | Tasks table with statuses survives restart |
+| Lease persistence | âœ… PASS | Active leases loaded on startup |
+| Worker registry persistence | âœ… PASS | Registered workers loaded (marked OFFLINE) |
+| Result aggregation persistence | âœ… PASS | Partial results preserved |
+| No double-counting | âœ… PASS | Completed tasks not re-aggregated |
 
 ### Scenario 4: Expired Lease Handling
 | Test | Status | Details |
 |------|--------|---------|
-| Lease validation on submit | ✅ PASS | SubmitResult rejects expired leases |
-| Expired lease rejection | ✅ PASS | Heartbeat returns rejected lease IDs |
-| Task requeue on expiry | ✅ PASS | Lease reaper requeues expired tasks |
-| Retry limit enforcement | ✅ PASS | Max 3 attempts before permanent failure |
+| Lease validation on submit | âœ… PASS | SubmitResult rejects expired leases |
+| Expired lease rejection | âœ… PASS | Heartbeat returns rejected lease IDs |
+| Task requeue on expiry | âœ… PASS | Lease reaper requeues expired tasks |
+| Retry limit enforcement | âœ… PASS | Max 3 attempts before permanent failure |
 
 ### Scenario 5: Concurrent Task Requests
 | Test | Status | Details |
 |------|--------|---------|
-| No duplicate assignments | ✅ PASS | Unit test `TestConcurrentTaskAssignment` verifies |
-| FIFO ordering maintained | ✅ PASS | Oldest queued task assigned first |
-| Slot accounting | ✅ PASS | Available slots tracked correctly |
+| No duplicate assignments | âœ… PASS | Unit test `TestConcurrentTaskAssignment` verifies |
+| FIFO ordering maintained | âœ… PASS | Oldest queued task assigned first |
+| Slot accounting | âœ… PASS | Available slots tracked correctly |
 
 ### Scenario 6: Auth Token Validation
 | Test | Status | Details |
 |------|--------|---------|
-| Invalid token rejected | ✅ PASS | Registration fails with "Invalid authentication token" |
-| Valid token accepted | ✅ PASS | Registration succeeds with correct token |
-| Token in metadata | ✅ PASS | gRPC metadata "authorization: Bearer <token>" |
+| Invalid token rejected | âœ… PASS | Registration fails with "Invalid authentication token" |
+| Valid token accepted | âœ… PASS | Registration succeeds with correct token |
+| Token in metadata | âœ… PASS | gRPC metadata "authorization: Bearer <token>" |
 
 ---
 
@@ -222,25 +222,25 @@ go test -v ./tests/... -count=1
 ## Conclusions
 
 ### Verified Working (Automated Tests)
-✅ Task scheduling with FIFO ordering  
-✅ Concurrent worker task assignment (no duplicates)  
-✅ Lease management and expiration  
-✅ Worker state transitions (ONLINE/SUSPECT/OFFLINE)  
-✅ Authentication token validation  
-✅ Monte Carlo Pi result aggregation  
-✅ Database persistence and coordinator restart recovery  
-✅ Task retry limits (max 3 attempts)  
-✅ Worker registration idempotency  
-✅ Multi-worker task distribution (3 workers, 6 slots)  
-✅ Worker crash recovery with task reassignment  
-✅ Coordinator restart with job progress preservation  
+âœ… Task scheduling with FIFO ordering  
+âœ… Concurrent worker task assignment (no duplicates)  
+âœ… Lease management and expiration  
+âœ… Worker state transitions (ONLINE/SUSPECT/OFFLINE)  
+âœ… Authentication token validation  
+âœ… Monte Carlo Pi result aggregation  
+âœ… Database persistence and coordinator restart recovery  
+âœ… Task retry limits (max 3 attempts)  
+âœ… Worker registration idempotency  
+âœ… Multi-worker task distribution (3 workers, 6 slots)  
+âœ… Worker crash recovery with task reassignment  
+âœ… Coordinator restart with job progress preservation  
 
 ### Requires Physical Validation
-⏳ Actual LAN connectivity across physical machines  
-⏳ Wi-Fi stability and reconnection behavior  
-⏳ Cross-machine firewall/NAT traversal  
-⏳ Real-world network latency effects  
-⏳ Physical machine resource utilization  
+â³ Actual LAN connectivity across physical machines  
+â³ Wi-Fi stability and reconnection behavior  
+â³ Cross-machine firewall/NAT traversal  
+â³ Real-world network latency effects  
+â³ Physical machine resource utilization  
 
 ### Next Steps for Physical Validation
 1. Deploy binaries to 4 laptops

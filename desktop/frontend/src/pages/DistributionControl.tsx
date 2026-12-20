@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -30,7 +30,7 @@ const MODE_OPTIONS: Array<{ value: DistributionMode; label: string; description:
   {
     value: 'manual',
     label: 'Manual',
-    description: 'NEXUS evaluates policies and surfaces recommendations, but never acts without an explicit approval.',
+    description: 'NEURON evaluates policies and surfaces recommendations, but never acts without an explicit approval.',
   },
   {
     value: 'automatic',
@@ -91,7 +91,7 @@ function barWidth(value: number | undefined): string {
 }
 
 function formatTimestamp(timestamp: number): string {
-  if (!timestamp) return '—'
+  if (!timestamp) return 'â€”'
   return new Date(timestamp).toLocaleString()
 }
 
@@ -470,7 +470,7 @@ export function DistributionControl() {
         <div>
           <h1 className="text-2xl font-semibold text-surface-900 dark:text-white">Distribution Control</h1>
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
-            Control how NEXUS moves eligible workloads, protects this computer, and rebalances the cluster.
+            Control how NEURON moves eligible workloads, protects this computer, and rebalances the cluster.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -582,7 +582,7 @@ export function DistributionControl() {
                         {row.id} {row.running ? '' : '(no longer running)'}
                       </div>
                     </td>
-                    <td className="py-3 px-3 capitalize">{row.policy?.mode || '—'}</td>
+                    <td className="py-3 px-3 capitalize">{row.policy?.mode || 'â€”'}</td>
                     <td className="py-3 px-3">
                       {row.policy ? (
                         row.policy.enabled ? (
@@ -591,14 +591,14 @@ export function DistributionControl() {
                           <span className="text-surface-400">No</span>
                         )
                       ) : (
-                        <span className="text-surface-400">—</span>
+                        <span className="text-surface-400">â€”</span>
                       )}
                     </td>
-                    <td className="py-3 px-3">{row.policy?.require_approval ? 'Required' : row.policy ? 'Automatic' : '—'}</td>
+                    <td className="py-3 px-3">{row.policy?.require_approval ? 'Required' : row.policy ? 'Automatic' : 'â€”'}</td>
                     <td className="py-3 px-3 text-xs text-surface-500">
                       {row.policy
                         ? `${row.policy.max_resource_allocation.cpu_percent}% / ${row.policy.max_resource_allocation.memory_mb} MB`
-                        : '—'}
+                        : 'â€”'}
                     </td>
                     <td className="py-3 pl-3">
                       <div className="flex items-center justify-end gap-2">
@@ -713,7 +713,7 @@ export function DistributionControl() {
                 Prefer local execution
               </label>
               <label className="text-sm">
-                <span className="block mb-1 text-surface-600 dark:text-surface-300">Priority (0–10)</span>
+                <span className="block mb-1 text-surface-600 dark:text-surface-300">Priority (0â€“10)</span>
                 <input
                   type="number"
                   min="0"
@@ -896,7 +896,7 @@ export function DistributionControl() {
                 <p className="text-xs uppercase tracking-wide text-surface-400 mb-1">Resource check</p>
                 <p>{decision.resource_check.passed ? 'Resources available' : 'Insufficient resources'}</p>
                 <p className="text-xs text-surface-500 mt-1">
-                  Required CPU {decision.resource_check.required.cpu_percent}% · RAM{' '}
+                  Required CPU {decision.resource_check.required.cpu_percent}% Â· RAM{' '}
                   {decision.resource_check.required.memory_mb} MB
                 </p>
               </div>
@@ -904,8 +904,8 @@ export function DistributionControl() {
                 <p className="text-xs uppercase tracking-wide text-surface-400 mb-1">Network check</p>
                 <p>{decision.network_check.passed ? 'Network conditions acceptable' : 'Network constraints failed'}</p>
                 <p className="text-xs text-surface-500 mt-1">
-                  {decision.network_check.estimated_transfer_mb.toFixed(1)} MB ·{' '}
-                  {decision.network_check.estimated_latency_ms} ms · cost score{' '}
+                  {decision.network_check.estimated_transfer_mb.toFixed(1)} MB Â·{' '}
+                  {decision.network_check.estimated_latency_ms} ms Â· cost score{' '}
                   {decision.network_check.transfer_cost_score.toFixed(2)}
                 </p>
               </div>
@@ -913,8 +913,8 @@ export function DistributionControl() {
                 <div className="rounded-md bg-surface-50 dark:bg-surface-800/50 p-3 md:col-span-2">
                   <p className="text-xs uppercase tracking-wide text-surface-400 mb-1">Estimated benefit</p>
                   <p>
-                    {decision.benefit_estimate.estimated_speedup?.toFixed(2) ?? '—'}× speedup ·{' '}
-                    {decision.benefit_estimate.benefit_classification ?? 'unclassified'} · confidence{' '}
+                    {decision.benefit_estimate.estimated_speedup?.toFixed(2) ?? 'â€”'}Ã— speedup Â·{' '}
+                    {decision.benefit_estimate.benefit_classification ?? 'unclassified'} Â· confidence{' '}
                     {(decision.benefit_estimate.overall_confidence * 100).toFixed(0)}%
                   </p>
                 </div>
@@ -1008,7 +1008,7 @@ export function DistributionControl() {
               <div className="text-sm">
                 <span className="block mb-1 text-surface-600 dark:text-surface-300">Host</span>
                 <div className="rounded-md border border-surface-200 dark:border-surface-700 px-3 py-2 text-surface-600 dark:text-surface-300">
-                  {host.num_cpu} CPU · {Math.round(host.total_memory_mb / 1024)} GB RAM
+                  {host.num_cpu} CPU Â· {Math.round(host.total_memory_mb / 1024)} GB RAM
                 </div>
               </div>
             </div>
@@ -1170,7 +1170,7 @@ export function DistributionControl() {
                   <div className="min-w-0">
                     <p className="text-sm text-surface-700 dark:text-surface-200 break-words">{event.message}</p>
                     <p className="text-xs text-surface-400 mt-0.5">
-                      {event.kind} · {formatTimestamp(event.timestamp)}
+                      {event.kind} Â· {formatTimestamp(event.timestamp)}
                     </p>
                   </div>
                 </li>
@@ -1326,8 +1326,8 @@ export function DistributionControl() {
                 )}
 
                 <div className="rounded-md bg-surface-50 dark:bg-surface-800/50 p-2 text-xs text-surface-500">
-                  Network impact: {rebalancePlan.network_impact.estimated_transfer_size_mb.toFixed(1)} MB ·{' '}
-                  {rebalancePlan.network_impact.estimated_transfer_time_sec.toFixed(2)} s · cost score{' '}
+                  Network impact: {rebalancePlan.network_impact.estimated_transfer_size_mb.toFixed(1)} MB Â·{' '}
+                  {rebalancePlan.network_impact.estimated_transfer_time_sec.toFixed(2)} s Â· cost score{' '}
                   {rebalancePlan.network_impact.network_cost_score.toFixed(2)}
                 </div>
 
@@ -1356,3 +1356,4 @@ export function DistributionControl() {
     </div>
   )
 }
+

@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
 	"github.com/rs/zerolog/log"
 )
 
@@ -836,3 +836,5 @@ func (r *WorkerRegistry) LoadWorkers() error {
 
 	return rows.Err()
 }
+
+

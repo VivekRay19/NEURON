@@ -1,4 +1,4 @@
-package benchmarks
+﻿package benchmarks
 
 import (
 	"context"
@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	blender "github.com/nexus/examples/adapters/blender"
-	ffmpeg "github.com/nexus/examples/adapters/ffmpeg"
-	python "github.com/nexus/examples/adapters/python"
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	blender "github.com/VivekRay19/NEURON/examples/adapters/blender"
+	ffmpeg "github.com/VivekRay19/NEURON/examples/adapters/ffmpeg"
+	python "github.com/VivekRay19/NEURON/examples/adapters/python"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 )
 
 // skipIfExecutableNotFoundB skips the benchmark if the error indicates the executable is not found.
@@ -778,7 +778,7 @@ func BenchmarkWorkloadRequestValidation(b *testing.B) {
 	requests := []adapter.WorkloadRequest{
 		{
 			WorkloadID:   "bench-blender",
-			AdapterID:    "com.nexus.blender",
+			AdapterID:    "com.neuron.blender",
 			WorkloadType: "blender_render",
 			Config: map[string]any{
 				"scene_file":  "/tmp/scene.blend",
@@ -790,7 +790,7 @@ func BenchmarkWorkloadRequestValidation(b *testing.B) {
 		},
 		{
 			WorkloadID:   "bench-ffmpeg",
-			AdapterID:    "com.nexus.ffmpeg",
+			AdapterID:    "com.neuron.ffmpeg",
 			WorkloadType: "ffmpeg_transcode",
 			Config: map[string]any{
 				"input_file":  "/tmp/input.mp4",
@@ -802,7 +802,7 @@ func BenchmarkWorkloadRequestValidation(b *testing.B) {
 		},
 		{
 			WorkloadID:   "bench-python",
-			AdapterID:    "com.nexus.python",
+			AdapterID:    "com.neuron.python",
 			WorkloadType: "python_script",
 			Config: map[string]any{
 				"script_file": "/tmp/script.py",
@@ -1130,3 +1130,6 @@ func BenchmarkCompatibilityRequirementsValidation(b *testing.B) {
 		}
 	}
 }
+
+
+

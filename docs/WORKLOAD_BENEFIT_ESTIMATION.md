@@ -1,8 +1,8 @@
-# Workload Benefit Estimation
+﻿# Workload Benefit Estimation
 
 ## Overview
 
-The NEXUS platform includes a comprehensive benefit estimation system that predicts the performance, resource, and cost implications of offloading workloads to the distributed cluster. This document describes the estimation methodology, formulas, and configuration.
+The NEURON platform includes a comprehensive benefit estimation system that predicts the performance, resource, and cost implications of offloading workloads to the distributed cluster. This document describes the estimation methodology, formulas, and configuration.
 
 ## Estimation Methodology
 
@@ -24,7 +24,7 @@ Where:
 #### Local Execution Time
 
 ```
-LocalExecutionTime = BaseComputeTime × ComplexityFactor × DataSizeFactor
+LocalExecutionTime = BaseComputeTime Ã— ComplexityFactor Ã— DataSizeFactor
 ```
 
 - **BaseComputeTime** - Adapter-provided or historical baseline
@@ -34,10 +34,10 @@ LocalExecutionTime = BaseComputeTime × ComplexityFactor × DataSizeFactor
 #### Distributed Execution Time
 
 ```
-DistributedExecutionTime = (BaseComputeTime / EffectiveParallelism) × LoadBalanceFactor
+DistributedExecutionTime = (BaseComputeTime / EffectiveParallelism) Ã— LoadBalanceFactor
 ```
 
-- **EffectiveParallelism** = min(TaskCount, AvailableWorkers) × IndependenceLevel
+- **EffectiveParallelism** = min(TaskCount, AvailableWorkers) Ã— IndependenceLevel
 - **LoadBalanceFactor** - Accounts for stragglers (typically 1.1-1.3)
 
 ### Overhead Components
@@ -45,7 +45,7 @@ DistributedExecutionTime = (BaseComputeTime / EffectiveParallelism) × LoadBalan
 #### Communication Overhead
 
 ```
-CommunicationOverhead = DataTransferSize / EffectiveBandwidth + Latency × RoundTrips
+CommunicationOverhead = DataTransferSize / EffectiveBandwidth + Latency Ã— RoundTrips
 ```
 
 - **DataTransferSize** - Input + output data size
@@ -56,7 +56,7 @@ CommunicationOverhead = DataTransferSize / EffectiveBandwidth + Latency × Round
 #### Scheduling Overhead
 
 ```
-SchedulingOverhead = QueueWaitTime + DispatchTime × TaskCount + AggregationTime
+SchedulingOverhead = QueueWaitTime + DispatchTime Ã— TaskCount + AggregationTime
 ```
 
 - **QueueWaitTime** - Time waiting for available slots
@@ -99,7 +99,7 @@ type Uncertainty struct {
 ### Confidence Calculation
 
 ```
-OverallConfidence = BaseConfidence × ∏(1 - FactorImpact)
+OverallConfidence = BaseConfidence Ã— âˆ(1 - FactorImpact)
 ```
 
 Where BaseConfidence depends on estimate source:
@@ -152,7 +152,7 @@ If actual task count < break-even, local execution is faster.
 ### Break-Even Data Size
 
 ```
-BreakEvenDataSize = (OverheadPerByte × TaskCount) / (LocalTimePerByte - DistributedTimePerByte)
+BreakEvenDataSize = (OverheadPerByte Ã— TaskCount) / (LocalTimePerByte - DistributedTimePerByte)
 ```
 
 If actual data size < break-even, local execution is faster.
@@ -166,7 +166,7 @@ Confidence in break-even calculation based on uncertainty of overhead and time e
 ### Local CPU Freed
 
 ```
-LocalCPUFreedPercent = (LocalExecutionTime - LocalOverheadTime) / LocalExecutionTime × 100
+LocalCPUFreedPercent = (LocalExecutionTime - LocalOverheadTime) / LocalExecutionTime Ã— 100
 ```
 
 Where LocalOverheadTime is the time spent on local coordination (typically 1-5%).
@@ -174,7 +174,7 @@ Where LocalOverheadTime is the time spent on local coordination (typically 1-5%)
 ### Local Memory Freed
 
 ```
-LocalMemoryFreedPercent = (PeakLocalMemory - ResidentMemory) / PeakLocalMemory × 100
+LocalMemoryFreedPercent = (PeakLocalMemory - ResidentMemory) / PeakLocalMemory Ã— 100
 ```
 
 - **PeakLocalMemory** - Memory needed for full local execution
@@ -193,11 +193,11 @@ Assumes full GPU offload; partial offload calculated proportionally.
 ### Cloud/Cluster Cost Model
 
 ```
-EstimatedCostUSD = Σ(WorkerHourCost × WorkerHours) + DataTransferCost + StorageCost
+EstimatedCostUSD = Î£(WorkerHourCost Ã— WorkerHours) + DataTransferCost + StorageCost
 ```
 
 - **WorkerHourCost** - Per-worker hourly rate (configurable)
-- **WorkerHours** = (DistributedTime + Overhead) × WorkerCount / 3600
+- **WorkerHours** = (DistributedTime + Overhead) Ã— WorkerCount / 3600
 - **DataTransferCost** - Egress/ingress costs (if applicable)
 - **StorageCost** - Temporary storage for intermediate results
 
@@ -360,7 +360,7 @@ Run calibration workloads to improve heuristic estimates:
 
 ```bash
 # Run calibration suite
-nexusctl calibration run --workload-types video,ai,data --iterations 10
+neuronctl calibration run --workload-types video,ai,data --iterations 10
 ```
 
 This populates historical data for better future estimates.

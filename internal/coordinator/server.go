@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"context"
@@ -13,12 +13,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/compute"
-	"github.com/nexus/internal/execution"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/storage"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/compute"
+	"github.com/VivekRay19/NEURON/internal/execution"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/storage"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -895,3 +895,5 @@ func (s *Server) GetAllTasks() []*Task {
 func (s *Server) Config() Config {
 	return s.config
 }
+
+

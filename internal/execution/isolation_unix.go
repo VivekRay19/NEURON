@@ -94,7 +94,7 @@ func ExecuteWithRLimits(ctx context.Context, spec ExecutionSpec, limits Resource
 	workingDir := spec.WorkingDir
 	cleanup := false
 	if workingDir == "" {
-		workingDir, err = os.MkdirTemp("", "nexus-exec-*")
+		workingDir, err = os.MkdirTemp("", "neuron-exec-*")
 		if err != nil {
 			return nil, fmt.Errorf("create working dir: %w", err)
 		}

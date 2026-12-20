@@ -1,22 +1,22 @@
-# NEXUS Threat Model
+﻿# NEURON Threat Model
 
 ## Overview
 
-This document identifies the security boundaries and realistic threats for the NEXUS distributed computing platform. NEXUS operates as a coordinator-worker system where a central coordinator distributes computational tasks to worker nodes over a local network (typically Wi-Fi LAN). Application adapters define workloads that are planned, validated, and executed through the worker pool.
+This document identifies the security boundaries and realistic threats for the NEURON Distributed Computing Platform. NEURON operates as a coordinator-worker system where a central coordinator distributes computational tasks to worker nodes over a local network (typically Wi-Fi LAN). Application adapters define workloads that are planned, validated, and executed through the worker pool.
 
 ## Security Boundaries
 
-### 1. Coordinator ↔ Worker Communication
+### 1. Coordinator â†” Worker Communication
 - **Boundary**: gRPC over TCP (currently plaintext)
 - **Threats**: Eavesdropping, tampering, worker impersonation, coordinator spoofing, replay attacks
 - **Trust Assumption**: Workers and coordinator run on physically separate machines on a trusted LAN
 
-### 2. Coordinator ↔ Dashboard (HTTP/WebSocket)
+### 2. Coordinator â†” Dashboard (HTTP/WebSocket)
 - **Boundary**: HTTP/JSON and WebSocket over TCP (currently unauthenticated)
 - **Threats**: Unauthorized administrative access, CSRF, XSS, information disclosure
 - **Trust Assumption**: Dashboard accessed from local browser on coordinator machine or LAN
 
-### 3. Adapter ↔ Runtime ↔ Scheduler
+### 3. Adapter â†” Runtime â†” Scheduler
 - **Boundary**: In-process Go calls (adapters registered in coordinator binary)
 - **Threats**: Malicious adapter code, privilege escalation, resource exhaustion
 - **Trust Assumption**: Adapters are built into the coordinator binary or explicitly registered
@@ -95,46 +95,46 @@ This document identifies the security boundaries and realistic threats for the N
 ## Trust Model
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                      TRUSTED COMPUTING BASE                      │
-├─────────────────────────────────────────────────────────────────┤
-│  Coordinator Process (Go binary)                                │
-│  ├── gRPC Server (TLS/mTLS)                                     │
-│  ├── HTTP Server (AuthZ, sessions)                              │
-│  ├── Scheduler / Task Queue / Lease Manager                     │
-│  ├── Aggregator / Activity Log                                  │
-│  ├── Adapter Registry (explicitly registered adapters)          │
-│  ├── Workload Runtime (in-process)                              │
-│  ├── Asset Cache (content-addressed, validated)                 │
-│  ├── Process Manager (local supervisor, loopback-only)          │
-│  └── SQLite Database (WAL, single writer)                       │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-          ┌───────────────────┼───────────────────┐
-          ▼                   ▼                   ▼
-    ┌──────────┐        ┌──────────┐        ┌──────────┐
-    │ Worker A │        │ Worker B │        │ Worker C │
-    │ (mTLS)   │        │ (mTLS)   │        │ (mTLS)   │
-    │ Task     │        │ Task     │        │ Task     │
-    │ Runner   │        │ Runner   │        │ Runner   │
-    └──────────┘        └──────────┘        └──────────┘
-                              │
-          ┌───────────────────┼───────────────────┐
-          ▼                   ▼                   ▼
-    ┌──────────┐        ┌──────────┐        ┌──────────┐
-    │ Adapter  │        │ Adapter  │        │ Adapter  │
-    │ (trusted)│        │ (trusted)│        │ (trusted)│
-    │ in-proc  │        │ in-proc  │        │ in-proc  │
-    └──────────┘        └──────────┘        └──────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                      TRUSTED COMPUTING BASE                      â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚  Coordinator Process (Go binary)                                â”‚
+â”‚  â”œâ”€â”€ gRPC Server (TLS/mTLS)                                     â”‚
+â”‚  â”œâ”€â”€ HTTP Server (AuthZ, sessions)                              â”‚
+â”‚  â”œâ”€â”€ Scheduler / Task Queue / Lease Manager                     â”‚
+â”‚  â”œâ”€â”€ Aggregator / Activity Log                                  â”‚
+â”‚  â”œâ”€â”€ Adapter Registry (explicitly registered adapters)          â”‚
+â”‚  â”œâ”€â”€ Workload Runtime (in-process)                              â”‚
+â”‚  â”œâ”€â”€ Asset Cache (content-addressed, validated)                 â”‚
+â”‚  â”œâ”€â”€ Process Manager (local supervisor, loopback-only)          â”‚
+â”‚  â””â”€â”€ SQLite Database (WAL, single writer)                       â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                              â”‚
+          â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+          â–¼                   â–¼                   â–¼
+    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+    â”‚ Worker A â”‚        â”‚ Worker B â”‚        â”‚ Worker C â”‚
+    â”‚ (mTLS)   â”‚        â”‚ (mTLS)   â”‚        â”‚ (mTLS)   â”‚
+    â”‚ Task     â”‚        â”‚ Task     â”‚        â”‚ Task     â”‚
+    â”‚ Runner   â”‚        â”‚ Runner   â”‚        â”‚ Runner   â”‚
+    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                              â”‚
+          â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+          â–¼                   â–¼                   â–¼
+    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+    â”‚ Adapter  â”‚        â”‚ Adapter  â”‚        â”‚ Adapter  â”‚
+    â”‚ (trusted)â”‚        â”‚ (trusted)â”‚        â”‚ (trusted)â”‚
+    â”‚ in-proc  â”‚        â”‚ in-proc  â”‚        â”‚ in-proc  â”‚
+    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### Trust Assumptions
-1. **Coordinator binary is authentic** — deployed via secure channel, integrity verified
-2. **Adapter code is trusted** — built into coordinator or explicitly registered by admin
-3. **Worker enrollment is authorized** — user physically approves new workers
-4. **LAN is physically secured** — Wi-Fi with WPA2/3, no rogue APs
-5. **Administrator machine is secure** — dashboard accessed from trusted device
-6. **Time is roughly synchronized** — for certificate validity, lease expiration
+1. **Coordinator binary is authentic** â€” deployed via secure channel, integrity verified
+2. **Adapter code is trusted** â€” built into coordinator or explicitly registered by admin
+3. **Worker enrollment is authorized** â€” user physically approves new workers
+4. **LAN is physically secured** â€” Wi-Fi with WPA2/3, no rogue APs
+5. **Administrator machine is secure** â€” dashboard accessed from trusted device
+6. **Time is roughly synchronized** â€” for certificate validity, lease expiration
 
 ### Not Protected Against
 - Compromised coordinator binary (root of trust)
@@ -150,7 +150,7 @@ This document identifies the security boundaries and realistic threats for the N
 
 | Area | Key Controls |
 |------|--------------|
-| **Transport** | TLS 1.2+ for all remote gRPC/HTTP; mTLS for worker↔coordinator; certificate pinning/enrollment |
+| **Transport** | TLS 1.2+ for all remote gRPC/HTTP; mTLS for workerâ†”coordinator; certificate pinning/enrollment |
 | **Worker Identity** | X.509 certificates bound to worker registration; enrollment with one-time codes; revocation |
 | **Dashboard Auth** | Session cookies (HttpOnly, Secure, SameSite); bcrypt password hashing; CSRF tokens; role-based access |
 | **API Authorization** | Middleware on all routes; Admin/Operator/Viewer roles; WebSocket auth |
@@ -168,18 +168,18 @@ This document identifies the security boundaries and realistic threats for the N
 
 The following risks are acknowledged and accepted for M13:
 
-1. **In-process adapter trust** — Adapters run in the coordinator process with full Go privileges. True isolation requires out-of-process execution (future milestone).
-2. **Windows Job Object limitations** — Provides process tree control and resource limits but is not a security sandbox. Malicious code can still escape via kernel exploits.
-3. **mDNS spoofing** — Mitigated by certificate verification during enrollment, but initial discovery is unauthenticated.
-4. **Certificate management complexity** — Local CA or self-signed with TOFU requires manual steps. Automated certificate management is future work.
-5. **No hardware attestation** — Worker identity based on certificate possession, not TPM/secure enclave.
-6. **Audit log integrity** — Append-only file in same trust domain as coordinator. External log shipping for tamper evidence is future work.
+1. **In-process adapter trust** â€” Adapters run in the coordinator process with full Go privileges. True isolation requires out-of-process execution (future milestone).
+2. **Windows Job Object limitations** â€” Provides process tree control and resource limits but is not a security sandbox. Malicious code can still escape via kernel exploits.
+3. **mDNS spoofing** â€” Mitigated by certificate verification during enrollment, but initial discovery is unauthenticated.
+4. **Certificate management complexity** â€” Local CA or self-signed with TOFU requires manual steps. Automated certificate management is future work.
+5. **No hardware attestation** â€” Worker identity based on certificate possession, not TPM/secure enclave.
+6. **Audit log integrity** â€” Append-only file in same trust domain as coordinator. External log shipping for tamper evidence is future work.
 
 ---
 
 ## References
 
-- [NIST SP 800-53](https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final) — Security controls
-- [OWASP Top 10](https://owasp.org/www-project-top-ten/) — Web application risks
-- [STRIDE](https://docs.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats) — Threat modeling methodology
-- [Go TLS Best Practices](https://go.dev/doc/security) — crypto/tls configuration
+- [NIST SP 800-53](https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final) â€” Security controls
+- [OWASP Top 10](https://owasp.org/www-project-top-ten/) â€” Web application risks
+- [STRIDE](https://docs.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats) â€” Threat modeling methodology
+- [Go TLS Best Practices](https://go.dev/doc/security) â€” crypto/tls configuration

@@ -1,11 +1,11 @@
-package benchmarks
+﻿package benchmarks
 
 import (
 	"context"
 	"testing"
 	"time"
 
-	"github.com/nexus/internal/compute/pi"
+	"github.com/VivekRay19/NEURON/internal/compute/pi"
 )
 
 // BenchmarkMonteCarloPiComputation measures the Pi computation performance
@@ -88,3 +88,4 @@ func BenchmarkPiEstimateCalculation(b *testing.B) {
 		_ = pi.PiError(3.141592653)
 	}
 }
+

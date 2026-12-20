@@ -1,12 +1,12 @@
-package desktop
+﻿package desktop
 
 import (
 	"math"
 	"path/filepath"
 	"testing"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/storage"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -96,3 +96,4 @@ func TestDistributionServiceLifecycleAndPersistence(t *testing.T) {
 	require.NotNil(t, policies)
 	assert.Empty(t, policies)
 }
+

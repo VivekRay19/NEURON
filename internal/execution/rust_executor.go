@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// ProtocolVersion is the version of the NEXUS local runtime protocol.
+// ProtocolVersion is the version of the NEURON local runtime protocol.
 // This must match the protocol version implemented by the Rust runtime.
 const ProtocolVersion = 1
 
@@ -112,14 +112,19 @@ func (e *RustExecutor) SupportedTaskTypes() []string {
 // It checks environment variable, common locations, and PATH.
 func FindRustExecutable() (string, error) {
 	// Check environment variable override
-	if envPath := os.Getenv("NEXUS_RUST_RUNTIME"); envPath != "" {
+	envPath := os.Getenv("NEURON_RUST_RUNTIME")
+	if envPath == "" {
+		// Backward-compatible fallback
+		envPath = os.Getenv("NEXUS_RUST_RUNTIME")
+	}
+	if envPath != "" {
 		if _, err := os.Stat(envPath); err == nil {
 			return envPath, nil
 		}
 	}
 
 	// Determine executable name based on OS
-	exeName := "nexus-rust-runtime"
+	exeName := "neuron-rust-runtime"
 	if runtime.GOOS == "windows" {
 		exeName += ".exe"
 	}

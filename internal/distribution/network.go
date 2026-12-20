@@ -1,11 +1,11 @@
-package distribution
+﻿package distribution
 
 import (
 	"math"
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
 )
 
 // NetworkMeasurement represents a single network measurement for a worker.
@@ -358,3 +358,4 @@ func (nm *NetworkMonitorImpl) CompareWorkers(workerA, workerB string, dataSizeBy
 	}
 	return workerB
 }
+

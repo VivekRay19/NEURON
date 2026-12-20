@@ -1,4 +1,4 @@
-# NEXUS Troubleshooting Guide
+﻿# NEURON Troubleshooting Guide
 
 ## Quick Diagnosis
 
@@ -29,7 +29,7 @@ taskkill /PID <pid> /F
 ```powershell
 # Ensure no other coordinator using same DB
 # Check for stale .db-wal, .db-shm files
-del data\nexus.db-wal, data\nexus.db-shm
+del data\neuron.db-wal, data\neuron.db-shm
 ```
 
 **TLS certificate errors:**
@@ -59,10 +59,10 @@ curl http://coord:8080/api/workers | jq '.[] | select(.status=="ONLINE")'
 **Corrupted SQLite:**
 ```powershell
 # Backup first!
-copy data\nexus.db data\nexus.db.backup
+copy data\neuron.db data\neuron.db.backup
 # Try repair
-sqlite3 data\nexus.db ".recover" | sqlite3 data\nexus.db.repaired
-move data\nexus.db.repaired data\nexus.db
+sqlite3 data\neuron.db ".recover" | sqlite3 data\neuron.db.repaired
+move data\neuron.db.repaired data\neuron.db
 ```
 
 ---
@@ -77,23 +77,23 @@ move data\nexus.db.repaired data\nexus.db
 Test-NetConnection -ComputerName 192.168.1.10 -Port 50051
 
 # Check firewall
-Get-NetFirewallRule -DisplayName "*nexus*" | ft Name, Enabled, Action
+Get-NetFirewallRule -DisplayName "*neuron*" | ft Name, Enabled, Action
 ```
 
 **TLS Errors:**
 ```
 x509: certificate signed by unknown authority
-→ Worker missing CA cert (--tls-ca-file)
+â†’ Worker missing CA cert (--tls-ca-file)
 x509: certificate has expired or is not yet valid
-→ Cert expired or clock skew (check system time)
+â†’ Cert expired or clock skew (check system time)
 x509: cannot validate certificate for <IP>
-→ Cert SAN doesn't match coordinator address
+â†’ Cert SAN doesn't match coordinator address
 ```
 
 **Authentication:**
 ```
 rpc error: code = Unauthenticated desc = invalid authentication token
-→ NEXUS_AUTH_TOKEN mismatch between worker and coordinator
+â†’ neuron_AUTH_TOKEN mismatch between worker and coordinator
 ```
 
 ### Worker Won't Register
@@ -101,12 +101,12 @@ rpc error: code = Unauthenticated desc = invalid authentication token
 **Duplicate ID:**
 ```
 rpc error: code = AlreadyExists desc = worker worker-1 already registered
-→ Use unique --id per worker
+â†’ Use unique --id per worker
 ```
 
 **Capacity issues:**
 ```
-→ Check --slots matches coordinator's MaxConcurrentTasks expectation
+â†’ Check --slots matches coordinator's MaxConcurrentTasks expectation
 ```
 
 ### Tasks Not Executing
@@ -138,8 +138,8 @@ curl http://coord:8080/api/jobs/<job_id> | jq '.job_type'
 **WebSocket disconnected:**
 ```
 WebSocket connection to 'ws://...' failed:
-→ Check origin header (must be same-origin or localhost)
-→ Check coordinator logs for "WebSocket upgrade failed"
+â†’ Check origin header (must be same-origin or localhost)
+â†’ Check coordinator logs for "WebSocket upgrade failed"
 ```
 
 ### Authentication Problems
@@ -147,10 +147,10 @@ WebSocket connection to 'ws://...' failed:
 **Login fails:**
 ```powershell
 # Check if admin user exists
-.\bin\nexusctl auth list-users
+.\bin\neuronctl auth list-users
 
 # Reset admin password
-.\bin\nexusctl auth reset-password --username admin --new-password "NewPass123"
+.\bin\neuronctl auth reset-password --username admin --new-password "NewPass123"
 ```
 
 **Session expires quickly:**
@@ -160,8 +160,8 @@ WebSocket connection to 'ws://...' failed:
 **CSRF errors:**
 ```
 CSRF validation failed
-→ Include X-CSRF-Token header from login response
-→ Or form field csrf_token
+â†’ Include X-CSRF-Token header from login response
+â†’ Or form field csrf_token
 ```
 
 ### Missing Data
@@ -203,17 +203,17 @@ curl http://coord:8080/api/task-types
 **Lease expiration:**
 ```
 Task lease expired before completion
-→ Increase --lease-duration
-→ Enable checkpointing for long tasks
+â†’ Increase --lease-duration
+â†’ Enable checkpointing for long tasks
 ```
 
 ### Jobs FAILED
 
 **Common errors:**
-- `Unsupported task type` → Worker missing handler
-- `Lease mismatch` → Worker submitted result for wrong/old lease
-- `Checkpoint sequence not increasing` → Worker bug in checkpointing
-- `Task payload too large` → Exceeds 32MB limit
+- `Unsupported task type` â†’ Worker missing handler
+- `Lease mismatch` â†’ Worker submitted result for wrong/old lease
+- `Checkpoint sequence not increasing` â†’ Worker bug in checkpointing
+- `Task payload too large` â†’ Exceeds 32MB limit
 
 ---
 
@@ -250,13 +250,13 @@ openssl verify -CAfile ./certs/ca.crt ./certs/worker-1.crt
 
 **Pairing code expired:**
 - Codes expire in 10 minutes by default
-- Generate new code: `.\bin\nexusctl enrollment create --worker-id X`
+- Generate new code: `.\bin\neuronctl enrollment create --worker-id X`
 
 **Pairing code already used:**
 - Codes are single-use; generate new one
 
 **Enrollment rejected:**
-- Admin must approve in dashboard Security → Workers
+- Admin must approve in dashboard Security â†’ Workers
 - Check coordinator logs for "Enrollment authorized"
 
 ---
@@ -294,9 +294,9 @@ openssl verify -CAfile ./certs/ca.crt ./certs/worker-1.crt
 **Admin locked out:**
 ```powershell
 # Direct database fix (coordinator stopped)
-sqlite3 data\nexus.db "UPDATE users SET password_hash='$2a$12$...' WHERE username='admin'"
+sqlite3 data\neuron.db "UPDATE users SET password_hash='$2a$12$...' WHERE username='admin'"
 # Or recreate:
-.\bin\nexusctl auth create-admin --username admin2 --password "NewPass123"
+.\bin\neuronctl auth create-admin --username admin2 --password "NewPass123"
 ```
 
 ### Audit Log Issues
@@ -317,8 +317,8 @@ sqlite3 data\nexus.db "UPDATE users SET password_hash='$2a$12$...' WHERE usernam
 ### Enable Debug Logging
 
 ```powershell
-$env:NEXUS_LOG_LEVEL = "debug"
-.\bin\nexus-coordinator.exe ...
+$env:neuron_LOG_LEVEL = "debug"
+.\bin\neuron-coordinator.exe ...
 ```
 
 ### Key Log Messages
@@ -357,11 +357,11 @@ openssl x509 -in ./certs/coordinator.crt -text -noout | grep -A2 "Subject:"
 
 ## Getting Help
 
-1. **Check logs first** — Most issues leave traces
-2. **Enable debug logging** — Reproduce with `$env:NEXUS_LOG_LEVEL="debug"`
-3. **Check GitHub issues** — Search existing reports
-4. **Minimal reproduction** — Smallest config that reproduces issue
-5. **Include**: OS, Go version, NEXUS version, config, logs, steps to reproduce
+1. **Check logs first** â€” Most issues leave traces
+2. **Enable debug logging** â€” Reproduce with `$env:neuron_LOG_LEVEL="debug"`
+3. **Check GitHub issues** â€” Search existing reports
+4. **Minimal reproduction** â€” Smallest config that reproduces issue
+5. **Include**: OS, Go version, NEURON version, config, logs, steps to reproduce
 
 ---
 

@@ -1,4 +1,4 @@
-package coordinator
+﻿package coordinator
 
 import (
 	"context"
@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/interfaces"
-	"github.com/nexus/internal/security"
+	"github.com/VivekRay19/NEURON/internal/interfaces"
+	"github.com/VivekRay19/NEURON/internal/security"
 	"github.com/rs/zerolog/log"
 )
 
@@ -1032,3 +1032,4 @@ func cloneRebalancePlan(plan *RebalancePlan) *RebalancePlan {
 	clone.SafetyChecks = append([]SafetyCheck(nil), plan.SafetyChecks...)
 	return &clone
 }
+

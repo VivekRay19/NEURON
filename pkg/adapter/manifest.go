@@ -26,7 +26,7 @@ type AdapterManifest struct {
 	// MaxAdapterVersion is the maximum adapter version supported by the workload.
 	MaxAdapterVersion string `json:"max_adapter_version,omitempty"`
 
-	// APIVersion is the NEXUS adapter API version this adapter was built against.
+	// APIVersion is the NEURON adapter API version this adapter was built against.
 	APIVersion int `json:"api_version"`
 
 	// Description provides a human-readable description of the adapter's purpose.
@@ -47,7 +47,7 @@ type AdapterManifest struct {
 	// SupportedWorkloadTypes lists the workload types this adapter can produce.
 	SupportedWorkloadTypes []string `json:"supported_workload_types,omitempty"`
 
-	// RequiredCapabilities lists NEXUS capabilities required by this adapter.
+	// RequiredCapabilities lists NEURON capabilities required by this adapter.
 	RequiredCapabilities []string `json:"required_capabilities,omitempty"`
 
 	// RequiredPermissions lists permissions needed by the adapter.
@@ -96,7 +96,7 @@ func (m *AdapterManifest) Validate() error {
 		return ErrInvalidField("api_version", "must be positive")
 	}
 	if m.APIVersion > AdapterAPIVersion {
-		return ErrInvalidField("api_version", "adapter requires a newer NEXUS adapter API")
+		return ErrInvalidField("api_version", "adapter requires a newer NEURON adapter API")
 	}
 	if !isValidReverseDNS(m.ID) {
 		return ErrInvalidField("id", "must be a valid reverse-DNS identifier")

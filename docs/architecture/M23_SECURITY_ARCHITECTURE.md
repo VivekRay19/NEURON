@@ -1,4 +1,4 @@
-# M23 Security Architecture
+﻿# M23 Security Architecture
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
@@ -8,7 +8,7 @@
 
 ## Overview
 
-NEXUS M23 extends the existing M13 security infrastructure to support polyglot runtime execution. This document describes the security measures applied to each runtime, process isolation strategies, and security policies.
+NEURON M23 extends the existing M13 security infrastructure to support polyglot runtime execution. This document describes the security measures applied to each runtime, process isolation strategies, and security policies.
 
 ---
 
@@ -29,24 +29,24 @@ NEXUS M23 extends the existing M13 security infrastructure to support polyglot r
 Each runtime executes in a separate operating system process:
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    Worker Agent (Go)                     │
-│  ┌─────────────────────────────────────────────────────┐│
-│  │              Executor Registry                       ││
-│  └─────────────────────────────────────────────────────┘│
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│              Process Spawn (exec.CommandContext)         │
-└─────────────────────────────────────────────────────────┘
-           │               │               │
-           ▼               ▼               ▼
-    ┌───────────┐   ┌───────────┐   ┌───────────┐
-    │Go Runtime │   │Python     │   │Rust       │
-    │(in-proc)  │   │Runtime    │   │Runtime    │
-    │           │   │(subproc)  │   │(subproc)  │
-    └───────────┘   └───────────┘   └───────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                    Worker Agent (Go)                     â”‚
+â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”â”‚
+â”‚  â”‚              Executor Registry                       â”‚â”‚
+â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                           â”‚
+                           â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚              Process Spawn (exec.CommandContext)         â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+           â”‚               â”‚               â”‚
+           â–¼               â–¼               â–¼
+    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+    â”‚Go Runtime â”‚   â”‚Python     â”‚   â”‚Rust       â”‚
+    â”‚(in-proc)  â”‚   â”‚Runtime    â”‚   â”‚Runtime    â”‚
+    â”‚           â”‚   â”‚(subproc)  â”‚   â”‚(subproc)  â”‚
+    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### Isolation Guarantees
@@ -197,8 +197,8 @@ LC_CTYPE
 ### Excluded Variables
 
 Sensitive variables are NEVER passed:
-- `NEXUS_AUTH_TOKEN`
-- `NEXUS_CREDENTIAL`
+- `neuron_AUTH_TOKEN`
+- `neuron_CREDENTIAL`
 - `DATABASE_URL`
 - `API_KEY`
 - `SECRET`
@@ -433,3 +433,4 @@ if err.IsSecurityViolation() {
 - M23 Recovery Design: `M23_RECOVERY_DESIGN.md`
 - M23 Execution Contract: `M23_EXECUTION_CONTRACT.md`
 - M13 Security Documentation: `docs/security.md`
+

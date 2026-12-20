@@ -1,4 +1,4 @@
-import { create } from 'zustand'
+﻿import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import * as wails from '../../wailsjs/go/desktop/App'
 import { desktop } from '../../wailsjs/go/models'
@@ -702,7 +702,7 @@ export const useAppStore = create<AppStore>()(
       setDistributionActivity: (activity: DistributionActivityInfo[]) => set({ distributionActivity: activity }),
     }),
     {
-      name: 'nexus-desktop-store',
+      name: 'neuron-desktop-store',
       partialize: (state: AppStore) => ({
         theme: state.theme,
         sidebarCollapsed: state.sidebarCollapsed,

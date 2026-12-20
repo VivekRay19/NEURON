@@ -1,4 +1,4 @@
-package desktop
+﻿package desktop
 
 import (
 	"context"
@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/discovery"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/internal/security"
-	"github.com/nexus/internal/setup"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/VivekRay19/NEURON/internal/setup"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/rs/zerolog/log"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/menu"
@@ -107,7 +107,7 @@ func (a *App) Startup(ctx context.Context) {
 
 // Shutdown gracefully shuts down the application
 func (a *App) Shutdown(ctx context.Context) {
-	log.Info().Msg("Shutting down NEXUS desktop application")
+	log.Info().Msg("Shutting down NEURON desktop application")
 	a.service.Shutdown()
 	a.cancel()
 }
@@ -187,7 +187,7 @@ func (a *App) createMenu() {
 		wailsRuntime.EventsEmit(a.ctx, "menu:check-updates", nil)
 	})
 	helpMenu.AddSeparator()
-	helpMenu.AddText("About NEXUS", nil, func(_ *menu.CallbackData) {
+	helpMenu.AddText("About NEURON", nil, func(_ *menu.CallbackData) {
 		wailsRuntime.EventsEmit(a.ctx, "menu:about", nil)
 	})
 	helpMenu.AddText("Documentation", nil, func(_ *menu.CallbackData) {
@@ -212,7 +212,7 @@ func (a *App) createMenu() {
 func (a *App) setupSingleInstance() {
 	// Create a lock file
 	dataDir := a.service.GetDataDir()
-	lockFile := filepath.Join(dataDir.Value, "nexus.lock")
+	lockFile := filepath.Join(dataDir.Value, "neuron.lock")
 	if _, err := os.Stat(lockFile); err == nil {
 		// Lock file exists, check if process is still running
 		if _, err := os.ReadFile(lockFile); err == nil {
@@ -278,7 +278,7 @@ func (a *App) updateTrayStatus() {
 	// 	}
 	// }
 
-	// tooltip := fmt.Sprintf("NEXUS - Coordinator: %s, Worker: %s", coordinatorState, workerStatus)
+	// tooltip := fmt.Sprintf("NEURON - Coordinator: %s, Worker: %s", coordinatorState, workerStatus)
 	// wailsRuntime.SystemTraySetTooltip(a.ctx, tooltip)
 }
 
@@ -1578,7 +1578,7 @@ func (a *App) ShowNotification(title, message string) {
 	})
 }
 
-// RunDesktop runs the NEXUS desktop application
+// RunDesktop runs the NEURON desktop application
 func RunDesktop(service *Service) error {
 	app := NewApp(service)
 
@@ -1592,7 +1592,7 @@ func RunDesktop(service *Service) error {
 	}
 
 	opts := &options.App{
-		Title:     "NEXUS Desktop",
+		Title:     "NEURON Desktop",
 		Width:     1280,
 		Height:    800,
 		MinWidth:  800,
@@ -1625,3 +1625,4 @@ func (a *App) StartupBindings(ctx context.Context) {
 func (a *App) ShutdownBindings(ctx context.Context) {
 	// Minimal shutdown for binding generation
 }
+

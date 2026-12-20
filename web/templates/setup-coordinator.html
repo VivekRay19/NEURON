@@ -29,7 +29,7 @@
         <h2 class="card-title">Step 1: Environment Check</h2>
       </div>
       <div class="card-body">
-        <p class="text-slate-600 mb-6">Verifying your system meets the requirements to run the NEXUS Coordinator.</p>
+        <p class="text-slate-600 mb-6">Verifying your system meets the requirements to run the NEURON Coordinator.</p>
         
         <div class="space-y-3" id="env-checks">
           <template x-for="check in envChecks" :key="check.id">
@@ -239,7 +239,7 @@
           <div class="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
             <p class="font-medium text-amber-800 mb-2">Next Steps</p>
             <ol class="text-sm text-amber-700 space-y-1 list-decimal list-inside">
-              <li>Open NEXUS on another laptop and choose "Join Existing Cluster"</li>
+              <li>Open NEURON on another laptop and choose "Join Existing Cluster"</li>
               <li>Enter the coordinator address: <code class="font-mono" x-text="`${detectedIP}:${grpcPort}`"></code></li>
               <li>Use the authentication token shown above</li>
             </ol>

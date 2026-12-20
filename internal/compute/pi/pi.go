@@ -1,4 +1,4 @@
-package pi
+﻿package pi
 
 import (
 	"context"
@@ -6,8 +6,8 @@ import (
 	"math"
 	"math/rand/v2"
 
-	v1 "github.com/nexus/api/nexus/v1"
-	"github.com/nexus/internal/compute"
+	v1 "github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/compute"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/protobuf/proto"
 )
@@ -170,3 +170,5 @@ func EstimatePi(totalInside, totalSamples int64) float64 {
 func PiError(estimate float64) float64 {
 	return math.Abs(estimate - math.Pi)
 }
+
+

@@ -1,4 +1,4 @@
-package discovery
+﻿package discovery
 
 import (
 	"context"
@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexus/internal/coordinator"
-	"github.com/nexus/internal/process"
-	"github.com/nexus/pkg/adapter"
+	"github.com/VivekRay19/NEURON/internal/coordinator"
+	"github.com/VivekRay19/NEURON/internal/process"
+	"github.com/VivekRay19/NEURON/pkg/adapter"
 	"github.com/rs/zerolog/log"
 )
 
@@ -411,3 +411,4 @@ func (ds *AppDiscoveryService) GetApplicationDetail(exePath string) map[string]a
 
 	return detail
 }
+

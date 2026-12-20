@@ -1,4 +1,4 @@
-# M23 Recovery Design
+﻿# M23 Recovery Design
 
 **Date**: December 20, 2026  
 **Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution  
@@ -8,7 +8,7 @@
 
 ## Overview
 
-NEXUS M23 builds a recovery foundation on top of existing lease-based task management, worker heartbeat monitoring, and task retry mechanisms. This document describes the error classification system, recovery levels, and retry safety mechanisms.
+NEURON M23 builds a recovery foundation on top of existing lease-based task management, worker heartbeat monitoring, and task retry mechanisms. This document describes the error classification system, recovery levels, and retry safety mechanisms.
 
 ---
 
@@ -282,34 +282,34 @@ Security violations must NEVER bypass:
 
 ```
 Task Failure Occurs
-        │
-        ▼
+        â”‚
+        â–¼
 Classify Error
-        │
-        ▼
-┌───────────────────┐
-│ Security Violation?│
-└─────────┬─────────┘
-          │
-    Yes ──┴── No
-     │         │
-     ▼         ▼
-┌────────┐  ┌───────────────────┐
-│Fail    │  │ Retry Eligible?   │
-│Closed  │  └─────────┬─────────┘
-└────────┘            │
-                Yes ──┴── No
-                 │         │
-                 ▼         ▼
-        ┌────────────┐  ┌───────────────────┐
-        │Recovery    │  │ Determine Recovery │
-        │Level 1-4   │  │ Level              │
-        └────────────┘  └───────────────────┘
-                 │                │
-                 ▼                ▼
-        ┌────────────┐  ┌───────────────────┐
-        │Retry/Failover│ │Safe Failure (L5)  │
-        └────────────┘  └───────────────────┘
+        â”‚
+        â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ Security Violation?â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+          â”‚
+    Yes â”€â”€â”´â”€â”€ No
+     â”‚         â”‚
+     â–¼         â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚Fail    â”‚  â”‚ Retry Eligible?   â”‚
+â”‚Closed  â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”˜            â”‚
+                Yes â”€â”€â”´â”€â”€ No
+                 â”‚         â”‚
+                 â–¼         â–¼
+        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+        â”‚Recovery    â”‚  â”‚ Determine Recovery â”‚
+        â”‚Level 1-4   â”‚  â”‚ Level              â”‚
+        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                 â”‚                â”‚
+                 â–¼                â–¼
+        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+        â”‚Retry/Failoverâ”‚ â”‚Safe Failure (L5)  â”‚
+        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ---
@@ -344,3 +344,4 @@ Classify Error
 - M23 Execution Contract: `M23_EXECUTION_CONTRACT.md`
 - M23 Security Architecture: `M23_SECURITY_ARCHITECTURE.md`
 - M23 Acceptance Criteria: `M23_ACCEPTANCE_CRITERIA.md`
+

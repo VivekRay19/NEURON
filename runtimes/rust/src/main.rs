@@ -1,6 +1,6 @@
-//! NEXUS Rust Execution Runtime
+//! NEURON Rust Execution Runtime
 //!
-//! This is the foundational Rust runtime for the NEXUS polyglot execution
+//! This is the foundational Rust runtime for the NEURON polyglot execution
 //! architecture (M23). It implements a bounded JSON-lines request/response
 //! protocol over stdin/stdout.
 //!
@@ -41,7 +41,7 @@
 //! - No arbitrary code execution, no shell interpolation, no file access.
 //! - Input values are validated before computation.
 //! - Large models/media are NEVER transferred through this protocol;
-//!   use the existing NEXUS asset storage instead.
+//!   use the existing NEURON asset storage instead.
 //! - Input size is bounded to prevent resource exhaustion.
 
 use serde::{Deserialize, Serialize};
@@ -55,7 +55,7 @@ const MAX_INPUT_VALUES: usize = 1_000_000; // 1M values max per request
 const MAX_REQUEST_BYTES: usize = 10 * 1024 * 1024; // 10 MB max request line
 const MAX_RESPONSE_BYTES: usize = 10 * 1024 * 1024; // 10 MB max response line
 
-/// A request from the NEXUS worker.
+/// A request from the NEURON worker.
 #[derive(Debug, Deserialize)]
 struct RuntimeRequest {
     #[serde(rename = "protocol_version")]
@@ -68,7 +68,7 @@ struct RuntimeRequest {
     payload: serde_json::Value,
 }
 
-/// A response to the NEXUS worker.
+/// A response to the NEURON worker.
 #[derive(Debug, Serialize)]
 struct RuntimeResponse {
     #[serde(rename = "protocol_version")]
@@ -309,7 +309,7 @@ fn main() {
 
     // Version mode
     if args.len() > 1 && args[1] == "--version" {
-        println!("nexus-rust-runtime {}", RUNTIME_VERSION);
+        println!("neuron-rust-runtime {}", RUNTIME_VERSION);
         process::exit(0);
     }
 

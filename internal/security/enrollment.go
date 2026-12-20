@@ -125,8 +125,8 @@ func (em *EnrollmentManager) generateOrLoadCA() error {
 	template := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		Subject: pkix.Name{
-			Organization: []string{"NEXUS Cluster"},
-			CommonName:   "NEXUS Local CA",
+			Organization: []string{"NEURON Cluster"},
+			CommonName:   "NEURON Local CA",
 		},
 		NotBefore:             time.Now(),
 		NotAfter:              time.Now().Add(10 * 365 * 24 * time.Hour), // 10 years
@@ -365,7 +365,7 @@ func (em *EnrollmentManager) IssueWorkerCertificate(pairingCode string) (*Worker
 	template := &x509.Certificate{
 		SerialNumber: serial,
 		Subject: pkix.Name{
-			Organization:       []string{"NEXUS Cluster"},
+			Organization:       []string{"NEURON Cluster"},
 			OrganizationalUnit: []string{fmt.Sprintf("cluster:%s", record.ClusterID), fmt.Sprintf("worker:%s", record.WorkerID)},
 			CommonName:         record.WorkerID,
 		},

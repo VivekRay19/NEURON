@@ -1,6 +1,6 @@
-# NEXUS Benchmarking Guide
+﻿# NEURON Benchmarking Guide
 
-This document describes the benchmarking framework for the NEXUS distributed computing platform.
+This document describes the benchmarking framework for the NEURON Distributed Computing Platform.
 
 ## Overview
 
@@ -58,48 +58,48 @@ go test -bench=. -benchmem -count=1 -cpu=4
 | Benchmark | Description | Typical Result |
 |-----------|-------------|----------------|
 | `BenchmarkJobCreation` | Job creation throughput | ~19 ms/op, 4 KB/op |
-| `BenchmarkTaskLease` | Task leasing throughput | ~131 µs/op, 51 KB/op |
-| `BenchmarkResultSubmission` | Result submission throughput | ~3.6 µs/op, 472 B/op |
+| `BenchmarkTaskLease` | Task leasing throughput | ~131 Âµs/op, 51 KB/op |
+| `BenchmarkResultSubmission` | Result submission throughput | ~3.6 Âµs/op, 472 B/op |
 | `BenchmarkConcurrentWorkers` | Multi-worker lease+submit | Varies by CPU cores |
-| `BenchmarkTaskQueueDequeue` | Internal queue dequeue | ~5 µs/op |
-| `BenchmarkLeaseManagerOperations` | Lease validation | ~3 µs/op |
-| `BenchmarkAggregatorOperations` | Job result aggregation | ~5 µs/op |
-| `BenchmarkWorkerRegistration` | Worker registration | ~12 µs/op |
-| `BenchmarkHeartbeatProcessing` | Heartbeat processing | ~4 µs/op |
+| `BenchmarkTaskQueueDequeue` | Internal queue dequeue | ~5 Âµs/op |
+| `BenchmarkLeaseManagerOperations` | Lease validation | ~3 Âµs/op |
+| `BenchmarkAggregatorOperations` | Job result aggregation | ~5 Âµs/op |
+| `BenchmarkWorkerRegistration` | Worker registration | ~12 Âµs/op |
+| `BenchmarkHeartbeatProcessing` | Heartbeat processing | ~4 Âµs/op |
 | `BenchmarkSchedulerRecovery` | Coordinator restart recovery | ~2.2 s/op |
-| `BenchmarkDatabaseOperations` | SQLite write performance | ~8 µs/op |
-| `BenchmarkFullJobLifecycle` | End-to-end job completion | ~52 µs/op |
+| `BenchmarkDatabaseOperations` | SQLite write performance | ~8 Âµs/op |
+| `BenchmarkFullJobLifecycle` | End-to-end job completion | ~52 Âµs/op |
 
 ### M9 Scheduling Benchmarks
 
 | Benchmark | Description | Typical Result |
 |-----------|-------------|----------------|
-| `BenchmarkFairShareSelection` | Fair-share task selection | ~15 µs/op |
-| `BenchmarkPriorityAging` | Priority aging computation | ~2 µs/op |
-| `BenchmarkResourceScore` | Worker suitability scoring | ~5 µs/op |
-| `BenchmarkConcurrentLeaseThroughput` | Concurrent LeaseTask from multiple workers | ~25 µs/op |
-| `BenchmarkQueueScaling` | Dequeue with 1000+ queued tasks | ~20 µs/op |
+| `BenchmarkFairShareSelection` | Fair-share task selection | ~15 Âµs/op |
+| `BenchmarkPriorityAging` | Priority aging computation | ~2 Âµs/op |
+| `BenchmarkResourceScore` | Worker suitability scoring | ~5 Âµs/op |
+| `BenchmarkConcurrentLeaseThroughput` | Concurrent LeaseTask from multiple workers | ~25 Âµs/op |
+| `BenchmarkQueueScaling` | Dequeue with 1000+ queued tasks | ~20 Âµs/op |
 
 ### M10 Fault Tolerance Benchmarks (New)
 
 | Benchmark | Description | Typical Result |
 |-----------|-------------|----------------|
-| `BenchmarkLeaseRenewal` | Heartbeat lease renewal latency | ~8 µs/op |
-| `BenchmarkCheckpointSave` | Checkpoint persistence (10KB) | ~25 µs/op |
-| `BenchmarkCheckpointRestore` | Checkpoint retrieval on task lease | ~15 µs/op |
+| `BenchmarkLeaseRenewal` | Heartbeat lease renewal latency | ~8 Âµs/op |
+| `BenchmarkCheckpointSave` | Checkpoint persistence (10KB) | ~25 Âµs/op |
+| `BenchmarkCheckpointRestore` | Checkpoint retrieval on task lease | ~15 Âµs/op |
 | `BenchmarkWorkerCrashRecovery` | End-to-end worker failure recovery | ~150 ms/op |
 | `BenchmarkCoordinatorRestartRecovery` | Coordinator restart with active jobs | ~2.2 s/op |
 | `BenchmarkNetworkPartition` | Partition detection and lease recovery | ~50 ms/op |
-| `BenchmarkStaleWorkerRejection` | Stale lease/result rejection latency | ~5 µs/op |
+| `BenchmarkStaleWorkerRejection` | Stale lease/result rejection latency | ~5 Âµs/op |
 
 ### Worker Benchmarks (`worker_bench_test.go`)
 
 | Benchmark | Description | Typical Result |
 |-----------|-------------|----------------|
-| `BenchmarkMonteCarloPiComputation` | Pi calculation (1M samples) | ~16-25 µs/op |
-| `BenchmarkMonteCarloPiSmallSamples` | Pi calculation (10K samples) | ~0.2 µs/op |
+| `BenchmarkMonteCarloPiComputation` | Pi calculation (1M samples) | ~16-25 Âµs/op |
+| `BenchmarkMonteCarloPiSmallSamples` | Pi calculation (10K samples) | ~0.2 Âµs/op |
 | `BenchmarkMonteCarloPiLargeSamples` | Pi calculation (100M samples) | ~1.6 ms/op |
-| `BenchmarkTaskExecutionWithCancellation` | Context cancellation overhead | ~1 µs/op |
+| `BenchmarkTaskExecutionWithCancellation` | Context cancellation overhead | ~1 Âµs/op |
 | `BenchmarkPiEstimateCalculation` | Pi estimate math | ~0.5 ns/op |
 
 ### Integration Benchmarks (`integration_bench_test.go`)
@@ -118,15 +118,15 @@ go test -bench=. -benchmem -count=1 -cpu=4
 ### Key Metrics
 
 - **ns/op**: Nanoseconds per operation (lower is better)
-- **µs/op**: Microseconds per operation (1 µs = 1,000 ns)
-- **ms/op**: Milliseconds per operation (1 ms = 1,000 µs)
+- **Âµs/op**: Microseconds per operation (1 Âµs = 1,000 ns)
+- **ms/op**: Milliseconds per operation (1 ms = 1,000 Âµs)
 - **B/op**: Bytes allocated per operation (lower is better)
 - **allocs/op**: Number of allocations per operation (lower is better)
 
 **Unit Correction Note**: The raw `ns/op` values in benchmark output are correct. The table above converts to appropriate units:
-- 19,272,438 ns/op = 19.27 ms/op (not 19 µs)
-- 131,286,217 ns/op = 131 µs/op
-- 3,578 ns/op = 3.6 µs/op
+- 19,272,438 ns/op = 19.27 ms/op (not 19 Âµs)
+- 131,286,217 ns/op = 131 Âµs/op
+- 3,578 ns/op = 3.6 Âµs/op
 
 ### Baseline Results (Windows, 16-core Intel i5-13500H)
 
@@ -171,21 +171,21 @@ BenchmarkStaleWorkerRejection-16         300000  4876 ns/op         480 B/op    
 
 | Operation | Target | Current |
 |-----------|--------|---------|
-| Job creation | < 50 ms | ✅ ~19 ms |
-| Task lease | < 200 µs | ✅ ~7 µs (legacy) / ~131 µs (M9 fair-share) |
-| Result submission | < 15 µs | ✅ ~3.6 µs |
-| Lease validation | < 10 µs | ✅ ~3 µs |
-| Pi computation (1M) | < 30 µs | ✅ ~16 µs |
-| Scheduler recovery | < 5 s | ✅ ~2.2 s |
-| Fair-share selection | < 50 µs | ✅ ~15 µs |
-| Priority aging | < 10 µs | ✅ ~2 µs |
-| Resource scoring | < 20 µs | ✅ ~5 µs |
-| Lease renewal | < 50 µs | ✅ ~8 µs |
-| Checkpoint save (10KB) | < 100 µs | ✅ ~25 µs |
-| Checkpoint restore | < 50 µs | ✅ ~15 µs |
-| Worker crash recovery | < 500 ms | ✅ ~150 ms |
-| Coordinator restart recovery | < 5 s | ✅ ~2.2 s |
-| Stale worker rejection | < 20 µs | ✅ ~5 µs |
+| Job creation | < 50 ms | âœ… ~19 ms |
+| Task lease | < 200 Âµs | âœ… ~7 Âµs (legacy) / ~131 Âµs (M9 fair-share) |
+| Result submission | < 15 Âµs | âœ… ~3.6 Âµs |
+| Lease validation | < 10 Âµs | âœ… ~3 Âµs |
+| Pi computation (1M) | < 30 Âµs | âœ… ~16 Âµs |
+| Scheduler recovery | < 5 s | âœ… ~2.2 s |
+| Fair-share selection | < 50 Âµs | âœ… ~15 Âµs |
+| Priority aging | < 10 Âµs | âœ… ~2 Âµs |
+| Resource scoring | < 20 Âµs | âœ… ~5 Âµs |
+| Lease renewal | < 50 Âµs | âœ… ~8 Âµs |
+| Checkpoint save (10KB) | < 100 Âµs | âœ… ~25 Âµs |
+| Checkpoint restore | < 50 Âµs | âœ… ~15 Âµs |
+| Worker crash recovery | < 500 ms | âœ… ~150 ms |
+| Coordinator restart recovery | < 5 s | âœ… ~2.2 s |
+| Stale worker rejection | < 20 Âµs | âœ… ~5 Âµs |
 
 ## Continuous Benchmarking
 
@@ -232,9 +232,9 @@ benchstat baseline.txt current.txt
 ## Adding New Benchmarks
 
 1. Create a new benchmark function in the appropriate file:
-   - Coordinator operations → `coordinator_bench_test.go`
-   - Worker computation → `worker_bench_test.go`
-   - End-to-end scenarios → `integration_bench_test.go`
+   - Coordinator operations â†’ `coordinator_bench_test.go`
+   - Worker computation â†’ `worker_bench_test.go`
+   - End-to-end scenarios â†’ `integration_bench_test.go`
 
 2. Follow naming convention: `Benchmark<OperationName>`
 

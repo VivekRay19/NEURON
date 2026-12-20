@@ -1,22 +1,22 @@
-# Application Adapter Architecture
+﻿# Application Adapter Architecture
 
 ## Overview
 
-This document describes the architecture for integrating applications with NEXUS through adapters. The adapter system bridges the gap between discovered applications and the NEXUS distributed computing platform.
+This document describes the architecture for integrating applications with NEURON through adapters. The adapter system bridges the gap between discovered applications and the NEURON Distributed Computing Platform.
 
 ## Adapter Integration Flow
 
 ```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│  Discovered     │────▶│  Adapter        │────▶│  Workload       │
-│  Application    │     │  Matcher        │     │  Intelligence   │
-└─────────────────┘     └────────┬────────┘     └────────┬────────┘
-                                 │                       │
-                                 ▼                       ▼
-                        ┌─────────────────┐     ┌─────────────────┐
-                        │  Adapter        │     │  Offloading     │
-                        │  Registry       │     │  Decision       │
-                        └─────────────────┘     └─────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚  Discovered     â”‚â”€â”€â”€â”€â–¶â”‚  Adapter        â”‚â”€â”€â”€â”€â–¶â”‚  Workload       â”‚
+â”‚  Application    â”‚     â”‚  Matcher        â”‚     â”‚  Intelligence   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜     â””â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”˜     â””â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                                 â”‚                       â”‚
+                                 â–¼                       â–¼
+                        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+                        â”‚  Adapter        â”‚     â”‚  Offloading     â”‚
+                        â”‚  Registry       â”‚     â”‚  Decision       â”‚
+                        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜     â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ## Adapter Manifest Extensions
@@ -25,11 +25,11 @@ For application discovery integration, adapters declare supported applications i
 
 ```json
 {
-  "id": "com.nexus.adapters.blender",
+  "id": "com.neuron.adapters.blender",
   "name": "Blender Render Farm",
   "version": "2.1.0",
   "description": "Distributed Blender rendering via tile-based parallelization",
-  "publisher": "NEXUS Team",
+  "publisher": "NEURON Team",
   "supported_workload_types": ["3d_rendering"],
   "supported_applications": [
     {
@@ -192,7 +192,7 @@ From the Applications page, users can:
 
 | Level | Description | Offloading Allowed |
 |-------|-------------|-------------------|
-| System | Built-in, NEXUS-maintained | Yes, automatic |
+| System | Built-in, neuron-maintained | Yes, automatic |
 | Trusted | User/admin approved | Yes, automatic |
 | Untrusted | Not yet approved | No, requires approval |
 

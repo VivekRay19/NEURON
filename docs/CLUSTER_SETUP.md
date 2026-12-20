@@ -1,8 +1,8 @@
-# NEXUS Cluster Setup Guide
+﻿# NEURON Cluster Setup Guide
 
 ## Overview
 
-This guide covers setting up a NEXUS cluster with varying levels of security, from development mode to production-ready TLS/mTLS deployments.
+This guide covers setting up a NEURON Cluster with varying levels of security, from development mode to production-ready TLS/mTLS deployments.
 
 ## Prerequisites
 
@@ -14,14 +14,14 @@ This guide covers setting up a NEXUS cluster with varying levels of security, fr
 ## Build
 
 ```powershell
-cd D:\Projects\nexus
+cd D:\Projects\neuron
 .\scripts\build.ps1
 ```
 
 Outputs in `bin/`:
-- `nexus-coordinator.exe`
-- `nexus-worker.exe`
-- `nexusctl.exe` (CLI tool)
+- `neuron-coordinator.exe`
+- `neuron-worker.exe`
+- `neuronctl.exe` (CLI tool)
 
 ---
 
@@ -31,21 +31,21 @@ Outputs in `bin/`:
 
 ```powershell
 # Terminal 1: Coordinator
-$env:NEXUS_AUTH_TOKEN = "dev-token"
-.\bin\nexus-coordinator.exe `
+$env:neuron_AUTH_TOKEN = "dev-token"
+.\bin\neuron-coordinator.exe `
   --grpc-listen=127.0.0.1:50051 `
   --http-listen=127.0.0.1:18080 `
   --database-path=./data/dev.db `
-  --auth-token=$env:NEXUS_AUTH_TOKEN
+  --auth-token=$env:neuron_AUTH_TOKEN
 
 # Terminal 2: Worker 1
-.\bin\nexus-worker.exe `
+.\bin\neuron-worker.exe `
   --coordinator=127.0.0.1:50051 `
   --auth-token=dev-token `
   --id=worker-1 --slots=2
 
 # Terminal 3: Worker 2
-.\bin\nexus-worker.exe `
+.\bin\neuron-worker.exe `
   --coordinator=127.0.0.1:50051 `
   --auth-token=dev-token `
   --id=worker-2 --slots=2
@@ -62,12 +62,12 @@ $env:NEXUS_AUTH_TOKEN = "dev-token"
 ### Coordinator (Laptop 1)
 
 ```powershell
-$env:NEXUS_AUTH_TOKEN = "shared-lan-token"
-.\bin\nexus-coordinator.exe `
+$env:neuron_AUTH_TOKEN = "shared-lan-token"
+.\bin\neuron-coordinator.exe `
   --grpc-listen=0.0.0.0:50051 `
   --http-listen=127.0.0.1:8080 `
   --database-path=./data/lan.db `
-  --auth-token=$env:NEXUS_AUTH_TOKEN
+  --auth-token=$env:neuron_AUTH_TOKEN
 ```
 
 **Firewall:** Allow port 50051 (Private profile, LocalSubnet)
@@ -76,10 +76,10 @@ $env:NEXUS_AUTH_TOKEN = "shared-lan-token"
 
 ```powershell
 # Worker 1
-$env:NEXUS_AUTH_TOKEN = "shared-lan-token"
-.\bin\nexus-worker.exe `
+$env:neuron_AUTH_TOKEN = "shared-lan-token"
+.\bin\neuron-worker.exe `
   --coordinator=192.168.1.10:50051 `
-  --auth-token=$env:NEXUS_AUTH_TOKEN `
+  --auth-token=$env:neuron_AUTH_TOKEN `
   --id=worker-1 --slots=2
 ```
 
@@ -111,12 +111,12 @@ $env:NEXUS_AUTH_TOKEN = "shared-lan-token"
 ### 2. Start Coordinator with TLS
 
 ```powershell
-$env:NEXUS_AUTH_TOKEN = "strong-production-token"
-.\bin\nexus-coordinator.exe `
+$env:neuron_AUTH_TOKEN = "strong-production-token"
+.\bin\neuron-coordinator.exe `
   --grpc-listen=0.0.0.0:50051 `
   --http-listen=0.0.0.0:8080 `
   --database-path=./data/prod.db `
-  --auth-token=$env:NEXUS_AUTH_TOKEN `
+  --auth-token=$env:neuron_AUTH_TOKEN `
   --tls-enabled=true `
   --tls-cert-file=./certs/coordinator.crt `
   --tls-key-file=./certs/coordinator.key `
@@ -133,7 +133,7 @@ For each worker, administrator creates a pairing code:
 
 ```powershell
 # Via CLI (requires admin session)
-.\bin\nexusctl enrollment create --worker-id worker-1 --cluster my-cluster --ttl 10m
+.\bin\neuronctl enrollment create --worker-id worker-1 --cluster my-cluster --ttl 10m
 
 # Output: pairing code (e.g., "A1B2-C3D4-E5F6")
 ```
@@ -142,17 +142,17 @@ Worker uses pairing code to enroll and receive certificate:
 
 ```powershell
 # On worker machine
-$env:NEXUS_AUTH_TOKEN = "shared-enrollment-token"
-.\bin\nexus-worker.exe `
+$env:neuron_AUTH_TOKEN = "shared-enrollment-token"
+.\bin\neuron-worker.exe `
   --coordinator=192.168.1.10:50051 `
-  --auth-token=$env:NEXUS_AUTH_TOKEN `
+  --auth-token=$env:neuron_AUTH_TOKEN `
   --id=worker-1 --slots=2 `
   --pairing-code=A1B2-C3D4-E5F6 `
   --tls-ca-file=./certs/ca.crt
 
 # Worker enrolls, receives certificate, saves to certs/worker-1.crt/key
 # Subsequent starts use saved certificates:
-.\bin\nexus-worker.exe `
+.\bin\neuron-worker.exe `
   --coordinator=192.168.1.10:50051 `
   --auth-token=test-token `
   --id=worker-1 --slots=2 `
@@ -165,7 +165,7 @@ $env:NEXUS_AUTH_TOKEN = "shared-enrollment-token"
 
 ```powershell
 # Create admin user (first run only)
-.\bin\nexusctl auth create-admin --username admin --password "SecurePass123"
+.\bin\neuronctl auth create-admin --username admin --password "SecurePass123"
 
 # Login
 $login = Invoke-RestMethod -Uri "https://192.168.1.10:8080/api/auth/login" -Method POST `
@@ -176,7 +176,7 @@ $login = Invoke-RestMethod -Uri "https://192.168.1.10:8080/api/auth/login" -Meth
 $sessionCookie = $login.session_id
 
 # Use in subsequent requests
-$headers = @{ Cookie = "nexus_session=$sessionCookie" }
+$headers = @{ Cookie = "neuron_session=$sessionCookie" }
 Invoke-RestMethod -Uri "https://192.168.1.10:8080/api/cluster" -Headers $headers
 ```
 
@@ -188,21 +188,21 @@ Invoke-RestMethod -Uri "https://192.168.1.10:8080/api/cluster" -Headers $headers
 
 ```
 certs/
-├── ca.crt, ca.key              # Cluster CA (keep secure!)
-├── coordinator.crt, .key       # Coordinator server cert
-├── worker-1.crt, .key          # Worker 1 cert
-├── worker-2.crt, .key
-└── ...
+â”œâ”€â”€ ca.crt, ca.key              # Cluster CA (keep secure!)
+â”œâ”€â”€ coordinator.crt, .key       # Coordinator server cert
+â”œâ”€â”€ worker-1.crt, .key          # Worker 1 cert
+â”œâ”€â”€ worker-2.crt, .key
+â””â”€â”€ ...
 ```
 
 ### Certificate Rotation
 
 ```powershell
 # Rotate worker certificate (admin action)
-.\bin\nexusctl worker rotate-cert --worker-id worker-1
+.\bin\neuronctl worker rotate-cert --worker-id worker-1
 
 # Revoke worker (emergency)
-.\bin\nexusctl worker revoke --worker-id worker-1 --reason "Compromised"
+.\bin\neuronctl worker revoke --worker-id worker-1 --reason "Compromised"
 ```
 
 ### Certificate Expiry
@@ -211,7 +211,7 @@ certs/
 - **Coordinator**: 1 year (renew before expiry)
 - **Workers**: 1 year (auto-renewal on enrollment)
 
-Monitor with: `.\bin\nexusctl certs list --expiring-within 30d`
+Monitor with: `.\bin\neuronctl certs list --expiring-within 30d`
 
 ---
 
@@ -223,7 +223,7 @@ Monitor with: `.\bin\nexusctl certs list --expiring-within 30d`
 |------|-------|---------|-------|
 | Coordinator gRPC | 50051 | Private | LocalSubnet |
 | Coordinator HTTP | 8080 | Private | LocalSubnet |
-| Worker → Coordinator | 50051 | Private | LocalSubnet |
+| Worker â†’ Coordinator | 50051 | Private | LocalSubnet |
 
 ### mDNS Discovery
 
@@ -249,20 +249,20 @@ Monitor with: `.\bin\nexusctl certs list --expiring-within 30d`
 
 ```powershell
 # Coordinator logs (debug)
-$env:NEXUS_LOG_LEVEL = "debug"
-.\bin\nexus-coordinator.exe ...
+$env:neuron_LOG_LEVEL = "debug"
+.\bin\neuron-coordinator.exe ...
 
 # Worker logs
-$env:NEXUS_LOG_LEVEL = "debug"
-.\bin\nexus-worker.exe ...
+$env:neuron_LOG_LEVEL = "debug"
+.\bin\neuron-worker.exe ...
 ```
 
 ### Debug Endpoints
 
-- `GET /api/health` — Coordinator health
-- `GET /api/cluster` — Cluster status (requires auth)
-- `GET /api/workers` — Worker list (requires auth)
-- `GET /api/auth/whoami` — Current session info (requires auth)
+- `GET /api/health` â€” Coordinator health
+- `GET /api/cluster` â€” Cluster status (requires auth)
+- `GET /api/workers` â€” Worker list (requires auth)
+- `GET /api/auth/whoami` â€” Current session info (requires auth)
 
 ---
 
@@ -274,7 +274,7 @@ Before production deployment:
 - [ ] mTLS required for workers (`--require-mtls=true`)
 - [ ] Valid certificates (not expired, correct CN/SAN)
 - [ ] CA certificate distributed to all workers
-- [ ] Strong auth token (`NEXUS_AUTH_TOKEN` = 32+ random chars)
+- [ ] Strong auth token (`neuron_AUTH_TOKEN` = 32+ random chars)
 - [ ] Dashboard admin user created with strong password
 - [ ] Dashboard HTTPS enabled (coordinator TLS covers HTTP too)
 - [ ] Insecure dev mode DISABLED (`--insecure-dev-mode=false`)

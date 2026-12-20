@@ -1,4 +1,4 @@
-package execution
+﻿package execution
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	pythonadapter "github.com/nexus/examples/adapters/python"
+	pythonadapter "github.com/VivekRay19/NEURON/examples/adapters/python"
 )
 
 // PythonExecutor implements TaskExecutor for Python execution tasks.
@@ -824,7 +824,7 @@ func (e *PythonExecutor) resolveInputFile(inputArtifacts map[string]string, file
 //
 // Resolution order:
 //  1. Explicit runnerScriptPath override (tests, packaged deployments)
-//  2. NEXUS_PYTHON_RUNNER environment variable
+//  2. NEURON_PYTHON_RUNNER environment variable (deprecated: NEXUS_PYTHON_RUNNER)
 //  3. python_runner/ next to the executable (production packaging)
 //  4. Repository-relative paths from the working directory (development)
 func (e *PythonExecutor) findInferenceRunner() string {
@@ -840,7 +840,12 @@ func (e *PythonExecutor) findInferenceRunner() string {
 	}
 
 	// 2. Environment variable override
-	if envPath := os.Getenv("NEXUS_PYTHON_RUNNER"); envPath != "" {
+	envPath := os.Getenv("NEURON_PYTHON_RUNNER")
+	if envPath == "" {
+		// Backward-compatible fallback
+		envPath = os.Getenv("NEXUS_PYTHON_RUNNER")
+	}
+	if envPath != "" {
 		if absPath, err := filepath.Abs(envPath); err == nil {
 			if _, err := os.Stat(absPath); err == nil {
 				return absPath
@@ -874,3 +879,4 @@ func (e *PythonExecutor) findInferenceRunner() string {
 
 	return ""
 }
+
