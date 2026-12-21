@@ -14,20 +14,6 @@ import { Onboarding } from './pages/Onboarding'
 import { WorkloadIntelligence } from './pages/WorkloadIntelligence'
 import { DistributionControl } from './pages/DistributionControl'
 import { Runtimes } from './pages/Runtimes'
-// New pages
-import { HostDashboard } from './pages/HostDashboard'
-import { WorkerDashboard } from './pages/WorkerDashboard'
-import { ProfileDevice } from './pages/ProfileDevice'
-import { Workloads } from './pages/Workloads'
-import { Workers } from './pages/Workers'
-import { Tasks } from './pages/Tasks'
-import { ExecutionHistory } from './pages/ExecutionHistory'
-import { Logs } from './pages/Logs'
-import { MyTasks } from './pages/MyTasks'
-import { Resources } from './pages/Resources'
-import { Preferences } from './pages/Preferences'
-import { NotificationsPage } from './pages/NotificationsPage'
-import { NotFound } from './pages/NotFound'
 
 export function App() {
   const { isInitialized, initialize, isFirstRun } = useAppStore()
@@ -72,20 +58,7 @@ export function App() {
         <Route path="/security" element={<Security />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/runtimes" element={<Runtimes />} />
-        {/* New M24 UI Pages */}
-        <Route path="/host-dashboard" element={<HostDashboard />} />
-        <Route path="/worker-dashboard" element={<WorkerDashboard />} />
-        <Route path="/profile" element={<ProfileDevice />} />
-        <Route path="/workloads" element={<Workloads />} />
-        <Route path="/workers" element={<Workers />} />
-        <Route path="/tasks" element={<Tasks />} />
-        <Route path="/execution-history" element={<ExecutionHistory />} />
-        <Route path="/logs" element={<Logs />} />
-        <Route path="/my-tasks" element={<MyTasks />} />
-        <Route path="/resources" element={<Resources />} />
-        <Route path="/preferences" element={<Preferences />} />
-        <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="*" element={<NotFound />} />
+        <Route path="*" element={<Navigate to="/overview" replace />} />
       </Routes>
     </Layout>
   )
