@@ -19,6 +19,9 @@ import { useAppStore } from '../store/appStore'
 import { formatBytes, formatDuration, formatRelativeTime, getStatusColor } from '../lib/utils'
 import { cn } from '../lib/utils'
 
+// Pause icon (not in lucide-react by default name, use StopCircle as fallback)
+const Pause = StopCircle
+
 export function WorkerDashboard() {
   const { clusterStatus, workers, jobs, GetClusterStatus, GetWorkers, GetJobs, addNotification } = useAppStore()
   const [refreshInterval, setRefreshInterval] = useState<NodeJS.Timeout | null>(null)
@@ -334,6 +337,3 @@ export function WorkerDashboard() {
     </div>
   )
 }
-
-// Pause icon (not in lucide-react by default name, use StopCircle as fallback)
-const Pause = StopCircle

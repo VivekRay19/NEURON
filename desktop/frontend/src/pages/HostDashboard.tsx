@@ -111,7 +111,7 @@ export function HostDashboard() {
           <div key={card.title} className="card p-5">
             <div className="flex items-center justify-between mb-3">
               <div className="w-10 h-10 rounded-xl bg-[#1A1A2E] flex items-center justify-center">
-                <card.icon className="w-5 h-5" className={cn(card.color)} />
+                <card.icon className={cn("w-5 h-5", card.color)} />
               </div>
               <div className="text-right">
                 <p className="text-xs text-[#6B6B6B] uppercase tracking-wider">{card.subtitle}</p>
