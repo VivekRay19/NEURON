@@ -15,7 +15,6 @@ import {
   ChevronDown,
   User,
   Play,
-  StopCircle,
   Users,
   BarChart3,
   FileText,
@@ -32,7 +31,7 @@ const SlidersHorizontal = Settings
 interface NavItem {
   name: string
   href: string
-  icon: React.ComponentType<{ className?: string }>
+  icon: React.ElementType
 }
 
 import { useAppStore } from '../store/appStore'
