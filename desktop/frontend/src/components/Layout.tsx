@@ -223,7 +223,10 @@ export function Layout() {
                 aria-current={isActive ? 'page' : undefined}
                 title={sidebarCollapsed ? item.name : undefined}
               >
-                <item.icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                {(() => {
+                  const Icon = item.icon
+                  return <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                })()}
                 {!sidebarCollapsed && <span>{item.name}</span>}
               </NavLink>
             )
