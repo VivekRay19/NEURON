@@ -298,6 +298,34 @@ func generateSelfSignedCerts(config *security.TLSConfig) error {
 		return err
 	}
 
+	// Collect LAN IP addresses for SAN
+	var ipAddresses []net.IP
+	var dnsNames []string
+
+	interfaces, err := net.Interfaces()
+	if err == nil {
+		for _, iface := range interfaces {
+			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+				continue
+			}
+			addrs, err := iface.Addrs()
+			if err != nil {
+				continue
+			}
+			for _, addr := range addrs {
+				if ipnet, ok := addr.(*net.IPNet); ok && !ipnet.IP.IsLoopback() {
+					if ipnet.IP.To4() != nil {
+						ipAddresses = append(ipAddresses, ipnet.IP)
+					}
+				}
+			}
+		}
+	}
+
+	// Always include localhost
+	ipAddresses = append(ipAddresses, net.IPv4(127, 0, 0, 1), net.IPv6loopback)
+	dnsNames = append(dnsNames, "localhost")
+
 	// Generate server certificate
 	serverKey, err := generateRSAKey()
 	if err != nil {
@@ -310,8 +338,8 @@ func generateSelfSignedCerts(config *security.TLSConfig) error {
 			Organization: []string{"NEURON Cluster"},
 			CommonName:   "localhost",
 		},
-		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)},
-		DNSNames:    []string{"localhost"},
+		IPAddresses: ipAddresses,
+		DNSNames:    dnsNames,
 		NotBefore:   time.Now(),
 		NotAfter:    time.Now().Add(365 * 24 * time.Hour),
 		KeyUsage:    x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,

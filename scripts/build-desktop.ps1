@@ -49,7 +49,7 @@ function Write-Success {
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $ProjectRoot = Split-Path -Parent $ScriptDir
 
-Write-Status "Starting NEXUS Desktop build..."
+Write-Status "Starting NEURON Desktop build..."
 Write-Status "Project root: $ProjectRoot"
 
 # Clean if requested
@@ -184,10 +184,10 @@ if ($LASTEXITCODE -ne 0) {
 Write-Success "Wails application built"
 
 # Copy final executable to output directory
-$finalExe = "$ProjectRoot\desktop\build\bin\nexus-desktop.exe"
+$finalExe = "$ProjectRoot\desktop\build\bin\neuron-desktop.exe"
 if (Test-Path $finalExe) {
-    Copy-Item -Path $finalExe -Destination "$ProjectRoot\$OutputDir\nexus-desktop.exe" -Force
-    Write-Success "Desktop executable copied to output: $ProjectRoot\$OutputDir\nexus-desktop.exe"
+    Copy-Item -Path $finalExe -Destination "$ProjectRoot\$OutputDir\neuron-desktop.exe" -Force
+    Write-Success "Desktop executable copied to output: $ProjectRoot\$OutputDir\neuron-desktop.exe"
 } else {
     Write-Error "Wails build output not found at $finalExe"
     exit 1
@@ -224,7 +224,7 @@ $releaseJson = $releaseInfo | ConvertTo-Json -Depth 5
 $releaseJson | Out-File -FilePath "$ProjectRoot\$OutputDir\release-info.json" -Encoding utf8
 Write-Success "Release info saved to $ProjectRoot\$OutputDir\release-info.json"
 
-Write-Success "NEXUS Desktop build completed successfully!"
+Write-Success "NEURON Desktop build completed successfully!"
 Write-Status "Output directory: $ProjectRoot\$OutputDir"
 Write-Status "Files:"
 Get-ChildItem "$ProjectRoot\$OutputDir" | ForEach-Object {

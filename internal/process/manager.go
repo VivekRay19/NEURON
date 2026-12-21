@@ -703,6 +703,10 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 		Msg("Process started")
 
 	// Wait for readiness check
+	// NOTE: Readiness is checked BEFORE marking the process as "running" to avoid
+	// a deadlock where the readiness check itself looks for status == "running".
+	// The readiness check should verify the process is alive (PID > 0, not in error
+	// state) and can reach its dependencies, not that it's already marked running.
 	readyDone := make(chan error, 1)
 	go func() {
 		if spec.ReadyCheck != nil {
@@ -744,7 +748,7 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 		return
 	}
 
-	// Mark as running
+	// Mark as running only after readiness is confirmed
 	now = time.Now()
 	proc.mu.Lock()
 	proc.Status = "running"
@@ -784,7 +788,7 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 		Msg("Process stopped")
 
 	// Handle automatic restart for unexpected failures (not intentional stops)
-	if proc.Status == "error" && proc.Type == ProcessTypeCoordinator {
+	if proc.Status == "error" {
 		m.handleRestart(proc, spec)
 	}
 }
@@ -811,7 +815,8 @@ func (m *ProcessManager) handleRestart(proc *ProcessStatus, spec ProcessSpec) {
 		return
 	}
 
-	backoff := m.restartBackoff * time.Duration(count+1)
+	// Exponential backoff: 2s, 4s, 8s, ...
+	backoff := m.restartBackoff * time.Duration(1<<count)
 	log.Warn().
 		Str("name", proc.Name).
 		Int("attempt", count+1).

@@ -102,3 +102,57 @@ jobs:
       - name: cargo build --release
         working-directory: runtimes/rust
         run: cargo build --release
+
+  windows-desktop:
+    name: Windows Desktop Build
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: desktop/frontend/package-lock.json
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Install NSIS
+        run: choco install nsis -y
+
+      - name: Install build dependencies
+        working-directory: desktop/frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: desktop/frontend
+        run: npm run build
+
+      - name: Build Windows desktop application
+        working-directory: .
+        run: pwsh -File scripts/build-desktop.ps1 -SkipFrontend -SkipRuntime
+
+      - name: Verify installer artifacts
+        run: |
+          Get-ChildItem bin/*.exe | ForEach-Object { Write-Host "Built: $($_.Name) ($([math]::Round($_.Length / 1MB, 2)) MB)" }
+          if (-not (Test-Path "bin/neuron-desktop.exe")) {
+            Write-Error "neuron-desktop.exe not found in bin/"
+            exit 1
+          }
+          if (-not (Test-Path "bin/neuron-coordinator.exe")) {
+            Write-Error "neuron-coordinator.exe not found in bin/"
+            exit 1
+          }
+          if (-not (Test-Path "bin/neuron-worker.exe")) {
+            Write-Error "neuron-worker.exe not found in bin/"
+            exit 1
+          }

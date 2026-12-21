@@ -630,13 +630,22 @@ func (s *Service) StartHostWorker() (ProcessStatusDTO, error) {
 		return ProcessStatusDTO{}, fmt.Errorf("host worker is disabled in settings")
 	}
 
+	// Build worker configuration with mTLS certificate paths
 	config := map[string]string{
 		"worker_id":          "host-worker",
 		"coordinator":        "localhost:50051",
-		"auth_token":         s.config.AuthToken,
 		"slots":              fmt.Sprintf("%d", s.config.HostWorkerSlots),
 		"task_type":          s.config.HostWorkerTaskTypes,
 		"heartbeat_interval": "5",
+		// TLS configuration for mTLS
+		"tls_enabled":         "true",
+		"tls_cert_file":       filepath.Join(s.config.DataDir, "certs", "host-worker.crt"),
+		"tls_key_file":        filepath.Join(s.config.DataDir, "certs", "host-worker.key"),
+		"tls_client_ca_file":  s.config.TLS.ClientCAFile,
+		"tls_cert_dir":        s.config.TLS.CertDirectory,
+		"tls_require_mtls":    "true",
+		"tls_min_version":     "1.2",
+		"insecure_dev_mode":   "false",
 	}
 
 	proc, err := s.procManager.StartWorker(s.ctx, config)
@@ -650,6 +659,77 @@ func (s *Service) StartHostWorker() (ProcessStatusDTO, error) {
 // StopHostWorker stops the local host worker
 func (s *Service) StopHostWorker() error {
 	return s.procManager.StopWorker(s.ctx, "host-worker")
+}
+
+// StartWorker starts a worker connected to a remote coordinator.
+// Used when joining an existing cluster from the desktop.
+func (s *Service) StartWorker(coordinatorAddress string, pairingCode string) (ProcessStatusDTO, error) {
+	if coordinatorAddress == "" {
+		return ProcessStatusDTO{}, fmt.Errorf("coordinator address is required")
+	}
+	if pairingCode == "" {
+		return ProcessStatusDTO{}, fmt.Errorf("pairing code is required")
+	}
+
+	// Validate pairing code format
+	if !isValidPairingCode(pairingCode) {
+		return ProcessStatusDTO{}, fmt.Errorf("invalid pairing code format")
+	}
+
+	// Verify coordinator is reachable
+	host, portStr, err := net.SplitHostPort(coordinatorAddress)
+	if err != nil {
+		return ProcessStatusDTO{}, fmt.Errorf("invalid coordinator address: %w", err)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		return ProcessStatusDTO{}, fmt.Errorf("invalid coordinator port: %w", err)
+	}
+
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	conn, err := dialer.DialContext(s.ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err != nil {
+		return ProcessStatusDTO{}, fmt.Errorf("coordinator not reachable at %s: %w", coordinatorAddress, err)
+	}
+	conn.Close()
+
+	// Build worker config with mTLS
+	workerID := fmt.Sprintf("worker-%d", time.Now().UnixNano()%1000000)
+	config := map[string]string{
+		"worker_id":          workerID,
+		"coordinator":        coordinatorAddress,
+		"auth_token":         pairingCode,
+		"slots":              fmt.Sprintf("%d", s.config.HostWorkerSlots),
+		"task_type":          s.config.HostWorkerTaskTypes,
+		"heartbeat_interval": "5",
+		// TLS configuration for mTLS
+		"tls_enabled":         "true",
+		"tls_cert_file":       filepath.Join(s.config.DataDir, "certs", workerID+".crt"),
+		"tls_key_file":        filepath.Join(s.config.DataDir, "certs", workerID+".key"),
+		"tls_client_ca_file":  s.config.TLS.ClientCAFile,
+		"tls_cert_dir":        s.config.TLS.CertDirectory,
+		"tls_require_mtls":    "true",
+		"tls_min_version":     "1.2",
+		"insecure_dev_mode":   "false",
+	}
+
+	proc, err := s.procManager.StartWorker(s.ctx, config)
+	if err != nil {
+		return ProcessStatusDTO{}, err
+	}
+
+	s.hostWorkerProc = proc.GetStatusPtr()
+
+	log.Info().
+		Str("worker_id", workerID).
+		Str("coordinator", coordinatorAddress).
+		Msg("Worker started and joined cluster")
+	return processStatusToDTO(proc.GetStatusPtr()), nil
+}
+
+// StopWorker stops a started worker
+func (s *Service) StopWorker(workerID string) error {
+	return s.procManager.StopWorker(s.ctx, workerID)
 }
 
 // GetSettings returns the current settings
@@ -735,7 +815,10 @@ func (s *Service) JoinCluster(address string, pairingCode string) error {
 	return nil
 }
 
-// CreateCluster creates a new cluster
+// CreateCluster creates a new cluster.
+// The desktop runs the coordinator in-process, so cluster creation persists
+// the configuration and marks the cluster as ready. The coordinator is already
+// running as part of the desktop application.
 func (s *Service) CreateCluster(name string) error {
 	if name == "" {
 		return fmt.Errorf("cluster name is required")
@@ -770,35 +853,18 @@ func (s *Service) CreateCluster(name string) error {
 		return fmt.Errorf("failed to save configuration: %w", err)
 	}
 
-	// Start the coordinator process
-	coordConfig := map[string]string{
-		"grpc_listen":        "0.0.0.0:50051",
-		"http_listen":        "0.0.0.0:8080",
-		"database_path":      s.config.DatabasePath,
-		"auth_token":         token,
-		"heartbeat_interval": "5",
-		"lease_duration":     "20",
-		"max_retries":        "3",
-		"worker_suspect_sec": "10",
-		"worker_offline_sec": "15",
-	}
-
-	if _, err := s.procManager.StartCoordinator(s.ctx, coordConfig); err != nil {
-		return fmt.Errorf("failed to start coordinator: %w", err)
-	}
-
-	log.Info().Str("cluster", name).Str("token", token).Msg("Cluster created successfully")
+	log.Info().Str("cluster", name).Msg("Cluster created successfully")
 	return nil
 }
 
-// isValidPairingCode validates a 128-bit pairing code format
+// isValidPairingCode validates a 128-bit pairing code format.
+// Format: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX (8 groups of 4 hex chars, 39 chars total).
 func isValidPairingCode(code string) bool {
-	if len(code) != 35 {
+	if len(code) != 39 {
 		return false
 	}
-	// Format: XXXX-XXXX-XXXX-XXXX-XXXX (5 groups of 4 hex chars separated by dashes)
 	parts := strings.Split(code, "-")
-	if len(parts) != 5 {
+	if len(parts) != 8 {
 		return false
 	}
 	for _, part := range parts {

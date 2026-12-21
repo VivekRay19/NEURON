@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/VivekRay19/NEURON/internal/security"
 	"github.com/rs/zerolog/log"
 )
 
@@ -48,6 +50,9 @@ type SetupManager struct {
 	// Pairing codes for secure worker enrollment
 	pairingCodes map[string]*PairingCode
 	pairingMu    sync.RWMutex
+
+	// EnrollmentManager for secure worker enrollment (M24.6)
+	enrollmentManager *security.EnrollmentManager
 }
 
 // NewSetupManager creates a new setup manager
@@ -63,6 +68,21 @@ func NewSetupManager() *SetupManager {
 	pm.wg.Add(1)
 	go pm.pairingCodeCleanupLoop()
 	return pm
+}
+
+// SetEnrollmentManager links the security EnrollmentManager for certificate-backed
+// worker enrollment. When set, pairing code operations delegate to it.
+func (m *SetupManager) SetEnrollmentManager(em *security.EnrollmentManager) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.enrollmentManager = em
+}
+
+// EnrollmentManager returns the linked security EnrollmentManager, if any.
+func (m *SetupManager) EnrollmentManager() *security.EnrollmentManager {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.enrollmentManager
 }
 
 func (m *SetupManager) pairingCodeCleanupLoop() {
@@ -92,16 +112,34 @@ func (m *SetupManager) cleanupExpiredPairingCodes() {
 	}
 }
 
-// GeneratePairingCode creates a new 128-bit pairing code valid for 10 minutes
+// GeneratePairingCode creates a new 128-bit pairing code valid for 10 minutes.
+// The code is encoded as 32 hex characters formatted as 8 groups of 4 separated by dashes:
+// XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX (39 characters total).
 func (m *SetupManager) GeneratePairingCode(clusterID, address string) (string, error) {
+	// Delegate to EnrollmentManager if available
+	if em := m.EnrollmentManager(); em != nil {
+		code, err := em.CreateEnrollment(address, clusterID, 10*time.Minute)
+		if err != nil {
+			return "", fmt.Errorf("failed to generate pairing code: %w", err)
+		}
+		return code, nil
+	}
+
 	bytes := make([]byte, 16) // 128 bits
 	if _, err := rand.Read(bytes); err != nil {
 		return "", fmt.Errorf("failed to generate pairing code: %w", err)
 	}
 
-	// Format as XXXX-XXXX-XXXX-XXXX-XXXX (5 groups of 4 hex chars)
+	// Format as XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX (8 groups of 4 hex chars)
 	hexStr := hex.EncodeToString(bytes)
-	code := hexStr[0:4] + "-" + hexStr[4:8] + "-" + hexStr[8:12] + "-" + hexStr[12:16] + "-" + hexStr[16:20]
+	var b strings.Builder
+	for i := 0; i < len(hexStr); i += 4 {
+		if i > 0 {
+			b.WriteString("-")
+		}
+		b.WriteString(hexStr[i : i+4])
+	}
+	code := b.String()
 
 	pc := &PairingCode{
 		Code:       code,
@@ -116,12 +154,57 @@ func (m *SetupManager) GeneratePairingCode(clusterID, address string) (string, e
 	m.pairingCodes[code] = pc
 	m.pairingMu.Unlock()
 
-	log.Info().Str("code", code).Str("cluster", clusterID).Str("expires_at", pc.ExpiresAt.Format(time.RFC3339)).Msg("Pairing code generated")
+	log.Info().Str("cluster", clusterID).Str("expires_at", pc.ExpiresAt.Format(time.RFC3339)).Msg("Pairing code generated")
 	return code, nil
 }
 
-// VerifyPairingCode validates and marks a pairing code as used
+// isValidPairingCodeFormat validates that a pairing code has the correct format:
+// 8 groups of 4 hex characters separated by dashes (39 characters total).
+func isValidPairingCodeFormat(code string) bool {
+	if len(code) != 39 {
+		return false
+	}
+	parts := strings.Split(code, "-")
+	if len(parts) != 8 {
+		return false
+	}
+	for _, part := range parts {
+		if len(part) != 4 {
+			return false
+		}
+		for _, c := range part {
+			if !isHexDigit(c) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func isHexDigit(c rune) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+// GetPairingCode returns the current pairing code for a cluster, or generates one
+func (m *SetupManager) GetPairingCode(clusterID, address string) (string, error) {
+	m.pairingMu.RLock()
+	for _, pc := range m.pairingCodes {
+		if pc.ClusterID == clusterID && !pc.Used && time.Now().Before(pc.ExpiresAt) {
+			m.pairingMu.RUnlock()
+			return pc.Code, nil
+		}
+	}
+	m.pairingMu.RUnlock()
+
+	return m.GeneratePairingCode(clusterID, address)
+}
+
+// VerifyPairingCode validates and marks a pairing code as used.
 func (m *SetupManager) VerifyPairingCode(code string) (*PairingCode, error) {
+	if !isValidPairingCodeFormat(code) {
+		return nil, fmt.Errorf("invalid pairing code format")
+	}
+
 	m.pairingMu.Lock()
 	defer m.pairingMu.Unlock()
 
@@ -140,20 +223,6 @@ func (m *SetupManager) VerifyPairingCode(code string) (*PairingCode, error) {
 
 	pc.Used = true
 	return pc, nil
-}
-
-// GetPairingCode returns the current pairing code for a cluster, or generates one
-func (m *SetupManager) GetPairingCode(clusterID, address string) (string, error) {
-	m.pairingMu.RLock()
-	for _, pc := range m.pairingCodes {
-		if pc.ClusterID == clusterID && !pc.Used && time.Now().Before(pc.ExpiresAt) {
-			m.pairingMu.RUnlock()
-			return pc.Code, nil
-		}
-	}
-	m.pairingMu.RUnlock()
-
-	return m.GeneratePairingCode(clusterID, address)
 }
 
 // ListPairingCodes returns all active pairing codes (for admin interface)

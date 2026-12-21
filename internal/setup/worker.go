@@ -204,14 +204,19 @@ func (w *WorkerSetup) authenticate(ctx context.Context) error {
 		return fmt.Errorf("authentication token required")
 	}
 
-	// Build gRPC dial options with TLS if configured
+	// Build gRPC dial options with mTLS
 	var dialOpts []grpc.DialOption
 	if w.tlsConfig != nil && w.tlsConfig.Enabled {
-		tlsCreds, err := credentials.NewClientTLSFromFile(w.tlsConfig.ClientCAFile, "")
+		tlsConfig, err := w.tlsConfig.ClientTLSConfig()
 		if err != nil {
-			return fmt.Errorf("failed to load TLS credentials: %w", err)
+			return fmt.Errorf("failed to create TLS config: %w", err)
 		}
-		dialOpts = append(dialOpts, grpc.WithTransportCredentials(tlsCreds))
+		// Set server name for certificate verification
+		host, _, err := net.SplitHostPort(w.config.CoordinatorAddress)
+		if err == nil {
+			tlsConfig.ServerName = host
+		}
+		dialOpts = append(dialOpts, grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)))
 	} else {
 		dialOpts = append(dialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 		log.Warn().Msg("Using insecure gRPC connection - TLS not configured")
