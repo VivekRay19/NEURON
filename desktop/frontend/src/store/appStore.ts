@@ -447,8 +447,6 @@ interface AppStore extends AppState {
   StopCoordinator: () => Promise<void>
   StartHostWorker: () => Promise<any>
   StopHostWorker: () => Promise<void>
-  StartWorker: (address: string, pairingCode: string) => Promise<any>
-  StopWorker: (workerId: string) => Promise<void>
   GetSettings: () => Promise<any>
   SaveSettings: (settings: any) => Promise<void>
   CheckForUpdates: () => Promise<any>
