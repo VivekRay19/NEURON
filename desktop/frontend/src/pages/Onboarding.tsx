@@ -29,7 +29,6 @@ export function Onboarding() {
     GetSettings,
     SaveSettings,
     StartHostWorker,
-    StartWorker,
     addNotification,
   } = useAppStore()
   const [currentStep, setCurrentStep] = useState(0)
@@ -107,7 +106,7 @@ export function Onboarding() {
         message: `NEURON is now configured as a ${formData.clusterMode === 'create' ? 'cluster host' : 'cluster member'}`,
       })
 
-      // Start worker if enabled (host worker for create mode, remote worker for join mode)
+      // Start host worker if enabled (create mode only - join mode worker starts manually)
       if (formData.clusterMode === 'create' && formData.enableHostWorker) {
         try {
           await StartHostWorker()
@@ -116,16 +115,6 @@ export function Onboarding() {
             type: 'warning',
             title: 'Host Worker Start Failed',
             message: err?.message || 'Host worker could not be started automatically',
-          })
-        }
-      } else if (formData.clusterMode === 'join') {
-        try {
-          await StartWorker(formData.coordinatorAddress, formData.pairingCode)
-        } catch (err: any) {
-          addNotification({
-            type: 'warning',
-            title: 'Worker Join Failed',
-            message: err?.message || 'Worker could not join the cluster automatically',
           })
         }
       }

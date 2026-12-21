@@ -652,9 +652,6 @@ export const useAppStore = create<AppStore>()(
       StopCoordinator: () => wails.StopCoordinator(),
       StartHostWorker: () => wails.StartHostWorker(),
       StopHostWorker: () => wails.StopHostWorker(),
-      StartWorker: (address: string, pairingCode: string) =>
-        wails.StartWorker(address, pairingCode),
-      StopWorker: (workerId: string) => wails.StopWorker(workerId),
       GetSettings: () => wails.GetSettings(),
       SaveSettings: (settings: any) => wails.SaveSettings(settings),
       CheckForUpdates: () => wails.CheckForUpdates(),
