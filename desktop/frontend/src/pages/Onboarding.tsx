@@ -10,7 +10,6 @@ import {
   CheckCircle,
   AlertCircle,
   ShieldCheck,
-  RefreshCw,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
