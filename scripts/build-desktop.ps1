@@ -1,10 +1,10 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-    Build script for NEXUS Desktop application
+    Build script for NEURON Desktop application
 
 .DESCRIPTION
-    This script builds the NEXUS desktop application including:
+    This script builds the NEURON desktop application including:
     - Coordinator binary
     - Worker binary
     - Desktop frontend (Wails v2)
@@ -109,7 +109,7 @@ if (-not $SkipRuntime) {
     
     # Build coordinator
     Write-Status "Building coordinator..."
-    $coordOutput = "$ProjectRoot\$OutputDir\nexus-coordinator.exe"
+    $coordOutput = "$ProjectRoot\$OutputDir\neuron-coordinator.exe"
     $coordResult = go build -ldflags="-s -w" -o $coordOutput "$ProjectRoot\cmd\coordinator"
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Failed to build coordinator"
@@ -119,7 +119,7 @@ if (-not $SkipRuntime) {
 
     # Build worker
     Write-Status "Building worker..."
-    $workerOutput = "$ProjectRoot\$OutputDir\nexus-worker.exe"
+    $workerOutput = "$ProjectRoot\$OutputDir\neuron-worker.exe"
     $workerResult = go build -ldflags="-s -w" -o $workerOutput "$ProjectRoot\cmd\worker"
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Failed to build worker"
@@ -128,21 +128,21 @@ if (-not $SkipRuntime) {
     Write-Success "Worker built: $workerOutput"
 
     # Build nexusctl
-    Write-Status "Building nexusctl..."
-    $ctlOutput = "$ProjectRoot\$OutputDir\nexusctl.exe"
-    $ctlResult = go build -ldflags="-s -w" -o $ctlOutput "$ProjectRoot\cmd\nexusctl"
+    Write-Status "Building neuronctl..."
+    $ctlOutput = "$ProjectRoot\$OutputDir\neuronctl.exe"
+    $ctlResult = go build -ldflags="-s -w" -o $ctlOutput "$ProjectRoot\cmd\neuronctl"
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Failed to build nexusctl"
+        Write-Error "Failed to build neuronctl"
         exit 1
     }
-    Write-Success "nexusctl built: $ctlOutput"
+    Write-Success "neuronctl built: $ctlOutput"
 
     # Copy runtime binaries to desktop build directory
     $runtimeDir = "$ProjectRoot\desktop\build\runtime"
     New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
-    Copy-Item -Path "$ProjectRoot\$OutputDir\nexus-coordinator.exe" -Destination "$runtimeDir\nexus-coordinator.exe" -Force
-    Copy-Item -Path "$ProjectRoot\$OutputDir\nexus-worker.exe" -Destination "$runtimeDir\nexus-worker.exe" -Force
-    Copy-Item -Path "$ProjectRoot\$OutputDir\nexusctl.exe" -Destination "$runtimeDir\nexusctl.exe" -Force
+    Copy-Item -Path "$ProjectRoot\$OutputDir\neuron-coordinator.exe" -Destination "$runtimeDir\neuron-coordinator.exe" -Force
+    Copy-Item -Path "$ProjectRoot\$OutputDir\neuron-worker.exe" -Destination "$runtimeDir\neuron-worker.exe" -Force
+    Copy-Item -Path "$ProjectRoot\$OutputDir\neuronctl.exe" -Destination "$runtimeDir\neuronctl.exe" -Force
     Write-Success "Runtime binaries copied to desktop build directory"
 }
 
