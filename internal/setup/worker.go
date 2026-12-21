@@ -10,8 +10,11 @@ import (
 	"time"
 
 	"github.com/VivekRay19/NEURON/api/neuron/v1"
+	"github.com/VivekRay19/NEURON/internal/discovery"
+	"github.com/VivekRay19/NEURON/internal/security"
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 )
@@ -22,6 +25,9 @@ type WorkerSetup struct {
 	config     *WorkerConfig
 	grpcClient v1.NexusClusterClient
 	grpcConn   *grpc.ClientConn
+
+	discoverySvc *discovery.MDNSDiscoveryService
+	tlsConfig    *security.TLSConfig
 }
 
 // WorkerConfig holds the worker configuration
@@ -37,6 +43,14 @@ type WorkerConfig struct {
 	SaveToken          bool
 }
 
+// DiscoveredCoordinator represents a discovered coordinator
+type DiscoveredCoordinator struct {
+	ID      string
+	Name    string
+	Address string
+	Port    int
+}
+
 // NewWorkerSetup creates a new worker setup wizard
 func NewWorkerSetup(manager *SetupManager) *WorkerSetup {
 	return &WorkerSetup{
@@ -49,6 +63,16 @@ func NewWorkerSetup(manager *SetupManager) *WorkerSetup {
 	}
 }
 
+// SetDiscoveryService sets the mDNS discovery service for coordinator discovery
+func (w *WorkerSetup) SetDiscoveryService(svc *discovery.MDNSDiscoveryService) {
+	w.discoverySvc = svc
+}
+
+// SetTLSConfig sets the TLS configuration for secure worker enrollment
+func (w *WorkerSetup) SetTLSConfig(cfg *security.TLSConfig) {
+	w.tlsConfig = cfg
+}
+
 // Run runs the worker setup wizard
 func (w *WorkerSetup) Run(ctx context.Context) error {
 	state := w.manager.CreateState("worker")
@@ -56,32 +80,44 @@ func (w *WorkerSetup) Run(ctx context.Context) error {
 		return fmt.Errorf("failed to create setup state")
 	}
 
-	// Step 1: Connection
-	w.manager.UpdateStep("worker", 1, "Connecting to coordinator")
+	// Step 1: Discovery
+	w.manager.UpdateStep("worker", 1, "Discovering coordinators")
+	coordinators, err := w.discoverCoordinators(ctx)
+	if err != nil {
+		w.manager.UpdateStatus("worker", "error", "Discovery failed: "+err.Error())
+		return err
+	}
+	if len(coordinators) > 0 {
+		w.manager.SetData("worker", "discovered_coordinators", fmt.Sprintf("%d found", len(coordinators)))
+	}
+	w.manager.UpdateStatus("worker", "success", "Discovery complete")
+
+	// Step 2: Connection
+	w.manager.UpdateStep("worker", 2, "Connecting to coordinator")
 	if err := w.connectToCoordinator(ctx); err != nil {
 		w.manager.SetError("worker", err)
 		return err
 	}
 	w.manager.UpdateStatus("worker", "success", "Connected to coordinator")
 
-	// Step 2: Authentication
-	w.manager.UpdateStep("worker", 2, "Authenticating with coordinator")
+	// Step 3: Authentication
+	w.manager.UpdateStep("worker", 3, "Authenticating with coordinator")
 	if err := w.authenticate(ctx); err != nil {
 		w.manager.SetError("worker", err)
 		return err
 	}
 	w.manager.UpdateStatus("worker", "success", "Authentication successful")
 
-	// Step 3: Resources
-	w.manager.UpdateStep("worker", 3, "Configuring resources")
+	// Step 4: Resources
+	w.manager.UpdateStep("worker", 4, "Configuring resources")
 	if err := w.configureResources(ctx); err != nil {
 		w.manager.SetError("worker", err)
 		return err
 	}
 	w.manager.UpdateStatus("worker", "success", "Resources configured")
 
-	// Step 4: Launch worker
-	w.manager.UpdateStep("worker", 4, "Launching worker")
+	// Step 5: Launch worker
+	w.manager.UpdateStep("worker", 5, "Launching worker")
 	if err := w.launchWorker(ctx); err != nil {
 		w.manager.SetError("worker", err)
 		return err
@@ -93,33 +129,44 @@ func (w *WorkerSetup) Run(ctx context.Context) error {
 
 // discoverCoordinators attempts to discover coordinators via mDNS
 func (w *WorkerSetup) discoverCoordinators(ctx context.Context) ([]DiscoveredCoordinator, error) {
-	// In real implementation, use mDNS/DNS-SD
-	// For now, return empty
-	return []DiscoveredCoordinator{}, nil
-}
+	if w.discoverySvc == nil {
+		log.Warn().Msg("mDNS discovery service not available, skipping auto-discovery")
+		return []DiscoveredCoordinator{}, nil
+	}
 
-// DiscoveredCoordinator represents a discovered coordinator
-type DiscoveredCoordinator struct {
-	ID      string
-	Name    string
-	Address string
-	Port    int
+	coordinators := w.discoverySvc.GetDiscoveredCoordinators()
+	result := make([]DiscoveredCoordinator, 0, len(coordinators))
+	for _, c := range coordinators {
+		result = append(result, DiscoveredCoordinator{
+			ID:      c.ID,
+			Name:    c.Name,
+			Address: c.Address,
+			Port:    c.Port,
+		})
+	}
+
+	log.Info().Int("count", len(result)).Msg("Coordinators discovered via mDNS")
+	return result, nil
 }
 
 // connectToCoordinator connects to the coordinator
 func (w *WorkerSetup) connectToCoordinator(ctx context.Context) error {
 	// Step 1: Try auto-discovery
-	_, err := w.discoverCoordinators(ctx)
+	discovered, err := w.discoverCoordinators(ctx)
 	if err != nil {
 		log.Debug().Err(err).Msg("Auto-discovery failed")
 	}
 
+	// If we have discovered coordinators and no address is set, use the first one
+	if len(w.config.CoordinatorAddress) == 0 && len(discovered) > 0 {
+		first := discovered[0]
+		w.config.CoordinatorIP = first.Address
+		w.config.CoordinatorPort = first.Port
+		w.config.CoordinatorAddress = first.Address + ":" + strconv.Itoa(first.Port)
+	}
+
 	if len(w.config.CoordinatorAddress) == 0 {
-		// In real implementation, prompt user for address
-		// For now, use default
-		w.config.CoordinatorIP = "127.0.0.1"
-		w.config.CoordinatorPort = 50051
-		w.config.CoordinatorAddress = "127.0.0.1:50051"
+		return fmt.Errorf("no coordinator address specified and no coordinators discovered")
 	}
 
 	// Test connection
@@ -151,17 +198,27 @@ func (w *WorkerSetup) testConnection(ctx context.Context) error {
 	return nil
 }
 
-// authenticate authenticates with the coordinator
+// authenticate authenticates with the coordinator using mTLS
 func (w *WorkerSetup) authenticate(ctx context.Context) error {
 	if w.config.AuthToken == "" {
 		return fmt.Errorf("authentication token required")
 	}
 
-	// Create gRPC connection
-	conn, err := grpc.DialContext(ctx, w.config.CoordinatorAddress,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithBlock(),
-	)
+	// Build gRPC dial options with TLS if configured
+	var dialOpts []grpc.DialOption
+	if w.tlsConfig != nil && w.tlsConfig.Enabled {
+		tlsCreds, err := credentials.NewClientTLSFromFile(w.tlsConfig.ClientCAFile, "")
+		if err != nil {
+			return fmt.Errorf("failed to load TLS credentials: %w", err)
+		}
+		dialOpts = append(dialOpts, grpc.WithTransportCredentials(tlsCreds))
+	} else {
+		dialOpts = append(dialOpts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		log.Warn().Msg("Using insecure gRPC connection - TLS not configured")
+	}
+	dialOpts = append(dialOpts, grpc.WithBlock())
+
+	conn, err := grpc.DialContext(ctx, w.config.CoordinatorAddress, dialOpts...)
 	if err != nil {
 		return fmt.Errorf("failed to dial coordinator: %w", err)
 	}
@@ -230,57 +287,28 @@ func (w *WorkerSetup) configureResources(ctx context.Context) error {
 	return nil
 }
 
-// launchWorker launches the worker process
+// launchWorker finalizes worker setup by saving configuration and closing
+// the temporary gRPC connection used during authentication.
 func (w *WorkerSetup) launchWorker(ctx context.Context) error {
-	steps := []struct {
-		name    string
-		detail  string
-		execute func() error
-	}{
-		{"Validate Configuration", "Checking all settings", func() error { return nil }},
-		{"Connect to Coordinator", "Connecting to coordinator", w.connectStep},
-		{"Authenticate", "Verifying cluster token", w.authenticateStep},
-		{"Register Worker", "Registering with coordinator", w.registerStep},
-		{"Start Heartbeat", "Beginning health checks", w.heartbeatStep},
-		{"Ready for Tasks", "Worker ready to accept tasks", func() error { return nil }},
-	}
+	// Persist the worker configuration so it can be reused on restart
+	w.manager.SetData("worker", "worker_id", w.config.WorkerID)
+	w.manager.SetData("worker", "coordinator_address", w.config.CoordinatorAddress)
+	w.manager.SetData("worker", "auth_token", w.config.AuthToken)
+	w.manager.SetData("worker", "slots", strconv.Itoa(w.config.Slots))
+	w.manager.SetData("worker", "task_types", w.config.SupportedTypes[0]) // primary task type
 
-	for _, step := range steps {
-		log.Info().Str("step", step.name).Msg("Starting step")
-
-		if err := step.execute(); err != nil {
-			return fmt.Errorf("%s failed: %w", step.name, err)
-		}
-
-		log.Info().Str("step", step.name).Msg("Step completed")
-		time.Sleep(100 * time.Millisecond)
-	}
+	log.Info().
+		Str("worker_id", w.config.WorkerID).
+		Str("coordinator", w.config.CoordinatorAddress).
+		Msg("Worker setup complete")
 
 	// Close gRPC connection used for setup
 	if w.grpcConn != nil {
-		w.grpcConn.Close()
+		if err := w.grpcConn.Close(); err != nil {
+			log.Warn().Err(err).Msg("Failed to close setup gRPC connection")
+		}
 	}
 
-	return nil
-}
-
-func (w *WorkerSetup) connectStep() error {
-	// In real implementation, establish gRPC connection
-	return nil
-}
-
-func (w *WorkerSetup) authenticateStep() error {
-	// In real implementation, send RegisterWorker RPC with auth token
-	return nil
-}
-
-func (w *WorkerSetup) registerStep() error {
-	// In real implementation, complete registration
-	return nil
-}
-
-func (w *WorkerSetup) heartbeatStep() error {
-	// In real implementation, start heartbeat
 	return nil
 }
 
