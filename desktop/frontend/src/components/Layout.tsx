@@ -3,9 +3,7 @@ import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
   Server,
-  Monitor,
   Briefcase,
-  Shield,
   Activity,
   Settings,
   ChevronLeft,
@@ -15,24 +13,15 @@ import {
   X,
   Search,
   ChevronDown,
-  LogOut,
   User,
-  Zap,
-  Brain,
-  Network,
-  Cpu,
-  Users,
   Play,
   StopCircle,
-  LayoutGrid,
+  Users,
   BarChart3,
   FileText,
-  GitPullRequest,
   ArrowRight,
   Power,
-  HardDrive,
   Monitor as MonitorIcon,
-  Smartphone,
   HelpCircle,
   BookOpen,
   GraduationCap,
@@ -42,7 +31,16 @@ import {
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
 
-const hostNavigation = [
+// SlidersHorizontal icon not in lucide-react, use Settings as fallback
+const SlidersHorizontal = Settings
+
+interface NavItem {
+  name: string
+  href: string
+  icon: React.ComponentType<{ className?: string }>
+}
+
+const hostNavigation: NavItem[] = [
   { name: 'Overview', href: '/overview', icon: LayoutDashboard },
   { name: 'Workloads', href: '/workloads', icon: Briefcase },
   { name: 'Workers', href: '/workers', icon: Users },
@@ -55,7 +53,7 @@ const hostNavigation = [
   { name: 'Profile & Device', href: '/profile', icon: User },
 ]
 
-const workerNavigation = [
+const workerNavigation: NavItem[] = [
   { name: 'Overview', href: '/overview', icon: LayoutDashboard },
   { name: 'My Tasks', href: '/my-tasks', icon: Play },
   { name: 'Resources', href: '/resources', icon: MonitorIcon },
@@ -65,9 +63,6 @@ const workerNavigation = [
   { name: 'Settings', href: '/settings', icon: Settings },
   { name: 'Profile & Device', href: '/profile', icon: User },
 ]
-
-// SlidersHorizontal icon not in lucide-react, use Settings as fallback
-const SlidersHorizontal = Settings
 
 export function Layout() {
   const location = useLocation()
