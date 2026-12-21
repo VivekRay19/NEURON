@@ -183,15 +183,15 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 
 - [ ] C++ execution runtime (evaluated only)
 - [ ] WebAssembly plugin isolation (evaluated only)
-- [ ] ML-based runtime selection (future work - M24)
-- [ ] Historical performance tracking (future work - M24)
+- [ ] ML-based runtime selection (future work - M25+)
+- [ ] Historical performance tracking (future work - M25+)
 - [ ] Physical multi-machine validation (not performed)
 - [ ] Real Rust binary execution tests (Cargo not available in dev environment)
 
 ### Already Implemented (not future work)
 
 - [x] Circuit breakers (CLOSED/OPEN/HALF_OPEN, observation window, cooldown)
-- [x] Cross-runtime task migration (coordinator failover with atomic reassignment)
+- [x] Coordinator failover with atomic task reassignment (coordinator-level, same-runtime)
 - [x] Dashboard runtime monitoring (/api/runtimes/telemetry, /api/runtimes/circuit-breakers, /api/recovery-events)
 
 ### Not Claimed
@@ -199,7 +199,7 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 - M23 is NOT complete
 - Rust runtime is NOT production-ready (foundation only)
 - Physical multi-machine validation has NOT been performed
-- Real Rust binary execution through the complete NEURON pipeline has NOT been tested (Rust binary compiled and tested on Linux CI, but full end-to-end execution through the NEURON pipeline has not been verified)
+- Cross-runtime task migration between different runtime implementations is NOT implemented. Coordinator-level failover with atomic reassignment within the same runtime is implemented.
 
 ---
 

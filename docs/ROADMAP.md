@@ -597,13 +597,13 @@
 
 ## Next Actions Priority
 
-1. **M6 Physical Validation** — Complete LAN tests with 4 laptops
-2. **M23 Polyglot Runtime Foundation** — Rust runtime, execution contract, recovery
-3. **M24 Zero-CLI Desktop Experience** — Guided setup, process management, installer
+1. **M24 Zero-CLI Desktop Experience** — Guided setup, secure pairing, process supervision, desktop cluster management, installer (in progress)
+2. **M23 Physical Multi-Machine Validation** — Deferred until after M24 per project decision
+3. **M25+ ML-based Runtime Selection** — Future roadmap (not started)
 
 ---
 
-### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS (Phase 8.5 Complete)
+### M23: Polyglot Runtime, Security & Fault-Tolerant Execution 🟡 IN PROGRESS (Phase 6, 7, 8, 8.5 Complete)
 
 **Objective:** Enable NEURON to use appropriate programming languages for different responsibilities while operating through a unified execution architecture.
 
@@ -675,7 +675,7 @@
 - Physical multi-machine validation (not performed)
 - Real Rust binary execution tests (Cargo not available in dev environment)
 
-**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), Phase 3 (Reliability & Monitoring), Phase 4 (Final Implementation & Production Hardening), Phase 7 (Critical Failover Repair & End-to-End Verification), Phase 8 (Deep Correctness Audit & CI Repair), and Phase 8.5 (CI Repair and Final Failover Correctness) are complete. M23 is NOT yet fully complete as a milestone. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
+**Status**: M23 Phase 1 (Foundation), Phase 2 (Hardening & Recovery), Phase 3 (Reliability & Monitoring), Phase 4 (Final Implementation & Production Hardening), Phase 6 (Concurrency & Race Condition Fixes), Phase 7 (Critical Failover Repair & End-to-End Verification), Phase 8 (Deep Correctness Audit & CI Repair), and Phase 8.5 (CI Repair and Final Failover Correctness) are complete. M23 is NOT yet fully complete as a milestone. See `docs/architecture/M23_ACCEPTANCE_CRITERIA.md` for remaining work.
 
 ---
 
