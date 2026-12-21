@@ -10,6 +10,7 @@ import {
   CheckCircle,
   AlertCircle,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
@@ -23,12 +24,20 @@ const steps = [
 ]
 
 export function Onboarding() {
-  const {  } = useAppStore()
+  const {
+    CreateCluster,
+    JoinCluster,
+    GetSettings,
+    SaveSettings,
+    setClusterStatus,
+    addNotification,
+  } = useAppStore()
   const [currentStep, setCurrentStep] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
-    clusterName: '',
-    clusterMode: 'create',
+    clusterName: 'NEURON Cluster',
+    clusterMode: 'create' as 'create' | 'join',
     coordinatorAddress: '',
     pairingCode: '',
     enableMtls: true,
@@ -41,6 +50,7 @@ export function Onboarding() {
 
   const handleNext = async () => {
     if (currentStep < steps.length - 1) {
+      setError(null)
       setCurrentStep(currentStep + 1)
     } else {
       await completeOnboarding()
@@ -48,22 +58,58 @@ export function Onboarding() {
   }
 
   const handleBack = () => {
+    setError(null)
     if (currentStep > 0) {
       setCurrentStep(currentStep - 1)
     }
   }
 
   const handleChange = (key: string, value: any) => {
+    setError(null)
     setFormData((prev: typeof formData) => ({ ...prev, [key]: value }))
   }
 
   const completeOnboarding = async () => {
     setLoading(true)
+    setError(null)
     try {
-      await new Promise(resolve => setTimeout(resolve, 2000))
-      window.localStorage.setItem('neuron-onboarding-complete', 'true')
-    } catch (error) {
-      console.error('Onboarding failed:', error)
+      if (formData.clusterMode === 'create') {
+        await CreateCluster(formData.clusterName)
+      } else {
+        if (!formData.coordinatorAddress || !formData.pairingCode) {
+          throw new Error('Coordinator address and pairing code are required')
+        }
+        await JoinCluster(formData.coordinatorAddress, formData.pairingCode)
+      }
+
+      // Save settings from the onboarding form
+      const currentSettings = await GetSettings()
+      await SaveSettings({
+        ...currentSettings,
+        theme: 'system',
+        startMinimized: false,
+        autoStart: false,
+        closeToTray: true,
+        notifications: true,
+        checkUpdates: true,
+        updateChannel: 'stable',
+        hostWorkerEnabled: formData.enableHostWorker,
+        hostWorkerSlots: formData.hostWorkerSlots,
+        hostWorkerTaskTypes: formData.hostWorkerTaskTypes,
+        hostWorkerCpuPercent: formData.hostWorkerCpuPercent,
+        requireMtls: formData.enableMtls,
+        insecureDevMode: formData.insecureDevMode,
+      })
+
+      addNotification({
+        type: 'success',
+        title: 'Setup Complete',
+        message: `NEURON is now configured as a ${formData.clusterMode === 'create' ? 'cluster host' : 'cluster member'}`,
+      })
+    } catch (err: any) {
+      setError(err?.message || 'Setup failed')
+      setLoading(false)
+      return
     } finally {
       setLoading(false)
     }
@@ -147,6 +193,24 @@ export function Onboarding() {
                 {steps[currentStep].description}
               </p>
             </div>
+
+            {error && (
+              <div className="mb-6 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-red-600 mt-0.5" />
+                  <div>
+                    <h4 className="font-medium text-red-800 dark:text-red-200">Setup Error</h4>
+                    <p className="text-sm text-red-700 dark:text-red-300 mt-1">{error}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setError(null)}
+                  className="mt-3 text-xs text-red-600 dark:text-red-400 hover:underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
 
             {currentStep === 0 && (
               <div className="space-y-6">
@@ -284,7 +348,7 @@ export function Onboarding() {
                         value={formData.pairingCode}
                         onChange={(e) => handleChange('pairingCode', e.target.value)}
                         className="input"
-                        placeholder="A1B2-C3D4-E5F6"
+                        placeholder="A1B2-C3D4-E5F6-G7H8"
                       />
                       <p className="text-sm text-surface-500 mt-1">Get this code from the cluster administrator</p>
                     </div>

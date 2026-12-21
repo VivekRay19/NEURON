@@ -20,7 +20,10 @@ import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
 
 export function Settings() {
-  const {  } = useAppStore()
+  const {
+    GetSettings,
+    SaveSettings,
+  } = useAppStore()
 
   const [localSettings, setLocalSettings] = useState<Record<string, any>>({})
   const [loading, setLoading] = useState(true)
@@ -35,7 +38,8 @@ export function Settings() {
   const loadSettings = async () => {
     setLoading(true)
     try {
-      setLocalSettings({})
+      const settings = await GetSettings()
+      setLocalSettings(settings || {})
       setSaved(false)
     } catch (error) {
       console.error('Failed to load settings:', error)
@@ -48,7 +52,7 @@ export function Settings() {
     setSaving(true)
     setSaved(false)
     try {
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await SaveSettings(localSettings)
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
     } catch (error) {

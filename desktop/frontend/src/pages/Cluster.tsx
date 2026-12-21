@@ -17,14 +17,24 @@ import { useAppStore } from '../store/appStore'
 export function Cluster() {
   const {
     GetClusterStatus,
+    GetDiscoveredCoordinators,
+    CreateCluster,
+    JoinCluster,
+    addNotification,
   } = useAppStore()
 
   const [status, setStatus] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [discovered, setDiscovered] = useState<any[]>([])
+  const [showCreateDialog, setShowCreateDialog] = useState(false)
+  const [showJoinDialog, setShowJoinDialog] = useState(false)
+  const [joinAddress, setJoinAddress] = useState('')
+  const [joinPairingCode, setJoinPairingCode] = useState('')
 
   useEffect(() => {
     loadData()
+    loadDiscovered()
     const interval = setInterval(loadData, 30000)
     return () => clearInterval(interval)
   }, [])
@@ -45,7 +55,67 @@ export function Cluster() {
     }
   }
 
+  const loadDiscovered = async () => {
+    try {
+      const coordinators = await GetDiscoveredCoordinators()
+      setDiscovered(coordinators || [])
+    } catch (error) {
+      console.error('Failed to load discovered coordinators:', error)
+    }
+  }
+
   const handleRefresh = () => loadData(true)
+
+  const handleCreateCluster = async () => {
+    if (!status?.cluster_name) {
+      setShowCreateDialog(true)
+      return
+    }
+    try {
+      await CreateCluster(status.cluster_name)
+      addNotification({
+        type: 'success',
+        title: 'Cluster Created',
+        message: `Cluster "${status.cluster_name}" has been created`,
+      })
+      loadData()
+    } catch (error: any) {
+      addNotification({
+        type: 'error',
+        title: 'Create Cluster Failed',
+        message: error?.message || 'Unknown error',
+      })
+    }
+  }
+
+  const handleJoinCluster = async () => {
+    if (!joinAddress || !joinPairingCode) {
+      setShowJoinDialog(true)
+      return
+    }
+    try {
+      await JoinCluster(joinAddress, joinPairingCode)
+      addNotification({
+        type: 'success',
+        title: 'Joined Cluster',
+        message: 'Successfully joined the cluster',
+      })
+      setShowJoinDialog(false)
+      setJoinAddress('')
+      setJoinPairingCode('')
+      loadData()
+    } catch (error: any) {
+      addNotification({
+        type: 'error',
+        title: 'Join Cluster Failed',
+        message: error?.message || 'Unknown error',
+      })
+    }
+  }
+
+  const handleDiscover = () => {
+    loadDiscovered()
+  }
 
   if (loading) {
     return (
@@ -68,16 +138,96 @@ export function Cluster() {
             <Loader2 className={cn('w-4 h-4', refreshing && 'animate-spin')} />
             Refresh
           </button>
-          <button className="btn-primary">
+          <button onClick={handleCreateCluster} className="btn-primary">
             <Plus className="w-4 h-4" />
             Create Cluster
           </button>
-          <button className="btn-secondary">
+          <button onClick={() => setShowJoinDialog(true)} className="btn-secondary">
             <Wifi className="w-4 h-4" />
             Join Cluster
           </button>
         </div>
       </div>
+
+      {/* Create Cluster Dialog */}
+      {showCreateDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl p-6 md:p-8 max-w-md w-full mx-4">
+            <h2 className="text-xl font-semibold text-surface-900 dark:text-white mb-4">Create New Cluster</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="label">Cluster Name</label>
+                <input
+                  type="text"
+                  defaultValue={status?.cluster_name || ''}
+                  className="input"
+                  placeholder="My NEURON Cluster"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowCreateDialog(false)}
+                  className="btn-secondary flex-1"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCreateCluster}
+                  className="btn-primary flex-1"
+                >
+                  Create
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Join Cluster Dialog */}
+      {showJoinDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl p-6 md:p-8 max-w-md w-full mx-4">
+            <h2 className="text-xl font-semibold text-surface-900 dark:text-white mb-4">Join Existing Cluster</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="label">Coordinator Address</label>
+                <input
+                  type="text"
+                  value={joinAddress}
+                  onChange={(e) => setJoinAddress(e.target.value)}
+                  className="input"
+                  placeholder="192.168.1.10:50051"
+                />
+              </div>
+              <div>
+                <label className="label">Pairing Code</label>
+                <input
+                  type="text"
+                  value={joinPairingCode}
+                  onChange={(e) => setJoinPairingCode(e.target.value)}
+                  className="input"
+                  placeholder="A1B2-C3D4-E5F6-G7H8"
+                />
+                <p className="text-sm text-surface-500 mt-1">Get this code from the cluster administrator</p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowJoinDialog(false)}
+                  className="btn-secondary flex-1"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleJoinCluster}
+                  className="btn-primary flex-1"
+                >
+                  Join
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cluster Info Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -277,7 +427,7 @@ export function Cluster() {
         <div className="card">
           <div className="p-6 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
             <h2 className="text-xl font-semibold text-surface-900 dark:text-white">Discovered Clusters</h2>
-            <button className="btn-secondary text-sm" onClick={() => {}}>
+            <button className="btn-secondary text-sm" onClick={handleDiscover}>
               <RotateCcw className="w-4 h-4 mr-2" />
               Scan
             </button>
@@ -296,21 +446,39 @@ export function Cluster() {
                   </tr>
                 </thead>
                 <tbody>
+                  {discovered.length > 0 ? (
+                    discovered.map((c) => (
+                      <tr key={c.ID}>
+                        <td className="font-mono">{c.Name || c.ID}</td>
+                        <td>{c.Address}</td>
+                        <td>{c.Metadata?.version || 'unknown'}</td>
+                        <td>
+                          <span className="badge badge-success">Active</span>
+                        </td>
+                        <td>{c.LastSeen || 'Just now'}</td>
+                        <td>
+                          <button
+                            onClick={() => {
+                              setJoinAddress(c.Address)
+                              setShowJoinDialog(true)
+                            }}
+                            className="btn-ghost btn-icon p-1" title="Join"
+                          >
+                            <Wifi className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={6} className="text-center py-8 text-surface-500">
+                        No clusters discovered on the network
+                      </td>
+                    </tr>
+                  )}
                   <tr>
-                    <td className="font-mono">Local Cluster</td>
-                    <td>127.0.0.1:50051</td>
-                    <td>0.13.0</td>
-                    <td><span className="badge badge-success">Active</span></td>
-                    <td>Just now</td>
-                    <td>
-                      <button className="btn-ghost btn-icon p-1" title="Join">
-                        <Wifi className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td colSpan={6} className="text-center py-8 text-surface-500">
-                      No other clusters discovered on the network
+                    <td colSpan={6} className="text-center py-4 text-surface-500">
+                      <p className="text-sm">Use manual entry above to connect by address and pairing code</p>
                     </td>
                   </tr>
                 </tbody>
