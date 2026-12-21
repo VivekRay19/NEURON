@@ -24,8 +24,6 @@ import {
   Users,
   Play,
   StopCircle,
-  Key,
-  Wifi,
   LayoutGrid,
   BarChart3,
   FileText,
