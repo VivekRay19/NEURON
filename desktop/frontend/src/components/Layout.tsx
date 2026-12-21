@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useCallback } from 'react'
-import { Outlet, NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
   Server,
@@ -61,7 +61,7 @@ const workerNavigation: NavItem[] = [
   { name: 'Profile & Device', href: '/profile', icon: User },
 ]
 
-export function Layout() {
+export function Layout({ children }: { children?: React.ReactNode }) {
   const location = useLocation()
   const {
     sidebarCollapsed,
@@ -436,8 +436,8 @@ export function Layout() {
           </header>
 
           <div className="p-4 lg:p-6">
-            <Outlet />
-          </div>
+          {children}
+        </div>
         </main>
       </div>
     </div>
