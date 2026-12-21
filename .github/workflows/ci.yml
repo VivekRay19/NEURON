@@ -76,6 +76,7 @@ jobs:
         run: npm ci
 
       - name: Generate Wails bindings
+        working-directory: desktop
         run: wails generate
 
       - name: TypeScript check
