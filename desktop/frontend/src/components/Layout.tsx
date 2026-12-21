@@ -224,7 +224,7 @@ export function Layout() {
                 title={sidebarCollapsed ? item.name : undefined}
               >
                 {(() => {
-                  const Icon = item.icon as React.FC<{ className?: string }>
+                  const Icon = item.icon as React.FC<any>
                   return <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
                 })()}
                 {!sidebarCollapsed && <span>{item.name}</span>}
