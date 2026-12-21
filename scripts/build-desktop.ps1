@@ -174,9 +174,9 @@ if (-not $SkipFrontend) {
 
 # Build Wails application
 Write-Status "Building Wails application..."
-Set-Location "$ProjectRoot\desktop"
+Set-Location "$ProjectRoot"
 
-$wailsBuild = wails build -platform windows -clean
+$wailsBuild = wails build -platform windows -clean -o "$ProjectRoot\desktop\build\bin"
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Wails build failed"
     exit 1
