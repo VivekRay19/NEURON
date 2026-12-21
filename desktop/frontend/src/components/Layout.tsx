@@ -31,7 +31,7 @@ const SlidersHorizontal = Settings
 interface NavItem {
   name: string
   href: string
-  icon: React.ElementType
+  icon: any
 }
 
 import { useAppStore } from '../store/appStore'
