@@ -9,10 +9,6 @@ import {
   Shield,
   CheckCircle,
   AlertCircle,
-  ShieldCheck,
-  Copy,
-  Wifi,
-  Key,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+﻿import { useState, useEffect, useCallback } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   Bell,
   Moon,
-  Sun,
   Menu,
   X,
   Search,
@@ -22,23 +21,55 @@ import {
   Brain,
   Network,
   Cpu,
+  Users,
+  Play,
+  StopCircle,
+  Key,
+  Wifi,
+  LayoutGrid,
+  BarChart3,
+  FileText,
+  GitPullRequest,
+  ArrowRight,
+  Power,
+  HardDrive,
+  Monitor as MonitorIcon,
+  Smartphone,
+  HelpCircle,
+  BookOpen,
+  GraduationCap,
+  RefreshCw,
+  TrendingUp,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
 
-const navigation = [
+const hostNavigation = [
   { name: 'Overview', href: '/overview', icon: LayoutDashboard },
-  { name: 'Cluster', href: '/cluster', icon: Server },
-  { name: 'Computers', href: '/computers', icon: Monitor },
-  { name: 'Jobs', href: '/jobs', icon: Briefcase },
-  { name: 'Runtimes', href: '/runtimes', icon: Cpu },
-  { name: 'Adapters', href: '/adapters', icon: Shield },
-  { name: 'Applications', href: '/applications', icon: Zap },
-  { name: 'Workload Intelligence', href: '/workload-intelligence', icon: Brain },
-  { name: 'Distribution Control', href: '/distribution', icon: Network },
-  { name: 'Activity', href: '/activity', icon: Activity },
-  { name: 'Security', href: '/security', icon: Settings },
+  { name: 'Workloads', href: '/workloads', icon: Briefcase },
+  { name: 'Workers', href: '/workers', icon: Users },
+  { name: 'Tasks', href: '/tasks', icon: Play },
+  { name: 'Execution History', href: '/execution-history', icon: FileText },
+  { name: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { name: 'Logs', href: '/logs', icon: Activity },
+  { name: 'Notifications', href: '/notifications', icon: Bell },
+  { name: 'Settings', href: '/settings', icon: Settings },
+  { name: 'Profile & Device', href: '/profile', icon: User },
 ]
+
+const workerNavigation = [
+  { name: 'Overview', href: '/overview', icon: LayoutDashboard },
+  { name: 'My Tasks', href: '/my-tasks', icon: Play },
+  { name: 'Resources', href: '/resources', icon: MonitorIcon },
+  { name: 'Preferences', href: '/preferences', icon: SlidersHorizontal },
+  { name: 'Execution History', href: '/execution-history', icon: FileText },
+  { name: 'Logs & Diagnostics', href: '/logs', icon: Activity },
+  { name: 'Settings', href: '/settings', icon: Settings },
+  { name: 'Profile & Device', href: '/profile', icon: User },
+]
+
+// SlidersHorizontal icon not in lucide-react, use Settings as fallback
+const SlidersHorizontal = Settings
 
 export function Layout() {
   const location = useLocation()
@@ -50,21 +81,46 @@ export function Layout() {
     notifications,
     unreadNotifications,
     clusterStatus,
+    setCurrentView,
+    currentView,
   } = useAppStore()
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+  const [role, setRole] = useState<'host' | 'worker' | null>(null)
+
+  // Determine role from current view or cluster status
+  useEffect(() => {
+    const inferredRole = clusterStatus?.coordinatorState !== 'Offline' && clusterStatus?.coordinatorState !== '' ? 'host' : 'worker'
+    if (!role) setRole(inferredRole)
+  }, [clusterStatus, role])
+
+  const navigation = role === 'host' ? hostNavigation : workerNavigation
 
   useEffect(() => {
     document.documentElement.classList.remove('light', 'dark')
+    document.documentElement.classList.add('bg-[#0B0714]')
     if (theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark')
     } else {
       document.documentElement.classList.add('light')
     }
   }, [theme])
+
+  const handleCommandPalette = useCallback((e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      e.preventDefault()
+      setCommandPaletteOpen(!commandPaletteOpen)
+    }
+  }, [commandPaletteOpen])
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleCommandPalette)
+    return () => window.removeEventListener('keydown', handleCommandPalette)
+  }, [handleCommandPalette])
 
   const handleNotificationClick = (notification: { id: string; read: boolean; title: string; message: string; timestamp: number; type: string }) => {
     console.log('Notification clicked:', notification)
@@ -74,50 +130,95 @@ export function Layout() {
     e.preventDefault()
   }
 
+  const handleRoleSwitch = () => {
+    setRole(prev => prev === 'host' ? 'worker' : 'host')
+  }
+
   return (
-    <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
+    <div className="min-h-screen bg-[#0B0714] text-white flex overflow-hidden">
+      {/* Command Palette Overlay */}
+      {commandPaletteOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setCommandPaletteOpen(false)}>
+          <div className="bg-[#151021] border border-[#2A1F3F] rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-in">
+            <h2 className="text-lg font-semibold text-white mb-4">Command Palette</h2>
+            <p className="text-xs text-[#A1A1AA] mb-4">Ctrl+K</p>
+            <div className="space-y-2">
+              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+                <span>New Workload</span>
+                <span className="text-[#A855F7]">Ctrl+N</span>
+              </button>
+              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+                <span>Add Worker</span>
+                <span className="text-[#A855F7]">Ctrl+W</span>
+              </button>
+              {role === 'host' && (
+                <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+                  <span>Start Cluster</span>
+                  <span className="text-[#A855F7]">Ctrl+S</span>
+                </button>
+              )}
+              {role === 'host' && (
+                <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+                  <span>Stop Cluster</span>
+                  <span className="text-[#A855F7]">Ctrl+Shift+S</span>
+                </button>
+              )}
+              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+                <span>Open Analytics</span>
+                <span className="text-[#A855F7]">Ctrl+A</span>
+              </button>
+            </div>
+            <p className="mt-4 text-xs text-[#6B6B6B]">Press Escape to close</p>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Backdrop */}
       {mobileSidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-black/60 z-40 lg:hidden"
           onClick={() => setMobileSidebarOpen(false)}
           aria-hidden="true"
         />
       )}
 
+      {/* Sidebar */}
       <aside
         className={cn(
-          'fixed lg:static inset-y-0 left-0 z-50 bg-white dark:bg-surface-900 border-r border-surface-200 dark:border-surface-700 transition-all duration-300 ease-in-out',
-          sidebarCollapsed ? 'w-16' : 'w-64',
+          'fixed lg:static inset-y-0 left-0 z-50 bg-[#151021] border-r border-[#2A1F3F] transition-all duration-300 ease-in-out',
+          sidebarCollapsed ? 'w-20' : 'w-72',
           mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
         aria-label="Main navigation"
       >
-        <div className={cn('flex items-center justify-between h-16 px-4 border-b border-surface-200 dark:border-surface-700', sidebarCollapsed && 'justify-center')}>
+        <div className={cn('flex items-center justify-between h-16 px-4 border-b border-[#2A1F3F]', sidebarCollapsed && 'justify-center')}>
           {!sidebarCollapsed && (
-            <NavLink to="/overview" className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
+            <NavLink to="/overview" className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-xl flex items-center justify-center shadow-lg shadow-[#A855F7]/30">
                 <Server className="w-5 h-5 text-white" />
               </div>
-              <span className="font-semibold text-lg text-surface-900 dark:text-white">NEURON</span>
+              <span className="font-semibold text-lg text-white tracking-tight">NEURON</span>
             </NavLink>
           )}
           {sidebarCollapsed && (
-            <NavLink to="/overview" className="p-2" aria-label="NEURON Home">
-              <Server className="w-6 h-6 text-primary-600" />
+            <NavLink to="/overview" className="p-2.5" aria-label="NEURON Home">
+              <div className="w-8 h-8 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-lg flex items-center justify-center shadow-lg shadow-[#A855F7]/30">
+                <Server className="w-5 h-5 text-white" />
+              </div>
             </NavLink>
           )}
           {!sidebarCollapsed && (
             <button
               onClick={toggleSidebar}
-              className="p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+              className="p-2 rounded-lg hover:bg-[#2A1F3F] transition-colors"
               aria-label="Collapse sidebar"
             >
-              <ChevronLeft className="w-5 h-5 text-surface-500" />
+              <ChevronLeft className="w-5 h-5 text-[#A1A1AA]" />
             </button>
           )}
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Main navigation">
+        <nav className="flex-1 overflow-y-auto p-3 space-y-0.5" aria-label="Main navigation">
           {navigation.map((item) => {
             const isActive = location.pathname === item.href
             return (
@@ -125,11 +226,11 @@ export function Layout() {
                 key={item.name}
                 to={item.href}
                 className={({ isActive: isActiveProp }) => cn(
-                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150',
+                  'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150',
                   sidebarCollapsed ? 'justify-center px-2' : '',
                   isActiveProp
-                    ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                    : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-white'
+                    ? 'bg-[#7C3AED] text-white font-semibold shadow-lg shadow-[#A855F7]/20'
+                    : 'text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors'
                 )}
                 aria-current={isActive ? 'page' : undefined}
                 title={sidebarCollapsed ? item.name : undefined}
@@ -141,184 +242,213 @@ export function Layout() {
           })}
         </nav>
 
-        <div className="p-3 border-t border-surface-200 dark:border-surface-700">
-          <div className="flex items-center gap-3 p-2 rounded-lg bg-surface-50 dark:bg-surface-800/50">
-            <div className="w-8 h-8 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
-              <Server className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+        <div className="p-3 border-t border-[#2A1F3F]">
+          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#2A1F3F]/50">
+            <div className="w-9 h-9 bg-[#A855F7]/20 rounded-lg flex items-center justify-center">
+              <Server className="w-5 h-5 text-[#A855F7]" />
             </div>
             {!sidebarCollapsed && (
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-surface-900 dark:text-white truncate">Local Cluster</p>
-                <p className="text-xs text-surface-500 truncate">
-                  {clusterStatus?.onlineWorkers || 0} workers â€¢ {clusterStatus?.activeJobs || 0} active jobs
+                <p className="text-xs font-medium text-white truncate">{role === 'host' ? 'Cluster Host' : 'Cluster Worker'}</p>
+                <p className="text-xs text-[#6B6B6B] truncate">
+                  {clusterStatus?.onlineWorkers || 0} workers • {clusterStatus?.activeJobs || 0} active
                 </p>
               </div>
             )}
           </div>
         </div>
+
+        {/* Role Switcher at bottom of sidebar */}
+        {!sidebarCollapsed && (
+          <div className="p-3 mt-3 border-t border-[#2A1F3F]/50">
+            <button
+              onClick={handleRoleSwitch}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#2A1F3F] hover:bg-[#3A2E4F] text-sm text-[#A1A1AA] transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <User className="w-4 h-4" />
+                Switch to {role === 'host' ? 'Worker' : 'Host'} Mode
+              </span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </aside>
 
-      {mobileSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-          onClick={() => setMobileSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
+      {/* Mobile Menu Button */}
       <button
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-white dark:bg-surface-900 rounded-lg shadow-lg border border-surface-200 dark:border-surface-700"
+        className="lg:hidden fixed top-4 left-4 z-50 p-2.5 bg-[#151021] rounded-lg shadow-xl border border-[#2A1F3F]"
         onClick={() => setMobileSidebarOpen(true)}
         aria-label="Open menu"
       >
-        <Menu className="w-6 h-6 text-surface-700 dark:text-surface-300" />
+        <Menu className="w-5 h-5 text-[#A1A1AA]" />
       </button>
 
-      <main className={cn('flex-1 lg:ml-0 transition-all duration-300', sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64')}>
-        <header className="sticky top-0 z-30 bg-white/80 dark:bg-surface-900/80 backdrop-blur-sm border-b border-surface-200 dark:border-surface-700">
-          <div className="flex items-center justify-between h-16 px-4 lg:px-6">
-            <div className="flex-1 lg:flex-none max-w-md">
-              <form onSubmit={handleSearch} className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search jobs, workers, adapters..."
-                  className="w-full pl-10 pr-4 py-2 bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg text-sm text-surface-900 dark:text-white placeholder-surface-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors"
-                  aria-label="Search"
-                />
-              </form>
-            </div>
+      {/* Main Content */}
+      <div className="flex-1 lg:ml-0 relative overflow-hidden">
+        {/* Decorative Background */}
+        <div className="absolute inset-0 -z-10 opacity-30 pointer-events-none">
+          <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#A855F7]/20 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#7C3AED]/20 rounded-full blur-3xl" />
+        </div>
 
-            <div className="flex items-center gap-2 ml-auto">
-              <button
-                onClick={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')}
-                className="p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-                aria-label={theme === 'dark' ? 'Switch to light mode' : theme === 'light' ? 'Switch to system theme' : 'Switch to dark mode'}
-              >
-                {theme === 'dark' ? (
-                  <Sun className="w-5 h-5 text-yellow-500" />
-                ) : theme === 'light' ? (
-                  <Monitor className="w-5 h-5 text-surface-600" />
-                ) : (
-                  <Moon className="w-5 h-5 text-surface-600" />
-                )}
-              </button>
+        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+          {/* Top Header */}
+          <header className="sticky top-0 z-20 bg-[#151021]/80 backdrop-blur-md border-b border-[#2A1F3F] mb-8">
+            <div className="flex items-center justify-between h-16 px-4 lg:px-6">
+              <div className="flex-1 lg:flex-none max-w-md">
+                <form onSubmit={handleSearch} className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#6B6B6B]" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search workloads, workers, tasks..."
+                    className="w-full pl-10 pr-4 py-2 bg-[#2A1F3F] border border-[#3A2E4F] rounded-lg text-sm text-white placeholder-[#6B6B6B] focus:outline-none focus:ring-2 focus-ring:#A855F7 focus:border-transparent transition-colors"
+                    aria-label="Global search"
+                  />
+                </form>
+              </div>
 
-              <div className="relative">
+              <div className="flex items-center gap-3 ml-auto">
+                {/* Role Badge */}
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2A1F3F] border border-[#3A2E4F] text-xs font-medium">
+                  <div className={cn('w-2 h-2 rounded-full', role === 'host' ? 'bg-[#A855F7] shadow-[0_0_8px_#A855F7/40]' : 'bg-[#22C55E] shadow-[0_0_8px_#22C55E/40]'})} />
+                  <span className="text-white">{role === 'host' ? 'Host Mode' : 'Worker Mode'}</span>
+                </div>
+
                 <button
-                  onClick={() => setNotificationsOpen(!notificationsOpen)}
-                  className="relative p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-                  aria-label={`Notifications${unreadNotifications > 0 ? ` (${unreadNotifications} unread)` : ''}`}
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')}
+                  className="p-2.5 rounded-lg hover:bg-[#2A1F3F] transition-colors"
+                  aria-label={theme === 'dark' ? 'Switch to light mode' : theme === 'light' ? 'Switch to system theme' : 'Switch to dark mode'}
                 >
-                  <Bell className="w-5 h-5 text-surface-600 dark:text-surface-400" />
-                  {unreadNotifications > 0 && (
-                    <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-medium rounded-full flex items-center justify-center">
-                      {unreadNotifications > 9 ? '9+' : unreadNotifications}
-                    </span>
+                  {theme === 'dark' ? (
+                    <Moon className="w-5 h-5 text-[#A1A1AA]" />
+                  ) : theme === 'light' ? (
+                    <MonitorIcon className="w-5 h-5 text-[#A1A1AA]" />
+                  ) : (
+                    <Sun className="w-5 h-5 text-[#A1A1AA]" />
                   )}
                 </button>
 
-                {notificationsOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-surface-900 rounded-lg shadow-lg border border-surface-200 dark:border-surface-700 py-1 z-50">
-                    <div className="px-4 py-3 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
-                      <h3 className="font-semibold text-surface-900 dark:text-white">Notifications</h3>
-                      <button
-                        onClick={() => setNotificationsOpen(false)}
-                        className="p-1 rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                        aria-label="Close notifications"
-                      >
-                        <X className="w-4 h-4 text-surface-500" />
-                      </button>
-                    </div>
-                    <div className="max-h-96 overflow-y-auto">
-                      {notifications.length === 0 ? (
-                        <div className="px-4 py-8 text-center text-surface-500 text-sm">
-                          No notifications
-                        </div>
-                      ) : (
-                        notifications.slice(0, 10).map((notification) => (
-                          <button
-                            key={notification.id}
-                            onClick={() => handleNotificationClick(notification)}
-                            className={cn(
-                              'w-full px-4 py-3 text-left hover:bg-surface-50 dark:hover:bg-surface-800/50 border-b border-surface-100 dark:border-surface-800',
-                              !notification.read && 'bg-blue-50 dark:bg-blue-900/20'
-                            )}
-                          >
-                            <div className="flex items-start gap-3">
-                              <div className={cn(
-                                'w-2 h-2 rounded-full mt-1.5 flex-shrink-0',
-                                notification.type === 'success' && 'bg-green-500',
-                                notification.type === 'error' && 'bg-red-500',
-                                notification.type === 'warning' && 'bg-yellow-500',
-                                notification.type === 'info' && 'bg-blue-500'
-                              )} />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-surface-900 dark:text-white">{notification.title}</p>
-                                <p className="text-sm text-surface-600 dark:text-surface-400 truncate">{notification.message}</p>
-                                <p className="text-xs text-surface-400 mt-1">
-                                  {new Date(notification.timestamp).toLocaleTimeString()}
-                                </p>
+                <div className="relative">
+                  <button
+                    onClick={() => setNotificationsOpen(!notificationsOpen)}
+                    className="relative p-2.5 rounded-lg hover:bg-[#2A1F3F] transition-colors"
+                    aria-label={`Notifications${unreadNotifications > 0 ? ` (${unreadNotifications} unread)` : ''}`}
+                  >
+                    <Bell className="w-5 h-5 text-[#A1A1AA]" />
+                    {unreadNotifications > 0 && (
+                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-[#A855F7] text-white text-xs font-bold rounded-full flex items-center justify-center">
+                        {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                      </span>
+                    )}
+                  </button>
+
+                  {notificationsOpen && (
+                    <div className="absolute right-0 mt-2 w-80 bg-[#151021] rounded-2xl shadow-2xl border border-[#2A1F3F] py-1 z-50">
+                      <div className="px-6 py-4 border-b border-[#2A1F3F] flex items-center justify-between">
+                        <h3 className="font-semibold text-white">Notifications</h3>
+                        <button
+                          onClick={() => setNotificationsOpen(false)}
+                          className="p-1.5 rounded hover:bg-[#2A1F3F]"
+                          aria-label="Close notifications"
+                        >
+                          <X className="w-4 h-4 text-[#A1A1AA]" />
+                        </button>
+                      </div>
+                      <div className="max-h-96 overflow-y-auto">
+                        {notifications.length === 0 ? (
+                          <div className="px-6 py-8 text-center text-[#6B6B6B] text-sm">
+                            No notifications
+                          </div>
+                        ) : (
+                          notifications.slice(0, 10).map((notification) => (
+                            <button
+                              key={notification.id}
+                              onClick={() => handleNotificationClick(notification)}
+                              className={cn(
+                                'w-full px-6 py-3 text-left hover:bg-[#2A1F3F] border-b border-[#2A1F3F]/50',
+                                !notification.read && 'bg-[#A855F7]/10'
+                              )}
+                            >
+                              <div className="flex items-start gap-3">
+                                <div className={cn(
+                                  'w-2 h-2 rounded-full mt-1 flex-shrink-0',
+                                  notification.type === 'success' && 'bg-[#22C55E]',
+                                  notification.type === 'error' && 'bg-[#EF4444]',
+                                  notification.type === 'warning' && 'bg-[#EAB308]',
+                                  notification.type === 'info' && 'bg-[#3B82F6]'
+                                )} />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium text-white">{notification.title}</p>
+                                  <p className="text-sm text-[#6B6B6B] truncate">{notification.message}</p>
+                                  <p className="text-xs text-[#6B6B6B] mt-1">
+                                    {new Date(notification.timestamp).toLocaleTimeString()}
+                                  </p>
+                                </div>
                               </div>
-                            </div>
-                          </button>
-                        ))
-                      )}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                      <div className="px-6 py-3 border-t border-[#2A1F3F]">
+                        <button className="text-sm text-[#A855F7] font-medium w-full text-left hover:text-[#C084FC]">
+                          View all notifications
+                        </button>
+                      </div>
                     </div>
-                    <div className="px-4 py-2 border-t border-surface-200 dark:border-surface-700">
-                      <button className="text-sm text-primary-600 hover:text-primary-700 font-medium w-full text-left">
-                        View all notifications
+                  )}
+                </div>
+
+                <div className="relative">
+                  <button
+                    onClick={() => setUserMenuOpen(!userMenuOpen)}
+                    className="flex items-center gap-2 p-2.5 rounded-lg hover:bg-[#2A1F3F] transition-colors"
+                    aria-label="User menu"
+                  >
+                    <div className="w-8 h-8 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-full flex items-center justify-center">
+                      <User className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="hidden sm:block text-sm font-medium text-[#A1A1AA]">{role === 'host' ? 'Cluster Admin' : 'Worker'}</span>
+                    <ChevronDown className="w-4 h-4 text-[#6B6B6B]" />
+                  </button>
+
+                  {userMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-56 bg-[#151021] rounded-2xl shadow-2xl border border-[#2A1F3F] py-1 z-50">
+                      <div className="px-6 py-4 border-b border-[#2A1F3F]">
+                        <p className="text-sm font-medium text-white">{role === 'host' ? 'Cluster Administrator' : 'Cluster Worker'}</p>
+                        <p className="text-xs text-[#6B6B6B]">NEURON Desktop</p>
+                      </div>
+                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors">
+                        <User className="w-4 h-4" />
+                        Profile
+                      </button>
+                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors">
+                        <Settings className="w-4 h-4" />
+                        Settings
+                      </button>
+                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors">
+                        <HelpCircle className="w-4 h-4" />
+                        Help & Support
+                      </button>
+                      <div className="border-t border-[#2A1F3F] my-1" />
+                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-[#EF4444] hover:bg-[#2A1F3F] hover:text-[#EF4444]/50 transition-colors" onClick={() => window.runtime?.Quit?.()}>
+                        <Power className="w-4 h-4" />
+                        Quit NEURON
                       </button>
                     </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="relative">
-                <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-                  aria-label="User menu"
-                >
-                  <div className="w-8 h-8 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center">
-                    <Server className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                  </div>
-                  <span className="hidden sm:block text-sm font-medium text-surface-700 dark:text-surface-300">Admin</span>
-                  <ChevronDown className="w-4 h-4 text-surface-500" />
-                </button>
-
-                {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-surface-900 rounded-lg shadow-lg border border-surface-200 dark:border-surface-700 py-1 z-50">
-                    <div className="px-4 py-2 border-b border-surface-200 dark:border-surface-700">
-                      <p className="text-sm font-medium text-surface-900 dark:text-white">Administrator</p>
-                      <p className="text-xs text-surface-500">admin@neuron.local</p>
-                    </div>
-                    <button className="dropdown-item w-full flex items-center gap-2 px-4 py-2 text-sm hover:bg-surface-100 dark:hover:bg-surface-800">
-                      <User className="w-4 h-4" />
-                      Profile
-                    </button>
-                    <button className="dropdown-item w-full flex items-center gap-2 px-4 py-2 text-sm hover:bg-surface-100 dark:hover:bg-surface-800">
-                      <Settings className="w-4 h-4" />
-                      Settings
-                    </button>
-                    <div className="dropdown-divider border-t border-surface-200 dark:border-surface-700 my-1" />
-                    <button className="dropdown-item w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-surface-100 dark:hover:bg-surface-800" onClick={() => window.runtime?.Quit?.()}>
-                      <LogOut className="w-4 h-4" />
-                      Sign out
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        </header>
+          </header>
 
-        <div className="p-4 lg:p-6">
-          <Outlet />
-        </div>
-      </main>
+          <div className="p-4 lg:p-6">
+            <Outlet />
+          </div>
+        </main>
+      </div>
     </div>
   )
 }
