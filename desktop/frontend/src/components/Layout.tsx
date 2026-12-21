@@ -23,13 +23,8 @@ import {
   Power,
   Monitor as MonitorIcon,
   HelpCircle,
-  BookOpen,
-  GraduationCap,
-  RefreshCw,
-  TrendingUp,
+  Sun,
 } from 'lucide-react'
-import { useAppStore } from '../store/appStore'
-import { cn } from '../lib/utils'
 
 // SlidersHorizontal icon not in lucide-react, use Settings as fallback
 const SlidersHorizontal = Settings
@@ -39,6 +34,9 @@ interface NavItem {
   href: string
   icon: React.ComponentType<{ className?: string }>
 }
+
+import { useAppStore } from '../store/appStore'
+import { cn } from '../lib/utils'
 
 const hostNavigation: NavItem[] = [
   { name: 'Overview', href: '/overview', icon: LayoutDashboard },
@@ -74,8 +72,6 @@ export function Layout() {
     notifications,
     unreadNotifications,
     clusterStatus,
-    setCurrentView,
-    currentView,
   } = useAppStore()
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
