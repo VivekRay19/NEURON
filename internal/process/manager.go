@@ -192,8 +192,8 @@ func (p *ProcessStatus) GetStatus() ProcessStatus {
 func (m *ProcessManager) StartCoordinator(ctx context.Context, config map[string]string) (*ProcessStatus, error) {
 	m.mu.Lock()
 
-	// Check if already running
-	if proc, ok := m.processes["coordinator"]; ok && proc.Status == "running" {
+	// Check if already running or in a non-stopped state
+	if proc, ok := m.processes["coordinator"]; ok && proc.Status != "stopped" {
 		m.mu.Unlock()
 		return proc.GetStatusPtr(), fmt.Errorf("coordinator already running (PID: %d)", proc.PID)
 	}
@@ -313,9 +313,28 @@ func (m *ProcessManager) StopCoordinator(ctx context.Context) error {
 		return fmt.Errorf("coordinator not managed")
 	}
 
-	if proc.Status == "stopped" {
+	if proc.Status == "stopped" || proc.Status == "error" {
+		// Cancel any pending restart timer before returning
+		if timer, ok := m.restartTimers["coordinator"]; ok {
+			timer.Stop()
+			delete(m.restartTimers, "coordinator")
+		}
+		// If already in error state, mark as stopped explicitly
+		if proc.Status == "error" {
+			proc.mu.Lock()
+			proc.Status = "stopped"
+			now := time.Now()
+			proc.StoppedAt = &now
+			proc.mu.Unlock()
+		}
 		m.mu.Unlock()
 		return nil
+	}
+
+	// Cancel any pending restart timer
+	if timer, ok := m.restartTimers["coordinator"]; ok {
+		timer.Stop()
+		delete(m.restartTimers, "coordinator")
 	}
 
 	proc.mu.Lock()
