@@ -145,11 +145,11 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 
 ### GitHub Synchronization
 
-- [ ] M22 stabilization commit created
-- [ ] M23 foundation commit created
-- [ ] Changes pushed to origin/master
-- [ ] Remote synchronization verified
-- [ ] Final commit SHAs reported
+- [x] M22 stabilization commit created
+- [x] M23 foundation commit created
+- [x] Changes pushed to origin/master
+- [x] Remote synchronization verified
+- [x] Final commit SHAs reported
 
 ---
 
@@ -191,7 +191,7 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 ### Already Implemented (not future work)
 
 - [x] Circuit breakers (CLOSED/OPEN/HALF_OPEN, observation window, cooldown)
-- [ ] Cross-runtime task migration (coordinator failover with atomic reassignment)
+- [x] Cross-runtime task migration (coordinator failover with atomic reassignment)
 - [x] Dashboard runtime monitoring (/api/runtimes/telemetry, /api/runtimes/circuit-breakers, /api/recovery-events)
 
 ### Not Claimed
@@ -216,7 +216,7 @@ This document defines the acceptance criteria for M23. M23 is NOT marked complet
 | GitHub Sync | 5 | 5 | âœ… COMPLETE |
 | Validation | 8 | 8 | âœ… COMPLETE (Cargo and race detector verified on Linux CI) |
 
-**Overall M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 + Phase 8 + Phase 8.5 Complete)
+**Overall M23 Status**: IN PROGRESS (Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 6 + Phase 7 + Phase 8 + Phase 8.5 Complete)
 
 ---
 
@@ -291,7 +291,7 @@ M23 can only be marked COMPLETE when:
 2. Physical multi-machine validation performed
 3. No false claims about implementation status
 
-**Current Status**: M23 Foundation + Phase 2 + Phase 3 + Phase 4 are complete. M23 as a milestone is NOT complete due to remaining items above.
+**Current Status**: M23 Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 6 + Phase 7 + Phase 8 + Phase 8.5 are complete. M23 as a milestone is NOT complete due to remaining items above.
 
 ---
 

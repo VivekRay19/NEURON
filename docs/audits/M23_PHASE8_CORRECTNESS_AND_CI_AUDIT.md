@@ -247,6 +247,6 @@ All Rust CI jobs passed on GitHub Actions run #50663087576 running on Ubuntu Lin
 ## Git References
 
 - Starting SHA: `c8d202441c1ea7cf734ce8542e6d7be85bd4eb78`
-- Final SHA: `PENDING_COMMIT_SHA` (will be updated after commit)
+- Final SHA: `a640d89c5d667d7db3c58878bc6f1e5cf31a83b7` (pushed to origin/master)
 - Remote: `https://github.com/VivekRay19/NEURON.git` (branch: `master`)
 - Remote SHA verified: matches local HEAD

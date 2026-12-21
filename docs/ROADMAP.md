@@ -661,7 +661,7 @@
 | Language | Role | Status |
 |----------|------|--------|
 | Go | Control plane, coordination, scheduling | ✅ Complete (existing) |
-| Rust | Native execution runtime | ✅ Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 7 Complete |
+| Rust | Native execution runtime | ✅ Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 6 + Phase 7 + Phase 8 + Phase 8.5 Complete |
 | Python | AI/ML inference, scientific computing | ✅ Complete (M19-M22) |
 | TypeScript | Desktop UI, dashboard | ✅ Complete (existing) |
 | C/C++ | Native performance (evaluated) | ⏸️ Not implemented |

@@ -89,7 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed - Milestone 23 Phase 8.3: CI Repair and Final Failover Correctness
 
 - **Linux Rust Executor Integration Tests** (`tests/unit/rust_integration_test.go`): Fixed fake Rust runtime script to use POSIX shell constructs (no bash `<<<` here-string or `read -ra` array). Replaced here-string redirection with `echo | sed` pipeline and bash array iteration with `set --` and `$@` for POSIX compliance across Linux/macOS CI runners.
-- **Audit Report SHA** (`docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md`): Updated final SHA to `57f6198560283fc9c8d9aaf2df4e5cf70893dfc7`; marked status as VERIFIED.
+- **Audit Report SHA** (`docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md`): Updated final SHA to `541ea40d758d929e114c15bb2f24414ceeeae9ef`; marked status as VERIFIED.
 
 ### Fixed - Milestone 22 Stabilization
 
