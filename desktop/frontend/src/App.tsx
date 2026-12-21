@@ -14,6 +14,7 @@ import { Onboarding } from './pages/Onboarding'
 import { WorkloadIntelligence } from './pages/WorkloadIntelligence'
 import { DistributionControl } from './pages/DistributionControl'
 import { Runtimes } from './pages/Runtimes'
+import { useAppStore } from './store/appStore'
 
 export function App() {
   const { isInitialized, initialize, isFirstRun } = useAppStore()

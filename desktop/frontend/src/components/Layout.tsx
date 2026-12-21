@@ -192,7 +192,7 @@ export function Layout() {
         <div className={cn('flex items-center justify-between h-16 px-4 border-b border-[#2A1F3F]', sidebarCollapsed && 'justify-center')}>
           {!sidebarCollapsed && (
             <NavLink to="/overview" className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-xl flex items-center justify-center shadow-lg shadow-[#A855F7]/30">
+              <div className="w-10 h-10 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-xl flex items-center justify-center shadow-lg">
                 <Server className="w-5 h-5 text-white" />
               </div>
               <span className="font-semibold text-lg text-white tracking-tight">NEURON</span>
@@ -200,7 +200,7 @@ export function Layout() {
           )}
           {sidebarCollapsed && (
             <NavLink to="/overview" className="p-2.5" aria-label="NEURON Home">
-              <div className="w-8 h-8 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-lg flex items-center justify-center shadow-lg shadow-[#A855F7]/30">
+              <div className="w-8 h-8 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-lg flex items-center justify-center shadow-lg">
                 <Server className="w-5 h-5 text-white" />
               </div>
             </NavLink>
@@ -227,7 +227,7 @@ export function Layout() {
                   'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150',
                   sidebarCollapsed ? 'justify-center px-2' : '',
                   isActiveProp
-                    ? 'bg-[#7C3AED] text-white font-semibold shadow-lg shadow-[#A855F7]/20'
+                    ? 'bg-[#7C3AED] text-white font-semibold shadow-lg'
                     : 'text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors'
                 )}
                 aria-current={isActive ? 'page' : undefined}
@@ -311,7 +311,7 @@ export function Layout() {
               <div className="flex items-center gap-3 ml-auto">
                 {/* Role Badge */}
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2A1F3F] border border-[#3A2E4F] text-xs font-medium">
-                  <div className={cn('w-2 h-2 rounded-full', role === 'host' ? 'bg-[#A855F7] shadow-[0_0_8px_#A855F7/40]' : 'bg-[#22C55E] shadow-[0_0_8px_#22C55E/40]'})} />
+                  <div className={cn('w-2 h-2 rounded-full', role === 'host' ? 'bg-[#A855F7]' : 'bg-[#22C55E]')} style={role === 'host' ? { boxShadow: '0 0 8px #A855F7/40' } : { boxShadow: '0 0 8px #22C55E/40' }} />
                   <span className="text-white">{role === 'host' ? 'Host Mode' : 'Worker Mode'}</span>
                 </div>
 
