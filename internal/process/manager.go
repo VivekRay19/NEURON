@@ -655,6 +655,10 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 		proc.Error = fmt.Sprintf("executable not found: %s", execPath)
 		proc.mu.Unlock()
 		log.Error().Str("executable", execPath).Msg("Executable not found")
+		// Handle automatic restart for unexpected failures
+		if proc.Type == ProcessTypeCoordinator || proc.Type == ProcessTypeWorker {
+			m.handleRestart(proc, spec)
+		}
 		return
 	}
 
@@ -686,6 +690,10 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 		proc.Error = fmt.Sprintf("failed to start process: %v", err)
 		proc.mu.Unlock()
 		log.Error().Err(err).Str("executable", execPath).Msg("Failed to start process")
+		// Handle automatic restart for unexpected failures
+		if proc.Type == ProcessTypeCoordinator || proc.Type == ProcessTypeWorker {
+			m.handleRestart(proc, spec)
+		}
 		return
 	}
 
@@ -728,6 +736,10 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 			if cmd.Process != nil {
 				cmd.Process.Kill()
 			}
+			// Handle automatic restart for unexpected failures
+			if proc.Type == ProcessTypeCoordinator || proc.Type == ProcessTypeWorker {
+				m.handleRestart(proc, spec)
+			}
 			return
 		}
 	case <-time.After(spec.ReadyTimeout):
@@ -738,6 +750,10 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 		log.Error().Str("name", proc.Name).Msg("Process readiness timeout")
 		if cmd.Process != nil {
 			cmd.Process.Kill()
+		}
+		// Handle automatic restart for unexpected failures
+		if proc.Type == ProcessTypeCoordinator || proc.Type == ProcessTypeWorker {
+			m.handleRestart(proc, spec)
 		}
 		return
 	case <-ctx.Done():
