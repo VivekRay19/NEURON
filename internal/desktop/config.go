@@ -5,6 +5,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"math/big"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/VivekRay19/NEURON/internal/security"
+	"github.com/rs/zerolog/log"
 )
 
 // DistributionConfig holds M18 distribution and rebalancing defaults.
@@ -117,9 +119,12 @@ func LoadConfig() (*Config, error) {
 
 	// Try to load from config file
 	configPath := GetConfigPath()
-	if _, err := os.ReadFile(configPath); err == nil {
-		// TODO: Parse JSON/TOML config
-		// For now, just use defaults
+	if data, err := os.ReadFile(configPath); err == nil {
+		if err := json.Unmarshal(data, config); err != nil {
+			log.Warn().Err(err).Str("path", configPath).Msg("Failed to parse config file, using defaults")
+		} else {
+			log.Info().Str("path", configPath).Msg("Configuration loaded from file")
+		}
 	}
 
 	// Override from environment variables
@@ -153,8 +158,22 @@ func LoadConfig() (*Config, error) {
 
 // SaveConfig saves the configuration to file
 func (c *Config) SaveConfig() error {
-	_ = GetConfigPath()
-	// TODO: Implement config serialization
+	configPath := GetConfigPath()
+	dataDir := filepath.Dir(configPath)
+	if err := os.MkdirAll(dataDir, 0755); err != nil {
+		return fmt.Errorf("create config directory: %w", err)
+	}
+
+	data, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal config: %w", err)
+	}
+
+	if err := os.WriteFile(configPath, data, 0644); err != nil {
+		return fmt.Errorf("write config file: %w", err)
+	}
+
+	log.Info().Str("path", configPath).Msg("Configuration saved")
 	return nil
 }
 

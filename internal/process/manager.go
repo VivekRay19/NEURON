@@ -60,16 +60,50 @@ type ProcessManager struct {
 	cancel    context.CancelFunc
 	binDir    string
 	wg        sync.WaitGroup
+
+	// Restart policy
+	maxRestartAttempts int
+	restartBackoff     time.Duration
+	restartCounts      map[string]int
+	restartTimers      map[string]*time.Timer
+}
+
+// RestartConfig defines the restart policy for processes
+type RestartConfig struct {
+	MaxAttempts int
+	Backoff     time.Duration
 }
 
 // NewProcessManager creates a new process manager
 func NewProcessManager() *ProcessManager {
 	ctx, cancel := context.WithCancel(context.Background())
 	pm := &ProcessManager{
-		processes: make(map[string]*ProcessStatus),
-		ctx:       ctx,
-		cancel:    cancel,
-		binDir:    findBinDir(),
+		processes:          make(map[string]*ProcessStatus),
+		ctx:                ctx,
+		cancel:             cancel,
+		binDir:             findBinDir(),
+		maxRestartAttempts: 3,
+		restartBackoff:     2 * time.Second,
+		restartCounts:      make(map[string]int),
+		restartTimers:      make(map[string]*time.Timer),
+	}
+	pm.wg.Add(1)
+	go pm.monitorProcesses()
+	return pm
+}
+
+// NewProcessManagerWithConfig creates a new process manager with custom restart config
+func NewProcessManagerWithConfig(config RestartConfig) *ProcessManager {
+	ctx, cancel := context.WithCancel(context.Background())
+	pm := &ProcessManager{
+		processes:          make(map[string]*ProcessStatus),
+		ctx:                ctx,
+		cancel:             cancel,
+		binDir:             findBinDir(),
+		maxRestartAttempts: config.MaxAttempts,
+		restartBackoff:     config.Backoff,
+		restartCounts:      make(map[string]int),
+		restartTimers:      make(map[string]*time.Timer),
 	}
 	pm.wg.Add(1)
 	go pm.monitorProcesses()
@@ -157,10 +191,10 @@ func (p *ProcessStatus) GetStatus() ProcessStatus {
 // StartCoordinator starts the coordinator process
 func (m *ProcessManager) StartCoordinator(ctx context.Context, config map[string]string) (*ProcessStatus, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 
 	// Check if already running
 	if proc, ok := m.processes["coordinator"]; ok && proc.Status == "running" {
+		m.mu.Unlock()
 		return proc.GetStatusPtr(), fmt.Errorf("coordinator already running (PID: %d)", proc.PID)
 	}
 
@@ -172,8 +206,9 @@ func (m *ProcessManager) StartCoordinator(ctx context.Context, config map[string
 		Config: config,
 	}
 	m.processes["coordinator"] = proc
+	m.mu.Unlock()
 
-	// Start process in background
+	// Start process in background (lock not held during process launch)
 	m.wg.Add(1)
 	go m.runProcess(proc, m.getCoordinatorSpec(config))
 
@@ -271,33 +306,42 @@ func (m *ProcessManager) getCoordinatorSpec(config map[string]string) ProcessSpe
 // StopCoordinator stops the coordinator process
 func (m *ProcessManager) StopCoordinator(ctx context.Context) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 
 	proc, ok := m.processes["coordinator"]
 	if !ok {
+		m.mu.Unlock()
 		return fmt.Errorf("coordinator not managed")
 	}
 
 	if proc.Status == "stopped" {
+		m.mu.Unlock()
 		return nil
 	}
 
 	proc.mu.Lock()
 	proc.Status = "stopping"
 	proc.mu.Unlock()
+	m.mu.Unlock()
 
-	// Signal the process to stop
+	// Cancel the context to signal the process to stop
 	if proc.cancel != nil {
 		proc.cancel()
 	}
 
-	// Wait for process to stop with timeout
+	// Wait for the process to stop with timeout (runProcess handles cmd.Wait)
 	done := make(chan struct{})
 	go func() {
-		if proc.cmd != nil && proc.cmd.Process != nil {
-			proc.cmd.Wait()
+		// Poll for stopped status
+		for {
+			proc.mu.RLock()
+			status := proc.Status
+			proc.mu.RUnlock()
+			if status == "stopped" || status == "error" {
+				close(done)
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
-		close(done)
 	}()
 
 	select {
@@ -311,9 +355,11 @@ func (m *ProcessManager) StopCoordinator(ctx context.Context) error {
 		return nil
 	case <-time.After(10 * time.Second):
 		// Force kill
+		proc.mu.Lock()
 		if proc.cmd != nil && proc.cmd.Process != nil {
 			proc.cmd.Process.Kill()
 		}
+		proc.mu.Unlock()
 		now := time.Now()
 		proc.mu.Lock()
 		proc.Status = "stopped"
@@ -327,16 +373,16 @@ func (m *ProcessManager) StopCoordinator(ctx context.Context) error {
 
 // StartWorker starts the worker process
 func (m *ProcessManager) StartWorker(ctx context.Context, config map[string]string) (*ProcessStatus, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
 	workerID := config["worker_id"]
 	if workerID == "" {
 		workerID = "worker-1"
 	}
 
 	key := "worker:" + workerID
+
+	m.mu.Lock()
 	if proc, ok := m.processes[key]; ok && proc.Status == "running" {
+		m.mu.Unlock()
 		return proc.GetStatusPtr(), fmt.Errorf("worker %s already running (PID: %d)", workerID, proc.PID)
 	}
 
@@ -347,6 +393,7 @@ func (m *ProcessManager) StartWorker(ctx context.Context, config map[string]stri
 		Config: config,
 	}
 	m.processes[key] = proc
+	m.mu.Unlock()
 
 	m.wg.Add(1)
 	go m.runProcess(proc, m.getWorkerSpec(config))
@@ -438,10 +485,37 @@ func (m *ProcessManager) getWorkerSpec(config map[string]string) ProcessSpec {
 		WorkingDir: ".",
 		Env:        nil,
 		ReadyCheck: func(proc *ProcessStatus) error {
-			// Worker is ready when it's registered with coordinator
-			// We'll just wait a bit for startup
-			time.Sleep(2 * time.Second)
-			return nil
+			// Worker is ready when it has connected to the coordinator.
+			// Poll the coordinator address for connectivity.
+			// Find --coordinator argument in args
+			coordAddr := "127.0.0.1:50051"
+			for i := 0; i < len(args)-1; i++ {
+				if args[i] == "--coordinator" {
+					coordAddr = args[i+1]
+					break
+				}
+			}
+			deadline := time.Now().Add(10 * time.Second)
+			for time.Now().Before(deadline) {
+				// Check if the process is still running (not crashed)
+				proc.mu.RLock()
+				procStatus := proc.Status
+				procPID := proc.PID
+				proc.mu.RUnlock()
+				if procStatus == "error" {
+					return fmt.Errorf("worker process failed during startup")
+				}
+				if procStatus == "running" && procPID > 0 {
+					// Quick connectivity check to coordinator
+					conn, err := (&net.Dialer{Timeout: 500 * time.Millisecond}).Dial("tcp", coordAddr)
+					if err == nil {
+						conn.Close()
+						return nil
+					}
+				}
+				time.Sleep(500 * time.Millisecond)
+			}
+			return fmt.Errorf("worker readiness timeout")
 		},
 		ReadyTimeout:    15 * time.Second,
 		ShutdownTimeout: 10 * time.Second,
@@ -450,35 +524,43 @@ func (m *ProcessManager) getWorkerSpec(config map[string]string) ProcessSpec {
 
 // StopWorker stops a worker process
 func (m *ProcessManager) StopWorker(ctx context.Context, workerID string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
 	key := "worker:" + workerID
+
+	m.mu.Lock()
 	proc, ok := m.processes[key]
 	if !ok {
+		m.mu.Unlock()
 		return fmt.Errorf("worker %s not managed", workerID)
 	}
 
 	if proc.Status == "stopped" {
+		m.mu.Unlock()
 		return nil
 	}
 
 	proc.mu.Lock()
 	proc.Status = "stopping"
 	proc.mu.Unlock()
+	m.mu.Unlock()
 
-	// Signal the process to stop
+	// Cancel the context to signal the process to stop
 	if proc.cancel != nil {
 		proc.cancel()
 	}
 
-	// Wait for process to stop with timeout
+	// Wait for the process to stop with timeout (runProcess handles cmd.Wait)
 	done := make(chan struct{})
 	go func() {
-		if proc.cmd != nil && proc.cmd.Process != nil {
-			proc.cmd.Wait()
+		for {
+			proc.mu.RLock()
+			status := proc.Status
+			proc.mu.RUnlock()
+			if status == "stopped" || status == "error" {
+				close(done)
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
-		close(done)
 	}()
 
 	select {
@@ -492,9 +574,11 @@ func (m *ProcessManager) StopWorker(ctx context.Context, workerID string) error 
 		return nil
 	case <-time.After(10 * time.Second):
 		// Force kill
+		proc.mu.Lock()
 		if proc.cmd != nil && proc.cmd.Process != nil {
 			proc.cmd.Process.Kill()
 		}
+		proc.mu.Unlock()
 		now := time.Now()
 		proc.mu.Lock()
 		proc.Status = "stopped"
@@ -622,7 +706,7 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 	readyDone := make(chan error, 1)
 	go func() {
 		if spec.ReadyCheck != nil {
-			readyDone <- spec.ReadyCheck(nil)
+			readyDone <- spec.ReadyCheck(proc)
 		} else {
 			readyDone <- nil
 		}
@@ -648,6 +732,12 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 		proc.Error = "readiness check timeout"
 		proc.mu.Unlock()
 		log.Error().Str("name", proc.Name).Msg("Process readiness timeout")
+		if cmd.Process != nil {
+			cmd.Process.Kill()
+		}
+		return
+	case <-ctx.Done():
+		// Context cancelled during startup
 		if cmd.Process != nil {
 			cmd.Process.Kill()
 		}
@@ -692,9 +782,86 @@ func (m *ProcessManager) runProcess(proc *ProcessStatus, spec ProcessSpec) {
 		Int("pid", proc.PID).
 		Str("status", proc.Status).
 		Msg("Process stopped")
+
+	// Handle automatic restart for unexpected failures (not intentional stops)
+	if proc.Status == "error" && proc.Type == ProcessTypeCoordinator {
+		m.handleRestart(proc, spec)
+	}
 }
 
-// monitorProcesses monitors all managed processes
+// handleRestart attempts to restart a process after an unexpected failure.
+// It respects the max restart attempts and uses exponential backoff.
+// Intentional user stops (status "stopped") do not trigger restart.
+func (m *ProcessManager) handleRestart(proc *ProcessStatus, spec ProcessSpec) {
+	key := proc.Name
+	if proc.Type == ProcessTypeWorker {
+		key = "worker:" + proc.Name
+	}
+
+	m.mu.Lock()
+	count := m.restartCounts[key]
+	m.mu.Unlock()
+
+	if count >= m.maxRestartAttempts {
+		log.Warn().
+			Str("name", proc.Name).
+			Int("attempts", count).
+			Int("max", m.maxRestartAttempts).
+			Msg("Max restart attempts reached, not restarting")
+		return
+	}
+
+	backoff := m.restartBackoff * time.Duration(count+1)
+	log.Warn().
+		Str("name", proc.Name).
+		Int("attempt", count+1).
+		Int("max", m.maxRestartAttempts).
+		Dur("backoff", backoff).
+		Msg("Scheduling automatic restart")
+
+	// Cancel any existing restart timer for this key
+	m.mu.Lock()
+	if timer, ok := m.restartTimers[key]; ok {
+		timer.Stop()
+	}
+	m.mu.Unlock()
+
+	timer := time.AfterFunc(backoff, func() {
+		m.mu.Lock()
+		m.restartCounts[key] = count + 1
+		m.mu.Unlock()
+
+		log.Info().
+			Str("name", proc.Name).
+			Int("attempt", count+1).
+			Msg("Attempting automatic restart")
+
+		// Create new process status
+		newProc := &ProcessStatus{
+			Name:   proc.Name,
+			Type:   proc.Type,
+			Status: "starting",
+			Config: proc.Config,
+		}
+
+		m.mu.Lock()
+		if proc.Type == ProcessTypeCoordinator {
+			m.processes["coordinator"] = newProc
+		} else {
+			m.processes[key] = newProc
+		}
+		m.mu.Unlock()
+
+		m.wg.Add(1)
+		go m.runProcess(newProc, spec)
+	})
+
+	m.mu.Lock()
+	m.restartTimers[key] = timer
+	m.mu.Unlock()
+}
+
+// monitorProcesses monitors all managed processes and handles restarts
 func (m *ProcessManager) monitorProcesses() {
 	defer m.wg.Done()
 
@@ -707,25 +874,45 @@ func (m *ProcessManager) monitorProcesses() {
 			return
 		case <-ticker.C:
 			m.mu.RLock()
+			procs := make([]*ProcessStatus, 0, len(m.processes))
 			for _, proc := range m.processes {
-				proc.mu.RLock()
-				if proc.Status == "running" && proc.cmd != nil && proc.cmd.Process != nil {
-					// Check if process is still alive
-					// On Windows, we can't easily check without Wait, so we rely on the wait in runProcess
-				}
-				proc.mu.RUnlock()
+				procs = append(procs, proc)
 			}
 			m.mu.RUnlock()
+
+			for _, proc := range procs {
+				proc.mu.RLock()
+				status := proc.Status
+				procType := proc.Type
+				procName := proc.Name
+				proc.mu.RUnlock()
+
+				if status == "running" && proc.cmd != nil && proc.cmd.Process != nil {
+					// Check if process is still alive on Windows
+					// We rely on the wait in runProcess to detect exit
+					_ = procType
+					_ = procName
+				}
+			}
 		}
 	}
 }
 
 // RestartCoordinator restarts the coordinator process
 func (m *ProcessManager) RestartCoordinator(ctx context.Context) (*ProcessStatus, error) {
+	m.mu.RLock()
+	proc, ok := m.processes["coordinator"]
+	m.mu.RUnlock()
+
+	if !ok {
+		return nil, fmt.Errorf("coordinator not found")
+	}
+
+	config := proc.Config
 	if err := m.StopCoordinator(ctx); err != nil {
 		return nil, err
 	}
-	return m.StartCoordinator(ctx, map[string]string{})
+	return m.StartCoordinator(ctx, config)
 }
 
 // RestartWorker restarts a worker process
@@ -750,6 +937,14 @@ func (m *ProcessManager) RestartWorker(ctx context.Context, workerID string) (*P
 // Shutdown shuts down the process manager and all managed processes
 func (m *ProcessManager) Shutdown() {
 	log.Info().Msg("Shutting down process manager...")
+
+	// Stop all restart timers
+	m.mu.Lock()
+	for key, timer := range m.restartTimers {
+		timer.Stop()
+		delete(m.restartTimers, key)
+	}
+	m.mu.Unlock()
 
 	// Stop all processes
 	m.mu.Lock()

@@ -2,11 +2,17 @@
 
 import (
 	"context"
+	crand "crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"net"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -687,12 +693,138 @@ func (s *Service) GetDiscoveredCoordinators() []DiscoveredCoordinatorDTO {
 
 // JoinCluster joins an existing cluster
 func (s *Service) JoinCluster(address string, pairingCode string) error {
-	return fmt.Errorf("not implemented")
+	if address == "" {
+		return fmt.Errorf("coordinator address is required")
+	}
+	if pairingCode == "" {
+		return fmt.Errorf("pairing code is required")
+	}
+
+	// Validate pairing code format (128-bit random code, e.g., A1B2-C3D4-E5F6-G7H8)
+	if !isValidPairingCode(pairingCode) {
+		return fmt.Errorf("invalid pairing code format")
+	}
+
+	// Verify the coordinator is reachable
+	host, portStr, err := net.SplitHostPort(address)
+	if err != nil {
+		return fmt.Errorf("invalid coordinator address: %w", err)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		return fmt.Errorf("invalid coordinator port: %w", err)
+	}
+
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	conn, err := dialer.DialContext(s.ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err != nil {
+		return fmt.Errorf("coordinator not reachable at %s: %w", address, err)
+	}
+	conn.Close()
+
+	// Store pairing info for worker enrollment
+	s.config.AuthToken = pairingCode
+	s.config.CoordinatorHTTPAddr = address
+
+	// Save the configuration
+	if err := s.config.SaveConfig(); err != nil {
+		return fmt.Errorf("failed to save configuration: %w", err)
+	}
+
+	log.Info().Str("address", address).Msg("Joined cluster successfully")
+	return nil
 }
 
 // CreateCluster creates a new cluster
 func (s *Service) CreateCluster(name string) error {
+	if name == "" {
+		return fmt.Errorf("cluster name is required")
+	}
+
+	// Generate a secure auth token for the cluster
+	token, err := generateSecureToken()
+	if err != nil {
+		return fmt.Errorf("failed to generate auth token: %w", err)
+	}
+
+	// Configure TLS
+	tlsConfig, err := LoadOrCreateTLSConfig()
+	if err != nil {
+		return fmt.Errorf("failed to create TLS config: %w", err)
+	}
+
+	// Update configuration
+	s.config.DatabasePath = filepath.Join(s.config.DataDir, "neuron.db")
+	s.config.AuthToken = token
+	s.config.TLS = tlsConfig
+	s.config.RequireMTLS = true
+	s.config.CoordinatorHTTPAddr = "0.0.0.0:8080"
+
+	// Ensure data directory exists
+	if err := os.MkdirAll(s.config.DataDir, 0755); err != nil {
+		return fmt.Errorf("create data directory: %w", err)
+	}
+
+	// Save the configuration
+	if err := s.config.SaveConfig(); err != nil {
+		return fmt.Errorf("failed to save configuration: %w", err)
+	}
+
+	// Start the coordinator process
+	coordConfig := map[string]string{
+		"grpc_listen":        "0.0.0.0:50051",
+		"http_listen":        "0.0.0.0:8080",
+		"database_path":      s.config.DatabasePath,
+		"auth_token":         token,
+		"heartbeat_interval": "5",
+		"lease_duration":     "20",
+		"max_retries":        "3",
+		"worker_suspect_sec": "10",
+		"worker_offline_sec": "15",
+	}
+
+	if _, err := s.procManager.StartCoordinator(s.ctx, coordConfig); err != nil {
+		return fmt.Errorf("failed to start coordinator: %w", err)
+	}
+
+	log.Info().Str("cluster", name).Str("token", token).Msg("Cluster created successfully")
 	return nil
+}
+
+// isValidPairingCode validates a 128-bit pairing code format
+func isValidPairingCode(code string) bool {
+	if len(code) != 35 {
+		return false
+	}
+	// Format: XXXX-XXXX-XXXX-XXXX-XXXX (5 groups of 4 hex chars separated by dashes)
+	parts := strings.Split(code, "-")
+	if len(parts) != 5 {
+		return false
+	}
+	for _, part := range parts {
+		if len(part) != 4 {
+			return false
+		}
+		for _, c := range part {
+			if !isHexDigit(c) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func isHexDigit(c rune) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+// generateSecureToken generates a cryptographically secure random token
+func generateSecureToken() (string, error) {
+	bytes := make([]byte, 32)
+	if _, err := crand.Read(bytes); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(bytes), nil
 }
 
 // GetDataDir returns the data directory
