@@ -447,6 +447,8 @@ interface AppStore extends AppState {
   StopCoordinator: () => Promise<void>
   StartHostWorker: () => Promise<any>
   StopHostWorker: () => Promise<void>
+  StartWorker: (address: string, pairingCode: string) => Promise<any>
+  StopWorker: (workerId: string) => Promise<void>
   GetSettings: () => Promise<any>
   SaveSettings: (settings: any) => Promise<void>
   CheckForUpdates: () => Promise<any>
@@ -650,6 +652,9 @@ export const useAppStore = create<AppStore>()(
       StopCoordinator: () => wails.StopCoordinator(),
       StartHostWorker: () => wails.StartHostWorker(),
       StopHostWorker: () => wails.StopHostWorker(),
+      StartWorker: (address: string, pairingCode: string) =>
+        wails.StartWorker(address, pairingCode),
+      StopWorker: (workerId: string) => wails.StopWorker(workerId),
       GetSettings: () => wails.GetSettings(),
       SaveSettings: (settings: any) => wails.SaveSettings(settings),
       CheckForUpdates: () => wails.CheckForUpdates(),
