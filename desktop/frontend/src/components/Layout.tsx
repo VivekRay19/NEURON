@@ -23,6 +23,7 @@ import {
   Monitor as MonitorIcon,
   HelpCircle,
   Sun,
+  Zap,
 } from 'lucide-react'
 
 // SlidersHorizontal icon not in lucide-react, use Settings as fallback
@@ -51,7 +52,7 @@ const hostNavigation: NavItem[] = [
 ]
 
 const workerNavigation: NavItem[] = [
-  { name: 'Overview', href: '/overview', icon: LayoutDashboard },
+  { name: 'Dashboard', href: '/worker-dashboard', icon: Zap },
   { name: 'My Tasks', href: '/my-tasks', icon: Play },
   { name: 'Resources', href: '/resources', icon: MonitorIcon },
   { name: 'Preferences', href: '/preferences', icon: SlidersHorizontal },

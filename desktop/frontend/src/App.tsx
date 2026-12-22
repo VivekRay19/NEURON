@@ -15,6 +15,9 @@ import { WorkloadIntelligence } from './pages/WorkloadIntelligence'
 import { DistributionControl } from './pages/DistributionControl'
 import { Runtimes } from './pages/Runtimes'
 import { Profile } from './pages/Profile'
+import { HostSetup } from './pages/HostSetup'
+import { WorkerConnection } from './pages/WorkerConnection'
+import { WorkerDashboard } from './pages/WorkerDashboard'
 import { useAppStore } from './store/appStore'
 
 export function App() {
@@ -60,6 +63,9 @@ export function App() {
         <Route path="/security" element={<Security />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/host-setup" element={<HostSetup />} />
+        <Route path="/worker-connection" element={<WorkerConnection />} />
+        <Route path="/worker-dashboard" element={<WorkerDashboard />} />
         <Route path="/runtimes" element={<Runtimes />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </Routes>

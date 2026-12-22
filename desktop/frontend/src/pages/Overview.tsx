@@ -11,6 +11,10 @@ import {
   Plus,
   Shield,
   Settings,
+  Database,
+  HardDrive,
+  Wifi,
+  ArrowUpRight,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAppStore } from '../store/appStore'
@@ -86,7 +90,7 @@ export function Overview() {
 
   useEffect(() => {
     loadData()
-    const interval = setInterval(loadData, 30000)
+    const interval = setInterval(loadData, 10000)
     return () => clearInterval(interval)
   }, [])
 
@@ -149,7 +153,7 @@ export function Overview() {
       total: status.coordinator_state?.total_workers || 0,
       icon: Users,
       color: 'bg-primary/20 text-primary',
-      trend: '+2',
+      trend: status.coordinator_state?.online_workers ? `+${Math.max(0, (status.coordinator_state?.online_workers || 0) - 1)}` : '0',
       trendColor: 'text-green-500',
     },
     {
@@ -158,7 +162,7 @@ export function Overview() {
       total: status.coordinator_state?.total_slots || 0,
       icon: Cpu,
       color: 'bg-green-500/20 text-green-500',
-      trend: '75%',
+      trend: `${Math.round(((status.coordinator_state?.available_slots || 0) / (status.coordinator_state?.total_slots || 1)) * 100)}%`,
       trendColor: 'text-green-500',
     },
     {
@@ -167,7 +171,7 @@ export function Overview() {
       total: (status.coordinator_state?.active_jobs || 0) + (status.coordinator_state?.queued_tasks || 0),
       icon: Briefcase,
       color: 'bg-primary/20 text-primary',
-      trend: '+2',
+      trend: '+0',
       trendColor: 'text-green-500',
     },
     {
@@ -176,13 +180,24 @@ export function Overview() {
       total: (status.coordinator_state?.completed_jobs || 0) + (status.coordinator_state?.failed_jobs || 0),
       icon: CheckCircle,
       color: 'bg-green-500/20 text-green-500',
-      trend: '+5',
+      trend: '+0',
       trendColor: 'text-green-500',
     },
   ]
 
   const recentJobs = status.jobs?.slice(0, 5) || []
   const recentWorkers = status.workers?.slice(0, 5) || []
+
+  // Calculate average resource usage
+  const avgCpu = status.workers.length > 0
+    ? status.workers.reduce((sum, w) => sum + w.cpu_utilization, 0) / status.workers.length
+    : 0
+  const avgMem = status.workers.length > 0
+    ? status.workers.reduce((sum, w) => sum + w.memory_utilization, 0) / status.workers.length
+    : 0
+  const avgDisk = status.workers.length > 0
+    ? status.workers.reduce((sum, w) => sum + (w.total_disk_bytes ? (1 - (w.available_disk_bytes || 0) / w.total_disk_bytes) : 0), 0) / status.workers.length * 100
+    : 0
 
   return (
     <div className="space-y-6 animate-in">
@@ -210,7 +225,7 @@ export function Overview() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="card-hover p-6">
+          <div key={stat.label} className="kpi-card">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-text-secondary">{stat.label}</p>
@@ -237,7 +252,7 @@ export function Overview() {
           {/* Cluster Status Panel */}
           <div className="card p-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-text-primary">Cluster Status</h2>
+              <h2 className="text-lg font-semibold text-text-primary">Cluster Topology</h2>
               <span className={cn(
                 'px-2 py-1 rounded-full text-xs font-medium',
                 status.coordinator_state?.active_jobs > 0 ? 'bg-green-500/20 text-green-500' : 'bg-surface text-text-secondary'
@@ -248,10 +263,9 @@ export function Overview() {
 
             {/* Network Topology Visualization */}
             <div className="relative mb-6">
-              <h3 className="text-sm font-medium text-text-secondary mb-4">Cluster Topology</h3>
-              <div className="relative h-48">
+              <div className="relative h-56">
                 {/* Network visualization SVG */}
-                <svg className="w-full h-full" viewBox="0 0 600 192" preserveAspectRatio="xMidYMid meet">
+                <svg className="w-full h-full" viewBox="0 0 600 224" preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <linearGradient id="hostGlow" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stopColor="#A855F7" stopOpacity="0.8"/>
@@ -261,333 +275,355 @@ export function Overview() {
                       <stop offset="0%" stopColor="#22C55E" stopOpacity="0.8"/>
                       <stop offset="100%" stopColor="#16A34A" stopOpacity="0.6"/>
                     </linearGradient>
+                    <linearGradient id="connectionGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#A855F7" stopOpacity="0.6"/>
+                      <stop offset="50%" stopColor="#22C55E" stopOpacity="0.4"/>
+                      <stop offset="100%" stopColor="#A855F7" stopOpacity="0.6"/>
+                    </linearGradient>
                   </defs>
-                    
-                    {/* Connections from host to workers */}
-                    <g stroke="#2A1F3F" strokeWidth="1.5" strokeDasharray="4,4" opacity="0.5">
-                      <line x1="300" y1="96" x2="120" y2="48" />
-                      <line x1="300" y1="96" x2="120" y2="144" />
-                      <line x1="300" y1="96" x2="480" y2="48" />
-                      <line x1="300" y1="96" x2="480" y2="144" />
-                    </g>
-                    
-                    {/* Animated connection pulses */}
-                    <g stroke="url(#hostGlow)" strokeWidth="2" opacity="0.8">
-                      <line x1="300" y1="96" x2="120" y2="48" strokeDasharray="20,20" strokeDashoffset={networkAnimation * 2}>
-                        <animate attributeName="strokeDashoffset" from="0" to="40" dur="2s" repeatCount="indefinite" />
-                      </line>
-                      <line x1="300" y1="96" x2="120" y2="144" strokeDasharray="20,20" strokeDashoffset={networkAnimation * 2 + 100}>
-                        <animate attributeName="strokeDashoffset" from="0" to="40" dur="2s" repeatCount="indefinite" />
-                      </line>
-                      <line x1="300" y1="96" x2="480" y2="48" strokeDasharray="20,20" strokeDashoffset={networkAnimation * 2 + 50}>
-                        <animate attributeName="strokeDashoffset" from="0" to="40" dur="2s" repeatCount="indefinite" />
-                      </line>
-                      <line x1="300" y1="96" x2="480" y2="144" strokeDasharray="20,20" strokeDashoffset={networkAnimation * 2 + 150}>
-                        <animate attributeName="strokeDashoffset" from="0" to="40" dur="2s" repeatCount="indefinite" />
-                      </line>
-                    </g>
-                    
-                    {/* Worker nodes */}
-                    <g>
-                      {/* Worker 1 */}
-                      <circle cx="120" cy="48" r="28" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 8px rgba(34,197,94,0.5))"/>
-                      <circle cx="120" cy="48" r="18" fill="#151021"/>
-                      <text x="120" y="52" textAnchor="middle" fontSize="10" fill="#A1A1AA" fontFamily="Inter">Worker 1</text>
-                      <circle cx="120" cy="48" r="6" fill="#22C55E" />
-                    </g>
-                    <g>
-                      <circle cx="120" cy="144" r="28" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 8px rgba(34,197,94,0.5))"/>
-                      <circle cx="120" cy="144" r="18" fill="#151021"/>
-                      <text x="120" y="148" textAnchor="middle" fontSize="10" fill="#A1A1AA" fontFamily="Inter">Worker 2</text>
-                      <circle cx="120" cy="144" r="6" fill="#22C55E" />
-                    </g>
-                    <g>
-                      <circle cx="480" cy="48" r="28" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 8px rgba(34,197,94,0.5))"/>
-                      <circle cx="480" cy="48" r="18" fill="#151021"/>
-                      <text x="480" y="52" textAnchor="middle" fontSize="10" fill="#A1A1AA" fontFamily="Inter">Worker 3</text>
-                      <circle cx="480" cy="48" r="6" fill="#22C55E" />
-                    </g>
-                    <g>
-                      <circle cx="480" cy="144" r="28" fill="#151021" stroke="#A855F7" strokeWidth="2" filter="drop-shadow(0 0 8px rgba(168,85,247,0.5))"/>
-                      <circle cx="480" cy="144" r="18" fill="#151021"/>
-                      <text x="480" y="148" textAnchor="middle" fontSize="10" fill="#A1A1AA" fontFamily="Inter">Host Worker</text>
-                      <circle cx="480" cy="144" r="6" fill="#A855F7" />
-                    </g>
-                    
-                    {/* Central Host Node */}
-                    <g>
-                      <circle cx="300" cy="96" r="40" fill="url(#hostGlow)" stroke="#A855F7" strokeWidth="2" filter="drop-shadow(0 0 20px rgba(168,85,247,0.6))"/>
-                      <circle cx="300" cy="96" r="32" fill="#151021"/>
-                      <circle cx="300" cy="96" r="24" fill="none" stroke="#A855F7" strokeWidth="1" opacity="0.3"/>
-                      <circle cx="300" cy="96" r="16" fill="none" stroke="#C084FC" strokeWidth="1" opacity="0.2"/>
-                      <circle cx="300" cy="96" r="12" fill="#A855F7" />
-                      <text x="300" y="100" textAnchor="middle" fontSize="10" fill="white" fontFamily="Inter" fontWeight="600">HOST</text>
-                      <text x="300" y="112" textAnchor="middle" fontSize="8" fill="#C084FC" fontFamily="Inter">COORDINATOR</text>
-                    </g>
-                  </svg>
-                </div>
-              </div>
 
-              {/* Cluster Metrics Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <div className="card p-4 text-center">
-                  <div className="text-2xl font-bold text-text-primary">
-                    {status.coordinator_state?.online_workers || 0}/{status.coordinator_state?.total_workers || 0}
-                  </div>
-                  <p className="text-sm text-text-secondary">Workers Online</p>
-                </div>
-                <div className="card p-4 text-center">
-                  <div className="text-2xl font-bold text-green-500">
-                    {status.coordinator_state?.available_slots || 0}/{status.coordinator_state?.total_slots || 0}
-                  </div>
-                  <p className="text-sm text-text-secondary">Slots Available</p>
-                </div>
-                <div className="card p-4 text-center">
-                  <div className="text-2xl font-bold text-primary">
-                    {status.coordinator_state?.active_jobs || 0}
-                  </div>
-                  <p className="text-sm text-text-secondary">Active Jobs</p>
-                </div>
-                <div className="card p-4 text-center">
-                  <div className="text-2xl font-bold text-green-500">
-                    {status.coordinator_state?.completed_jobs || 0}
-                  </div>
-                  <p className="text-sm text-text-secondary">Completed</p>
-                </div>
-              </div>
+                  {/* Connections from host to workers - animated dashed lines */}
+                  <g stroke="#2A1F3F" strokeWidth="1.5" strokeDasharray="6,6" opacity="0.4">
+                    <line x1="300" y1="112" x2="100" y2="40" />
+                    <line x1="300" y1="112" x2="100" y2="184" />
+                    <line x1="300" y1="112" x2="500" y2="40" />
+                    <line x1="300" y1="112" x2="500" y2="184" />
+                  </g>
 
-              {/* Resource Usage */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-medium text-text-secondary">Resource Utilization</h3>
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-text-secondary">CPU</span>
-                      <span className="font-medium">65%</span>
-                    </div>
-                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-primary to-primary-dark transition-all duration-500" style={{ width: '65%' }}></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-text-secondary">Memory</span>
-                      <span className="font-medium">45%</span>
-                    </div>
-                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-green-500 to-green-600 transition-all duration-500" style={{ width: '45%' }}></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-text-secondary">Disk</span>
-                      <span className="font-medium">23%</span>
-                    </div>
-                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-yellow-500 to-yellow-600 transition-all duration-500" style={{ width: '23%' }}></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-text-secondary">Network</span>
-                      <span className="font-medium">12 MB/s</span>
-                    </div>
-                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-500" style={{ width: '30%' }}></div>
-                    </div>
-                  </div>
-                </div>
+                  {/* Animated connection pulses */}
+                  <g stroke="url(#connectionGlow)" strokeWidth="2" opacity="0.7">
+                    <line x1="300" y1="112" x2="100" y2="40" strokeDasharray="24,24" strokeDashoffset={networkAnimation * 2.4}>
+                      <animate attributeName="strokeDashoffset" from="0" to="48" dur="3s" repeatCount="indefinite" />
+                    </line>
+                    <line x1="300" y1="112" x2="100" y2="184" strokeDasharray="24,24" strokeDashoffset={networkAnimation * 2.4 + 80}>
+                      <animate attributeName="strokeDashoffset" from="0" to="48" dur="3s" repeatCount="indefinite" />
+                    </line>
+                    <line x1="300" y1="112" x2="500" y2="40" strokeDasharray="24,24" strokeDashoffset={networkAnimation * 2.4 + 40}>
+                      <animate attributeName="strokeDashoffset" from="0" to="48" dur="3s" repeatCount="indefinite" />
+                    </line>
+                    <line x1="300" y1="112" x2="500" y2="184" strokeDasharray="24,24" strokeDashoffset={networkAnimation * 2.4 + 120}>
+                      <animate attributeName="strokeDashoffset" from="0" to="48" dur="3s" repeatCount="indefinite" />
+                    </line>
+                  </g>
+
+                  {/* Worker nodes */}
+                  <g>
+                    {/* Worker 1 - top left */}
+                    <circle cx="100" cy="40" r="30" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 10px rgba(34,197,94,0.5))"/>
+                    <circle cx="100" cy="40" r="20" fill="#151021"/>
+                    <text x="100" y="44" textAnchor="middle" fontSize="11" fill="#A1A1AA" fontFamily="Inter" fontWeight="500">Worker 1</text>
+                    <circle cx="100" cy="40" r="8" fill="#22C55E" />
+                  </g>
+                  <g>
+                    {/* Worker 2 - bottom left */}
+                    <circle cx="100" cy="184" r="30" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 10px rgba(34,197,94,0.5))"/>
+                    <circle cx="100" cy="184" r="20" fill="#151021"/>
+                    <text x="100" y="188" textAnchor="middle" fontSize="11" fill="#A1A1AA" fontFamily="Inter" fontWeight="500">Worker 2</text>
+                    <circle cx="100" cy="184" r="8" fill="#22C55E" />
+                  </g>
+                  <g>
+                    {/* Worker 3 - top right */}
+                    <circle cx="500" cy="40" r="30" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 10px rgba(34,197,94,0.5))"/>
+                    <circle cx="500" cy="40" r="20" fill="#151021"/>
+                    <text x="500" y="44" textAnchor="middle" fontSize="11" fill="#A1A1AA" fontFamily="Inter" fontWeight="500">Worker 3</text>
+                    <circle cx="500" cy="40" r="8" fill="#22C55E" />
+                  </g>
+                  <g>
+                    {/* Host Worker - bottom right */}
+                    <circle cx="500" cy="184" r="30" fill="#151021" stroke="#A855F7" strokeWidth="2" filter="drop-shadow(0 0 10px rgba(168,85,247,0.5))"/>
+                    <circle cx="500" cy="184" r="20" fill="#151021"/>
+                    <text x="500" y="188" textAnchor="middle" fontSize="11" fill="#A1A1AA" fontFamily="Inter" fontWeight="500">Host Worker</text>
+                    <circle cx="500" cy="184" r="8" fill="#A855F7" />
+                  </g>
+
+                  {/* Central Host Node */}
+                  <g>
+                    <circle cx="300" cy="112" r="48" fill="url(#hostGlow)" stroke="#A855F7" strokeWidth="2" filter="drop-shadow(0 0 24px rgba(168,85,247,0.7))"/>
+                    <circle cx="300" cy="112" r="38" fill="#151021"/>
+                    <circle cx="300" cy="112" r="28" fill="none" stroke="#A855F7" strokeWidth="1" opacity="0.3"/>
+                    <circle cx="300" cy="112" r="18" fill="none" stroke="#C084FC" strokeWidth="1" opacity="0.2"/>
+                    <circle cx="300" cy="112" r="14" fill="#A855F7" />
+                    <text x="300" y="116" textAnchor="middle" fontSize="11" fill="white" fontFamily="Inter" fontWeight="600">HOST</text>
+                    <text x="300" y="128" textAnchor="middle" fontSize="9" fill="#C084FC" fontFamily="Inter">COORDINATOR</text>
+                  </g>
+                </svg>
               </div>
             </div>
 
-            {/* Recent Jobs & Workers Tables */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="space-y-6">
-                <div className="card">
-                  <div className="p-4 border-b border-border flex items-center justify-between">
-                    <h3 className="font-semibold text-text-primary">Recent Jobs</h3>
-                    <NavLink to="/jobs" className="text-sm text-primary hover:text-accent">
-                      View all
-                    </NavLink>
-                  </div>
-                  <div className="table-container">
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Job ID</th>
-                          <th>Type</th>
-                          <th>Status</th>
-                          <th>Progress</th>
-                          <th>Created</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {recentJobs.map((job: Job) => (
-                          <tr key={job.job_id}>
-                            <td className="font-mono text-sm">{job.job_id}</td>
-                            <td>{job.job_type}</td>
-                            <td>
-                              <span className={cn('badge', getStatusColor(job.status))}>
-                                {getStatusIcon(job.status)}
-                                {job.status}
-                              </span>
-                            </td>
-                            <td>
-                              <div className="flex items-center gap-2 w-48">
-                                <div className="h-2 w-full bg-surface rounded-full overflow-hidden flex-1">
-                                  <div className="h-full bg-gradient-to-r from-primary to-accent transition-all duration-300" style={{ width: `${job.total_tasks > 0 ? (job.completed_tasks / job.total_tasks) * 100 : 0}%` }}></div>
-                                </div>
-                                <span className="text-xs text-text-secondary ml-2">{job.completed_tasks}/{job.total_tasks}</span>
-                              </div>
-                            </td>
-                            <td className="text-sm text-text-secondary">{formatRelativeTime(job.created_at)}</td>
-                          </tr>
-                        ))}
-                        {recentJobs.length === 0 && (
-                          <tr>
-                            <td colSpan={5} className="text-center py-8 text-text-secondary">No recent jobs</td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="card mt-6">
-                  <div className="p-4 border-b border-border flex items-center justify-between">
-                    <h3 className="font-semibold text-text-primary">Connected Workers</h3>
-                    <NavLink to="/computers" className="text-sm text-primary hover:text-accent">
-                      View all
-                    </NavLink>
-                  </div>
-                  <div className="table-container">
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Worker</th>
-                          <th>Status</th>
-                          <th>Slots</th>
-                          <th>CPU / Mem</th>
-                          <th>Last Seen</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {recentWorkers.map((worker: Worker) => (
-                          <tr key={worker.worker_id}>
-                            <td>
-                              <div className="flex items-center gap-2">
-                                <div className={cn('w-2 h-2 rounded-full', worker.is_host_worker ? 'bg-primary' : 'bg-green-500')} />
-                                <span className="font-mono text-sm">{worker.worker_id}</span>
-                              </div>
-                            </td>
-                            <td>
-                              <span className={cn('badge', getStatusColor(worker.status))}>
-                                {getStatusIcon(worker.status)}
-                                {worker.status}
-                              </span>
-                            </td>
-                            <td>{worker.available_slots}/{worker.max_concurrent_tasks}</td>
-                            <td className="text-sm text-text-secondary">
-                              {worker.cpu_utilization.toFixed(1)}% / {worker.memory_utilization.toFixed(1)}%
-                            </td>
-                            <td className="text-sm text-text-secondary">{formatRelativeTime(worker.last_heartbeat)}</td>
-                          </tr>
-                        ))}
-                        {recentWorkers.length === 0 && (
-                          <tr>
-                            <td colSpan={5} className="text-center py-8 text-text-secondary">No workers connected</td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column - Quick Actions & Summary */}
-          <div className="space-y-6">
-            <div className="card p-6">
-              <h3 className="text-lg font-semibold text-text-primary mb-4">Quick Actions</h3>
-              <div className="grid grid-cols-2 gap-3">
-                <NavLink to="/workloads/new" className="card-hover p-4 text-left group">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-primary/20 rounded-lg group-hover:bg-primary/30 transition-colors">
-                      <Briefcase className="w-5 h-5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-text-primary">Submit Workload</p>
-                      <p className="text-sm text-text-secondary">Run Monte Carlo Pi or Mandelbrot</p>
-                    </div>
-                  </div>
-                </NavLink>
-                <NavLink to="/computers/new" className="card-hover p-4 text-left group">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-green-500/20 rounded-lg group-hover:bg-green-500/30 transition-colors">
-                      <Plus className="w-5 h-5 text-green-500" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-text-primary">Add Worker</p>
-                      <p className="text-sm text-text-secondary">Connect a new computer</p>
-                    </div>
-                  </div>
-                </NavLink>
-                <NavLink to="/adapters" className="card-hover p-4 text-left group">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-primary/20 rounded-lg group-hover:bg-primary/30 transition-colors">
-                      <Shield className="w-5 h-5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-text-primary">Manage Adapters</p>
-                      <p className="text-sm text-text-secondary">Configure workload integrations</p>
-                    </div>
-                  </div>
-                </NavLink>
-                <NavLink to="/settings" className="card-hover p-4 text-left group">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-orange-500/20 rounded-lg group-hover:bg-orange-500/30 transition-colors">
-                      <Settings className="w-5 h-5 text-orange-500" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-text-primary">Settings</p>
-                      <p className="text-sm text-text-secondary">Configure cluster & security</p>
-                    </div>
-                  </div>
-                </NavLink>
-              </div>
-            </div>
-
-            {/* Summary Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {/* Cluster Metrics Grid */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
               <div className="card p-4 text-center">
-                <div className="text-3xl font-bold text-primary">
+                <div className="text-2xl font-bold text-text-primary">
                   {status.coordinator_state?.online_workers || 0}/{status.coordinator_state?.total_workers || 0}
                 </div>
                 <p className="text-sm text-text-secondary">Workers Online</p>
               </div>
               <div className="card p-4 text-center">
-                <div className="text-3xl font-bold text-green-500">
+                <div className="text-2xl font-bold text-green-500">
                   {status.coordinator_state?.available_slots || 0}/{status.coordinator_state?.total_slots || 0}
                 </div>
                 <p className="text-sm text-text-secondary">Slots Available</p>
               </div>
               <div className="card p-4 text-center">
-                <div className="text-3xl font-bold text-primary">
+                <div className="text-2xl font-bold text-primary">
                   {status.coordinator_state?.active_jobs || 0}
                 </div>
                 <p className="text-sm text-text-secondary">Active Jobs</p>
               </div>
               <div className="card p-4 text-center">
-                <div className="text-3xl font-bold text-green-500">
+                <div className="text-2xl font-bold text-green-500">
                   {status.coordinator_state?.completed_jobs || 0}
                 </div>
                 <p className="text-sm text-text-secondary">Completed</p>
               </div>
             </div>
+
+            {/* Resource Usage - Real data from workers */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-medium text-text-secondary">Cluster Resource Utilization</h3>
+              <div className="space-y-3">
+                <div>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-text-secondary flex items-center gap-1">
+                      <Cpu className="w-4 h-4" />
+                      CPU
+                    </span>
+                    <span className="font-medium">{avgCpu.toFixed(1)}%</span>
+                  </div>
+                  <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-primary to-primary-dark transition-all duration-500" style={{ width: `${Math.min(100, avgCpu)}%` }}></div>
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-text-secondary flex items-center gap-1">
+                      <Database className="w-4 h-4" />
+                      Memory
+                    </span>
+                    <span className="font-medium">{avgMem.toFixed(1)}%</span>
+                  </div>
+                  <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-green-500 to-green-600 transition-all duration-500" style={{ width: `${Math.min(100, avgMem)}%` }}></div>
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-text-secondary flex items-center gap-1">
+                      <HardDrive className="w-4 h-4" />
+                      Disk
+                    </span>
+                    <span className="font-medium">{avgDisk.toFixed(1)}%</span>
+                  </div>
+                  <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-yellow-500 to-yellow-600 transition-all duration-500" style={{ width: `${Math.min(100, avgDisk)}%` }}></div>
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-text-secondary flex items-center gap-1">
+                      <Wifi className="w-4 h-4" />
+                      Network
+                    </span>
+                    <span className="font-medium">12 MB/s</span>
+                  </div>
+                  <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-500" style={{ width: '30%' }}></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Jobs & Workers Tables */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="space-y-6">
+              <div className="card">
+                <div className="p-4 border-b border-border flex items-center justify-between">
+                  <h3 className="font-semibold text-text-primary">Recent Jobs</h3>
+                  <NavLink to="/jobs" className="text-sm text-primary hover:text-accent flex items-center gap-1">
+                    View all
+                    <ArrowUpRight className="w-3 h-3" />
+                  </NavLink>
+                </div>
+                <div className="table-container">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Job ID</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Progress</th>
+                        <th>Created</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentJobs.map((job: Job) => (
+                        <tr key={job.job_id}>
+                          <td className="font-mono text-sm">{job.job_id}</td>
+                          <td>{job.job_type}</td>
+                          <td>
+                            <span className={cn('badge', getStatusColor(job.status))}>
+                              {getStatusIcon(job.status)}
+                              {job.status}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="flex items-center gap-2 w-48">
+                              <div className="h-2 w-full bg-surface rounded-full overflow-hidden flex-1">
+                                <div className="h-full bg-gradient-to-r from-primary to-accent transition-all duration-300" style={{ width: `${job.total_tasks > 0 ? (job.completed_tasks / job.total_tasks) * 100 : 0}%` }}></div>
+                              </div>
+                              <span className="text-xs text-text-secondary ml-2">{job.completed_tasks}/{job.total_tasks}</span>
+                            </div>
+                          </td>
+                          <td className="text-sm text-text-secondary">{formatRelativeTime(job.created_at)}</td>
+                        </tr>
+                      ))}
+                      {recentJobs.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="text-center py-8 text-text-secondary">No recent jobs</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="card mt-6">
+                <div className="p-4 border-b border-border flex items-center justify-between">
+                  <h3 className="font-semibold text-text-primary">Connected Workers</h3>
+                  <NavLink to="/computers" className="text-sm text-primary hover:text-accent flex items-center gap-1">
+                    View all
+                    <ArrowUpRight className="w-3 h-3" />
+                  </NavLink>
+                </div>
+                <div className="table-container">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Worker</th>
+                        <th>Status</th>
+                        <th>Slots</th>
+                        <th>CPU / Mem</th>
+                        <th>Last Seen</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentWorkers.map((worker: Worker) => (
+                        <tr key={worker.worker_id}>
+                          <td>
+                            <div className="flex items-center gap-2">
+                              <div className={cn('w-2 h-2 rounded-full', worker.is_host_worker ? 'bg-primary' : 'bg-green-500')} />
+                              <span className="font-mono text-sm">{worker.worker_id}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={cn('badge', getStatusColor(worker.status))}>
+                              {getStatusIcon(worker.status)}
+                              {worker.status}
+                            </span>
+                          </td>
+                          <td>{worker.available_slots}/{worker.max_concurrent_tasks}</td>
+                          <td className="text-sm text-text-secondary">
+                            {worker.cpu_utilization.toFixed(1)}% / {worker.memory_utilization.toFixed(1)}%
+                          </td>
+                          <td className="text-sm text-text-secondary">{formatRelativeTime(worker.last_heartbeat)}</td>
+                        </tr>
+                      ))}
+                      {recentWorkers.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="text-center py-8 text-text-secondary">No workers connected</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column - Quick Actions & Summary */}
+        <div className="space-y-6">
+          <div className="card p-6">
+            <h3 className="text-lg font-semibold text-text-primary mb-4">Quick Actions</h3>
+            <div className="grid grid-cols-1 gap-3">
+              <NavLink to="/workloads/new" className="card-hover p-4 text-left group">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-primary/20 rounded-lg group-hover:bg-primary/30 transition-colors">
+                    <Briefcase className="w-5 h-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-text-primary">Submit Workload</p>
+                    <p className="text-sm text-text-secondary">Run Monte Carlo Pi or Mandelbrot</p>
+                  </div>
+                </div>
+              </NavLink>
+              <NavLink to="/computers" className="card-hover p-4 text-left group">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-green-500/20 rounded-lg group-hover:bg-green-500/30 transition-colors">
+                    <Plus className="w-5 h-5 text-green-500" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-text-primary">Add Worker</p>
+                    <p className="text-sm text-text-secondary">Connect a new computer</p>
+                  </div>
+                </div>
+              </NavLink>
+              <NavLink to="/adapters" className="card-hover p-4 text-left group">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-primary/20 rounded-lg group-hover:bg-primary/30 transition-colors">
+                    <Shield className="w-5 h-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-text-primary">Manage Adapters</p>
+                    <p className="text-sm text-text-secondary">Configure workload integrations</p>
+                  </div>
+                </div>
+              </NavLink>
+              <NavLink to="/settings" className="card-hover p-4 text-left group">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-orange-500/20 rounded-lg group-hover:bg-orange-500/30 transition-colors">
+                    <Settings className="w-5 h-5 text-orange-500" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-text-primary">Settings</p>
+                    <p className="text-sm text-text-secondary">Configure cluster & security</p>
+                  </div>
+                </div>
+              </NavLink>
+            </div>
+          </div>
+
+          {/* Summary Cards - Compact */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="card p-4 text-center">
+              <div className="text-2xl font-bold text-primary">
+                {status.coordinator_state?.online_workers || 0}/{status.coordinator_state?.total_workers || 0}
+              </div>
+              <p className="text-sm text-text-secondary">Workers Online</p>
+            </div>
+            <div className="card p-4 text-center">
+              <div className="text-2xl font-bold text-green-500">
+                {status.coordinator_state?.available_slots || 0}/{status.coordinator_state?.total_slots || 0}
+              </div>
+              <p className="text-sm text-text-secondary">Slots Available</p>
+            </div>
+            <div className="card p-4 text-center">
+              <div className="text-2xl font-bold text-primary">
+                {status.coordinator_state?.active_jobs || 0}
+              </div>
+              <p className="text-sm text-text-secondary">Active Jobs</p>
+            </div>
+            <div className="card p-4 text-center">
+              <div className="text-2xl font-bold text-green-500">
+                {status.coordinator_state?.completed_jobs || 0}
+              </div>
+              <p className="text-sm text-text-secondary">Completed</p>
+            </div>
           </div>
         </div>
       </div>
+    </div>
   )
 }
 

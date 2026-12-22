@@ -9,6 +9,8 @@ import {
   Shield,
   CheckCircle,
   AlertCircle,
+  Copy,
+  CheckCircle2,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
@@ -29,10 +31,11 @@ export function Onboarding() {
     StartHostWorker,
     addNotification,
   } = useAppStore()
-  
+
   const [currentStep, setCurrentStep] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
   const [formData, setFormData] = useState({
     role: 'host' as 'host' | 'worker',
     clusterName: 'NEURON Cluster',
@@ -58,6 +61,7 @@ export function Onboarding() {
 
   const handleBack = () => {
     setError(null)
+    setCopied(false)
     if (currentStep > 0) {
       setCurrentStep(currentStep - 1)
     }
@@ -65,7 +69,18 @@ export function Onboarding() {
 
   const handleChange = (key: string, value: any) => {
     setError(null)
+    setCopied(false)
     setFormData((prev: typeof formData) => ({ ...prev, [key]: value }))
+  }
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch (err) {
+      console.error('Failed to copy:', err)
+    }
   }
 
   const completeOnboarding = async () => {
@@ -133,33 +148,26 @@ export function Onboarding() {
       <div className="absolute inset-0 -z-10 opacity-30 pointer-events-none">
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-primary-dark/20 rounded-full blur-3xl" />
-        {/* Neural network lines */}
-        <svg className="absolute inset-0 w-full h-full opacity-10" viewBox="0 0 1440 900" preserveAspectRatio="none">
+        {/* Neural network lines - bottom horizon */}
+        <svg className="absolute bottom-0 left-0 right-0 h-64 w-full opacity-15" viewBox="0 0 1440 200" preserveAspectRatio="none">
           <defs>
-            <linearGradient id="neuralGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#A855F7" stopOpacity="0.5"/>
+            <linearGradient id="neuralGradientBottom" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#A855F7" stopOpacity="0.6"/>
               <stop offset="100%" stopColor="#7C3AED" stopOpacity="0.3"/>
             </linearGradient>
-            </defs>
-            {/* Neural network paths */}
-            <path d="M200,400 Q400,200 600,400 Q800,600 1000,400 Q1200,200 1400,400" stroke="url(#neuralGradient)" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-            <path d="M100,600 Q300,500 500,600 Q700,700 900,600 Q1100,500 1300,600" stroke="url(#neuralGradient)" strokeWidth="1" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.5"/>
-            {/* Nodes */}
-            <circle cx="200" cy="400" r="4" fill="#A855F7" opacity="0.8"/>
-            <circle cx="400" cy="200" r="3" fill="#C084FC" opacity="0.6"/>
-            <circle cx="600" cy="400" r="4" fill="#A855F7" opacity="0.8"/>
-            <circle cx="800" cy="600" r="3" fill="#C084FC" opacity="0.6"/>
-            <circle cx="1000" cy="400" r="4" fill="#A855F7" opacity="0.8"/>
-            <circle cx="1200" cy="200" r="3" fill="#C084FC" opacity="0.6"/>
-            <circle cx="1400" cy="400" r="4" fill="#A855F7" opacity="0.8"/>
-            <circle cx="300" cy="500" r="3" fill="#C084FC" opacity="0.5"/>
-            <circle cx="500" cy="600" r="4" fill="#A855F7" opacity="0.7"/>
-            <circle cx="700" cy="700" r="3" fill="#C084FC" opacity="0.5"/>
-            <circle cx="900" cy="600" r="4" fill="#A855F7" opacity="0.7"/>
-            <circle cx="1100" cy="500" r="3" fill="#C084FC" opacity="0.5"/>
-            <circle cx="1300" cy="600" r="4" fill="#A855F7" opacity="0.7"/>
-          </svg>
-        </div>
+          </defs>
+          <path d="M0,180 Q200,120 400,180 Q600,80 800,180 Q1000,120 1200,180 Q1400,80 1600,180" stroke="url(#neuralGradientBottom)" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M0,140 Q150,100 300,140 Q450,60 600,140 Q750,100 900,140 Q1050,60 1200,140 Q1350,100 1500,140" stroke="url(#neuralGradientBottom)" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.6"/>
+          {/* Nodes on horizon */}
+          <circle cx="200" cy="180" r="4" fill="#A855F7" opacity="0.8"/>
+          <circle cx="400" cy="120" r="3" fill="#C084FC" opacity="0.6"/>
+          <circle cx="600" cy="180" r="4" fill="#A855F7" opacity="0.8"/>
+          <circle cx="800" cy="80" r="3" fill="#C084FC" opacity="0.6"/>
+          <circle cx="1000" cy="180" r="4" fill="#A855F7" opacity="0.8"/>
+          <circle cx="1200" cy="120" r="3" fill="#C084FC" opacity="0.6"/>
+          <circle cx="1400" cy="180" r="4" fill="#A855F7" opacity="0.8"/>
+        </svg>
+      </div>
 
       {/* Progress Bar */}
       <div className="fixed top-0 left-0 right-0 h-1 bg-border z-50">
@@ -263,49 +271,81 @@ export function Onboarding() {
 
             {/* Step 0: Welcome */}
             {currentStep === 0 && (
-              <div className="space-y-6">
+              <div className="space-y-8">
                 <div className="text-center">
-                  <div className="w-24 h-24 mx-auto mb-6 bg-primary/20 rounded-2xl flex items-center justify-center">
-                    <Server className="w-10 h-10 text-primary" />
+                  <div className="w-28 h-28 mx-auto mb-8 bg-gradient-to-br from-primary to-primary-dark rounded-2xl flex items-center justify-center shadow-2xl">
+                    <Server className="w-14 h-14 text-white" />
                   </div>
-                  <h2 className="text-xl font-semibold text-text-primary">Welcome to NEURON</h2>
-                  <p className="text-text-secondary mt-2 max-w-md mx-auto">
-                    NEURON allows multiple computers to combine their computing resources
-                    to execute distributed workloads. Let's get you set up in a few minutes.
+                  <h2 className="text-3xl font-bold text-text-primary tracking-tight">Welcome to NEURON</h2>
+                  <p className="text-text-secondary mt-4 max-w-xl mx-auto text-lg leading-relaxed">
+                    NEURON connects multiple computers into a unified compute cluster.
+                    Distribute workloads across all available resources with a single interface.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                   <button
                     onClick={() => handleChange('role', 'host')}
                     className={cn(
-                      'p-4 rounded-xl text-center border transition-colors cursor-pointer',
+                      'relative p-6 rounded-2xl text-left border-2 transition-all cursor-pointer group',
                       formData.role === 'host'
-                        ? 'border-primary bg-primary/10'
-                        : 'border-border hover:bg-hover-bg'
+                        ? 'border-primary bg-primary/10 shadow-lg shadow-primary/10'
+                        : 'border-border hover:border-primary/50 hover:bg-hover-bg'
                     )}
                   >
-                    <div className="flex items-center justify-center gap-2 mb-3">
-                      <Server className="w-8 h-8 text-primary" />
-                      <span className="text-sm font-medium text-text-primary">Host</span>
+                    <div className="absolute top-4 right-4 w-6 h-6 rounded-full border-2 transition-all flex items-center justify-center"
+                      style={{
+                        borderColor: formData.role === 'host' ? '#A855F7' : '#2A1F3F',
+                        backgroundColor: formData.role === 'host' ? '#A855F7' : 'transparent',
+                      }}
+                    >
+                      {formData.role === 'host' && <Check className="w-4 h-4 text-white" />}
                     </div>
-                    <h3 className="font-semibold text-text-primary">Create Cluster</h3>
-                    <p className="text-sm text-text-secondary mt-1">Set up a new cluster on this machine</p>
+                    <div className="flex items-start gap-4">
+                      <div className="w-16 h-16 bg-primary/20 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Server className="w-8 h-8 text-primary" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-text-primary text-lg">Host</h3>
+                        <p className="text-sm text-text-secondary mt-1">Create and manage a cluster on this machine</p>
+                        <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                          <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" />Coordinate workers</li>
+                          <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" />Submit workloads</li>
+                          <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" />Monitor cluster health</li>
+                        </ul>
+                      </div>
+                    </div>
                   </button>
                   <button
                     onClick={() => handleChange('role', 'worker')}
                     className={cn(
-                      'p-4 rounded-xl text-center border transition-colors cursor-pointer',
+                      'relative p-6 rounded-2xl text-left border-2 transition-all cursor-pointer group',
                       formData.role === 'worker'
-                        ? 'border-worker-role bg-green-500/10'
-                        : 'border-border hover:bg-hover-bg'
+                        ? 'border-worker-role bg-green-500/10 shadow-lg shadow-green-500/10'
+                        : 'border-border hover:border-primary/50 hover:bg-hover-bg'
                     )}
                   >
-                    <div className="flex items-center justify-center gap-2 mb-3">
-                      <Users className="w-8 h-8 text-worker-role" />
-                      <span className="text-sm font-medium text-text-primary">Worker</span>
+                    <div className="absolute top-4 right-4 w-6 h-6 rounded-full border-2 transition-all flex items-center justify-center"
+                      style={{
+                        borderColor: formData.role === 'worker' ? '#22C55E' : '#2A1F3F',
+                        backgroundColor: formData.role === 'worker' ? '#22C55E' : 'transparent',
+                      }}
+                    >
+                      {formData.role === 'worker' && <Check className="w-4 h-4 text-white" />}
                     </div>
-                    <h3 className="font-semibold text-text-primary">Join Cluster</h3>
-                    <p className="text-sm text-text-secondary mt-1">Connect to an existing cluster</p>
+                    <div className="flex items-start gap-4">
+                      <div className="w-16 h-16 bg-green-500/20 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Users className="w-8 h-8 text-green-500" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-text-primary text-lg">Worker</h3>
+                        <p className="text-sm text-text-secondary mt-1">Connect to an existing cluster</p>
+                        <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                          <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" />Contribute compute</li>
+                          <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" />Execute tasks</li>
+                          <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" />Report resources</li>
+                        </ul>
+                      </div>
+                    </div>
                   </button>
                 </div>
               </div>
@@ -353,8 +393,8 @@ export function Onboarding() {
                     )}
                   >
                     <div className="flex items-start gap-4">
-                      <div className="p-3 bg-worker-role/20 rounded-xl">
-                        <Users className="w-6 h-6 text-worker-role" />
+                      <div className="p-3 bg-green-500/20 rounded-xl">
+                        <Users className="w-6 h-6 text-green-500" />
                       </div>
                       <div>
                         <h4 className="font-semibold text-text-primary">Join Existing Cluster</h4>
@@ -493,6 +533,25 @@ export function Onboarding() {
                   NEURON is now configured and ready to use. Your cluster is ready to distribute workloads.
                 </p>
 
+                {formData.clusterMode === 'create' && (
+                  <div className="mt-8 p-6 bg-surface rounded-xl border border-border">
+                    <h3 className="font-semibold text-text-primary mb-4">Host Address</h3>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="flex-1 p-4 bg-input rounded-xl border border-border font-mono text-sm text-text-primary">
+                        192.168.1.10:50051
+                      </div>
+                      <button
+                        onClick={() => copyToClipboard('192.168.1.10:50051')}
+                        className="btn-ghost p-2"
+                        aria-label="Copy host address"
+                      >
+                        {copied ? <CheckCircle2 className="w-5 h-5 text-green-500" /> : <Copy className="w-5 h-5" />}
+                      </button>
+                    </div>
+                    <p className="text-sm text-text-secondary">Share this address and pairing code with workers</p>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
                   <div className="p-4 rounded-xl bg-surface text-center border border-border">
                     <Server className="w-8 h-8 text-primary mx-auto mb-2" />
@@ -500,7 +559,7 @@ export function Onboarding() {
                     <p className="text-sm text-text-secondary mt-1">Ready to accept workloads</p>
                   </div>
                   <div className="p-4 rounded-xl bg-surface text-center border border-border">
-                    <Users className="w-8 h-8 text-worker-role mx-auto mb-2" />
+                    <Users className="w-8 h-8 text-green-500 mx-auto mb-2" />
                     <h3 className="font-semibold text-text-primary">Host Worker Active</h3>
                     <p className="text-sm text-text-secondary mt-1">Contributing compute resources</p>
                   </div>
@@ -514,10 +573,10 @@ export function Onboarding() {
                 <div className="mt-8 p-4 bg-surface rounded-xl border border-border">
                   <h4 className="font-medium text-text-primary mb-2">What's Next?</h4>
                   <ul className="space-y-2 text-sm text-text-secondary text-left max-w-md mx-auto">
-                    <li className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> Submit your first workload from the Jobs page</li>
-                    <li className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> Add more workers from other computers</li>
-                    <li className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> Explore adapters for specialized workloads</li>
-                    <li className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> Monitor activity and performance in the dashboard</li>
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" /> Submit your first workload from the Jobs page</li>
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" /> Add more workers from other computers</li>
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" /> Explore adapters for specialized workloads</li>
+                    <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-green-500" /> Monitor activity and performance in the dashboard</li>
                   </ul>
                 </div>
               </div>
