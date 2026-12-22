@@ -1,7 +1,6 @@
 ﻿# NEURON Distributed Computing Platform
 
-[![Go Version](https://img.shields.io/badge/Go-1.23+-blue.svg)](https://golang.org)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Go Version](https://img.shields.io/badge/Go-1.26+-blue.svg)](https://golang.org)
 
 **NEURON is an application-aware, system-wide workload distribution platform that intelligently combines the computing resources of multiple computers.**
 
@@ -9,7 +8,7 @@ NEURON allows a network of computers to work together as a unified compute fabri
 
 ## Vision
 
-NEURON enables a network of computers to work together as a unified compute fabric â€” discovering and offloading eligible computational tasks from supported applications to available workers in the cluster.
+NEURON enables a network of computers to work together as a unified compute fabric — discovering and offloading eligible computational tasks from supported applications to available workers in the cluster.
 
 **Operating Modes:**
 - **Application Distribution (Manual):** Select specific applications to accelerate
@@ -37,24 +36,24 @@ NEURON enables a network of computers to work together as a unified compute fabr
 ## Architecture
 
 ```
-â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-â”‚                      Wi-Fi Network (LAN)                        â”‚
-â”‚                                                                 â”‚
-â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     â”‚
-â”‚  â”‚  Laptop 1    â”‚    â”‚  Laptop 2    â”‚    â”‚  Laptop 3    â”‚     â”‚
-â”‚  â”‚  Coordinator â”‚â—„â”€â”€â”€â”‚  Worker 1    â”‚    â”‚  Worker 2    â”‚     â”‚
-â”‚  â”‚  (Port 50051)â”‚    â”‚  (Slots: 2)  â”‚    â”‚  (Slots: 2)  â”‚     â”‚
-â”‚  â”‚  (Port 8080) â”‚    â”‚              â”‚    â”‚              â”‚     â”‚
-â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜     â”‚
-â”‚         â”‚                                          â–²            â”‚
-â”‚         â”‚                                          â”‚            â”‚
-â”‚         â–¼                                          â”‚            â”‚
-â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”                                 â”‚            â”‚
-â”‚  â”‚  Laptop 4    â”‚                                 â”‚            â”‚
-â”‚  â”‚  Worker 3    â”‚â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜            â”‚
-â”‚  â”‚  (Slots: 2)  â”‚                                                â”‚
-â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜                                                â”‚
-â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
++------------------------------------------------------------------+
+|                      Wi-Fi Network (LAN)                         |
+|                                                                  |
+|  +------------------+    +------------------+    +------------------+  |
+|  |  Laptop 1        |    |  Laptop 2        |    |  Laptop 3        |  |
+|  |  Coordinator     |<-->|  Worker 1        |    |  Worker 2        |  |
+|  |  (Port 50051)    |    |  (Slots: 2)      |    |  (Slots: 2)      |  |
+|  |  (Port 8080)     |    |                  |    |                  |  |
+|  +------------------+    +------------------+    +------------------+  |
+|          |                                              ^            |
+|          |                                              |            |
+|          v                                              |            |
+|  +------------------+                                   |            |
+|  |  Laptop 4        |                                   |            |
+|  |  Worker 3        |<----------------------------------+            |
+|  |  (Slots: 2)      |                                              |
+|  +------------------+                                              |
++------------------------------------------------------------------+
 ```
 
 ### Components
@@ -139,8 +138,7 @@ Write-Host "Error: $($job.result.pi_error)"
 
 ### Run the Example Adapter (M12)
 
-The coordinator and worker binaries include the `batch-text-analysis` example
-adapter and its task handler.
+The coordinator and worker binaries include the `batch-text-analysis` example adapter and its task handler.
 
 ```powershell
 # Inspect the plan locally
@@ -153,9 +151,7 @@ go run ./examples/adapters/batch-text-analysis/cmd/example-adapter -mode submit 
   -coordinator http://127.0.0.1:18080
 ```
 
-Adapters are Go packages that plan tasks and aggregate results; the coordinator
-keeps ownership of scheduling, leases, retries, and persistence. Start with
-[docs/ADAPTER_DEVELOPMENT.md](docs/ADAPTER_DEVELOPMENT.md).
+Adapters are Go packages that plan tasks and aggregate results; the coordinator keeps ownership of scheduling, leases, retries, and persistence. Start with [docs/ADAPTER_DEVELOPMENT.md](docs/ADAPTER_DEVELOPMENT.md).
 
 ## Physical LAN Deployment (4 Laptops)
 
@@ -212,7 +208,7 @@ $env:NEURON_AUTH_TOKEN = "your-secure-token"
   --require-mtls=true
 
 # 3. Create enrollment pairing code for each worker (admin action)
-# In dashboard: Security â†’ Workers â†’ Create Pairing Code
+# In dashboard: Security -> Workers -> Create Pairing Code
 
 # 4. Start worker with mTLS (worker enrolls using pairing code)
 $env:NEURON_AUTH_TOKEN = "your-secure-token"
@@ -248,18 +244,18 @@ $jobs = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/jobs" -Headers $header
 
 | Workload | Status | Description |
 |----------|--------|-------------|
-| Monte Carlo Pi | âœ… Implemented | Parallel Pi estimation via random sampling with **checkpointing** |
-| Mandelbrot | âœ… Implemented | Tile-based fractal rendering with HSV coloring |
-| Blender 3D Rendering (Frame-based) | âœ… Implemented | Distributed frame rendering across workers |
-| Blender 3D Rendering (Tile-based) | âœ… Implemented | Distributed tile rendering for single frame |
-| FFmpeg Video Transcoding | âœ… Implemented | Distributed video/audio transcoding with codec conversion |
-| FFmpeg Video Segmentation | âœ… Implemented | Distributed video segment processing with concat assembly |
-| FFmpeg Audio Processing | âœ… Implemented | Distributed audio encoding, filtering, mixing |
-| FFmpeg Media Probing | âœ… Implemented | Distributed media inspection and metadata extraction |
-| FFmpeg Video Concatenation | âœ… Implemented | Distributed segment assembly into final video |
-| AI Inference (Single) | âœ… Implemented | Single-task AI/ML model inference (ONNX, PyTorch, TensorFlow) |
-| AI Inference (Distributed) | âœ… Implemented | Distributed batch inference across workers (ONNX, PyTorch, TensorFlow) |
-| Matrix Multiply | âš ï¸ Planned | Distributed matrix multiplication (placeholder) |
+| Monte Carlo Pi | Implemented | Parallel Pi estimation via random sampling with **checkpointing** |
+| Mandelbrot | Implemented | Tile-based fractal rendering with HSV coloring |
+| Blender 3D Rendering (Frame-based) | Implemented | Distributed frame rendering across workers |
+| Blender 3D Rendering (Tile-based) | Implemented | Distributed tile rendering for single frame |
+| FFmpeg Video Transcoding | Implemented | Distributed video/audio transcoding with codec conversion |
+| FFmpeg Video Segmentation | Implemented | Distributed video segment processing with concat assembly |
+| FFmpeg Audio Processing | Implemented | Distributed audio encoding, filtering, mixing |
+| FFmpeg Media Probing | Implemented | Distributed media inspection and metadata extraction |
+| FFmpeg Video Concatenation | Implemented | Distributed segment assembly into final video |
+| AI Inference (Single) | Implemented | Single-task AI/ML model inference (ONNX, PyTorch, TensorFlow) |
+| AI Inference (Distributed) | Implemented | Distributed batch inference across workers (ONNX, PyTorch, TensorFlow) |
+| Matrix Multiply | Planned | Distributed matrix multiplication (placeholder) |
 
 Both **Monte Carlo Pi** (with checkpoint/resume) and **Mandelbrot** are fully implemented end-to-end. **Blender 3D Rendering** (frame-based and tile-based) is implemented with full asset pipeline integration. **FFmpeg Video Processing** (transcoding, segmentation, audio processing, probing, concatenation) is implemented with full asset pipeline integration and actual video assembly. **Distributed AI Inference** (single and batch) is implemented with full asset pipeline integration, model caching, and support for ONNX Runtime, PyTorch, and TensorFlow backends.
 
@@ -307,9 +303,7 @@ GET  /api/workloads/{id}/result        # Aggregated result (409 until complete)
 POST /api/workloads/{id}/cancel        # Cancel workload
 ```
 
-Adapter SDK documentation: [docs/ADAPTER_SDK.md](docs/ADAPTER_SDK.md) Â·
-[development guide](docs/ADAPTER_DEVELOPMENT.md) Â·
-[runtime contract](docs/WORKLOAD_RUNTIME.md).
+Adapter SDK documentation: [docs/ADAPTER_SDK.md](docs/ADAPTER_SDK.md) · [development guide](docs/ADAPTER_DEVELOPMENT.md) · [runtime contract](docs/WORKLOAD_RUNTIME.md).
 
 ### Real-Time Updates
 ```http
@@ -362,7 +356,7 @@ go test -count=10 ./tests/integration/...
 
 ## Security Considerations
 
-âš ï¸ **Current implementation uses plaintext gRPC** - suitable only for trusted private LAN environments.
+**Current implementation uses plaintext gRPC** - suitable only for trusted private LAN environments.
 
 - **Never use on public Wi-Fi or untrusted networks**
 - **Dashboard restricted to localhost** (127.0.0.1:8080)
@@ -373,7 +367,7 @@ go test -count=10 ./tests/integration/...
 See [docs/security.md](docs/security.md) for complete security documentation.
 
 ## Known Limitations
- 
+
 1. **Single coordinator** - No HA/failover
 2. **Mandelbrot checkpointing** - Not implemented (tile-based complexity)
 3. **Windows file locking** - Database may need brief delay on coordinator restart
@@ -394,33 +388,33 @@ See [docs/security.md](docs/security.md) for complete security documentation.
 
 ```
 NEURON/
-â”œâ”€â”€ api/NEURON/v1/           # Protocol Buffer definitions
-â”œâ”€â”€ bin/                    # Compiled executables (ignored by git)
-â”œâ”€â”€ cmd/
-â”‚   â”œâ”€â”€ coordinator/        # Coordinator entry point
-â”‚   â”œâ”€â”€ NEURONctl/           # CLI tool
-â”‚   â””â”€â”€ worker/             # Worker entry point
-â”œâ”€â”€ configs/                # Configuration examples
-â”œâ”€â”€ data/                   # SQLite databases (ignored by git)
-â”œâ”€â”€ docs/                   # Documentation
-â”œâ”€â”€ examples/
-â”‚   â””â”€â”€ adapters/           # Example application adapters
-â”œâ”€â”€ internal/
-â”‚   â”œâ”€â”€ compute/            # Workload implementations
-â”‚   â”œâ”€â”€ coordinator/        # Coordinator logic
-â”‚   â”œâ”€â”€ dashboard/          # HTTP/WebSocket API
-â”‚   â”œâ”€â”€ storage/            # SQLite persistence
-â”‚   â””â”€â”€ worker/             # Worker agent logic
-â”œâ”€â”€ pkg/
-â”‚   â””â”€â”€ adapter/            # Public adapter SDK
-â”œâ”€â”€ scripts/                # PowerShell build/deploy scripts
-â”œâ”€â”€ tests/
-â”‚   â”œâ”€â”€ integration/        # Integration tests
-â”‚   â””â”€â”€ unit/               # Unit tests
-â”œâ”€â”€ .gitignore
-â”œâ”€â”€ go.mod
-â”œâ”€â”€ go.sum
-â””â”€â”€ README.md
+├── api/NEURON/v1/           # Protocol Buffer definitions
+├── bin/                     # Compiled executables (ignored by git)
+├── cmd/
+│   ├── coordinator/         # Coordinator entry point
+│   ├── NEURONctl/           # CLI tool
+│   └── worker/              # Worker entry point
+├── configs/                 # Configuration examples
+├── data/                    # SQLite databases (ignored by git)
+├── docs/                    # Documentation
+├── examples/
+│   └── adapters/            # Example application adapters
+├── internal/
+│   ├── compute/             # Workload implementations
+│   ├── coordinator/         # Coordinator logic
+│   ├── dashboard/           # HTTP/WebSocket API
+│   ├── storage/             # SQLite persistence
+│   └── worker/              # Worker agent logic
+├── pkg/
+│   └── adapter/             # Public adapter SDK
+├── scripts/                 # PowerShell build/deploy scripts
+├── tests/
+│   ├── integration/         # Integration tests
+│   └── unit/                # Unit tests
+├── .gitignore
+├── go.mod
+├── go.sum
+└── README.md
 ```
 
 ## Development
@@ -449,21 +443,21 @@ The NEURON desktop application is built with [Wails v2.17.2](https://wails.io/),
 ### Project Structure
 ```
 desktop/
-â”œâ”€â”€ frontend/           # React + TypeScript + Vite frontend
-â”‚   â”œâ”€â”€ src/
-â”‚   â”‚   â”œâ”€â”€ components/ # React components
-â”‚   â”‚   â”œâ”€â”€ pages/      # Page components
-â”‚   â”‚   â”œâ”€â”€ store/      # Zustand state management
-â”‚   â”‚   â””â”€â”€ wailsjs/    # Auto-generated Go bindings (do not edit manually)
-â”‚   â”œâ”€â”€ package.json
-â”‚   â””â”€â”€ vite.config.ts
-â”œâ”€â”€ internal/desktop/   # Go backend
-â”‚   â”œâ”€â”€ app.go         # Wails app entry point & bindings
-â”‚   â”œâ”€â”€ service.go     # Business logic exposed to frontend
-â”‚   â”œâ”€â”€ dto.go         # Data transfer objects (DTOs)
-â”‚   â”œâ”€â”€ buildmode.go   # Build mode detection for bindings
-â”‚   â””â”€â”€ assets/        # Embedded frontend assets
-â””â”€â”€ wails.json         # Wails configuration
+├── frontend/           # React + TypeScript + Vite frontend
+│   ├── src/
+│   │   ├── components/ # React components
+│   │   ├── pages/      # Page components
+│   │   ├── store/      # Zustand state management
+│   │   └── wailsjs/    # Auto-generated Go bindings (do not edit manually)
+│   ├── package.json
+│   └── vite.config.ts
+├── internal/desktop/   # Go backend
+│   ├── app.go         # Wails app entry point & bindings
+│   ├── service.go     # Business logic exposed to frontend
+│   ├── dto.go         # Data transfer objects (DTOs)
+│   ├── buildmode.go   # Build mode detection for bindings
+│   └── assets/        # Embedded frontend assets
+└── wails.json         # Wails configuration
 ```
 
 ### Building the Desktop App
@@ -551,9 +545,9 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 
 ### Completed Milestones
 
-#### Milestone 5 - Stability & Recovery âœ…
+#### Milestone 5 - Stability & Recovery [DONE]
 - Core coordinator rewrite with proper lifecycle management
-- Job state machine: QUEUED â†’ RUNNING â†’ COMPLETED/FAILED/CANCELLED
+- Job state machine: QUEUED -> RUNNING -> COMPLETED/FAILED/CANCELLED
 - Cancellation releases leases, rejects late results
 - Idempotent duplicate result handling
 - Startup recovery: expired leases requeued, counters reconciled
@@ -561,7 +555,7 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - Real CPU/memory metrics via gopsutil v4
 - 9 new reliability tests + WebSocket test
 
-#### Milestone 6 - Dashboard & Guided Setup âœ…
+#### Milestone 6 - Dashboard & Guided Setup [PARTIAL]
 - Welcome screen with role selection
 - Coordinator Setup Wizard (4 steps)
 - Worker Setup Wizard (4 steps with mDNS discovery)
@@ -571,19 +565,19 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - mDNS/DNS-SD coordinator discovery
 - **Physical LAN validation: PENDING** (requires 4 laptops)
 
-#### Milestone 7 - Benchmarks âœ…
+#### Milestone 7 - Benchmarks [DONE]
 - 23 benchmarks across coordinator, worker, integration
 - Automated benchmark runner script
 - Baseline performance targets documented
 - CI/CD integration ready
 
-#### Milestone 8 - Mandelbrot Workload âœ…
+#### Milestone 8 - Mandelbrot Workload [DONE]
 - Tile-based fractal rendering with configurable resolution
 - Smooth HSV coloring with escape-time algorithm
 - Result aggregation into complete image
 - Worker handler registration
 
-#### Milestone 9 - Advanced Scheduling âœ…
+#### Milestone 9 - Advanced Scheduling [DONE]
 - Weighted fair-share scheduling with virtual runtime tracking
 - Priority aging to prevent starvation (cap at 10)
 - Resource-aware worker matching (CPU, memory, cores, slots)
@@ -592,7 +586,7 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - Dashboard: priority/share-weight inputs, scheduling info display
 - 6 comprehensive unit tests for scheduling behavior
 
-#### Milestone 10 - Fault Tolerance âœ…
+#### Milestone 10 - Fault Tolerance [DONE]
 - Lease persistence with fencing tokens
 - Heartbeat-based lease renewal with acknowledgements
 - Task checkpointing with `CheckpointableTaskHandler` interface
@@ -602,7 +596,7 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - Coordinator restart recovery with checkpoint preservation
 - Dashboard observability for recovery status
 
-#### Milestone 11 - Real Host/Worker & Cluster Management âœ…
+#### Milestone 11 - Real Host/Worker & Cluster Management [DONE]
 - Real `exec.Cmd` process manager with readiness checks and graceful shutdown
 - External coordinator launch through setup/dashboard
 - Host worker as a separate identity and process
@@ -610,11 +604,11 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - Dashboard process control and discovery endpoints
 - Process/discovery status surfaced through the HTTP API
 
-#### Milestone 12 - Universal Workload Runtime & Adapter SDK âœ…
+#### Milestone 12 - Universal Workload Runtime & Adapter SDK [DONE]
 - Public `pkg/adapter` SDK with manifest, plan, task, result, registry, and runtime types
 - Manifest/API-version validation and reverse-DNS adapter IDs
 - Adapter registry with enable/disable, workload-type resolution, and stats
-- Workload runtime with plan â†’ submit â†’ poll â†’ aggregate lifecycle, cancellation, panic guards
+- Workload runtime with plan -> submit -> poll -> aggregate lifecycle, cancellation, panic guards
 - Coordinator bridge reusing the existing task queue, leases, retries, and fair-share scheduler
 - SHA-256 content-addressed asset cache with traversal protection and size limits
 - Per-task resource requirements, retry policies, dependencies, and input digests
@@ -624,7 +618,7 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - Unit tests + end-to-end integration test through two logical workers
 - Documentation: `docs/ADAPTER_SDK.md`, `docs/WORKLOAD_RUNTIME.md`, `docs/ADAPTER_DEVELOPMENT.md`
 
-#### Milestone 13 - Security, Permissions & Execution Isolation âœ…
+#### Milestone 13 - Security, Permissions & Execution Isolation [DONE]
 - TLS/mTLS for all remote gRPC and HTTP communication
 - mTLS worker identity with certificate-based authentication
 - Secure enrollment with PKI, CA, and certificate rotation
@@ -634,21 +628,22 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - Asset integrity verification with SHA-256 digests
 - Comprehensive audit logging with tamper-evident storage
 
-#### Milestone 14 - Windows Desktop App (Wails) âœ…
+#### Milestone 14 - Windows Desktop App (Wails) [DONE]
 - Native Windows desktop application using Wails v2
 - Embedded coordinator/worker management
 - Real-time dashboard with WebSocket updates
 - System tray integration with start/stop controls
 - Single binary deployment with embedded assets
 
-#### Milestone 15 - Physical LAN Validation & Cluster Reliability âœ…
+#### Milestone 15 - Physical LAN Validation & Cluster Reliability [PARTIAL]
 - Multi-machine LAN testing with 4+ nodes
 - Network partition handling and recovery
 - Coordinator high-availability patterns
 - Long-running stability validation (24h+)
 - Cross-platform worker compatibility (Windows/Linux)
+- **Physical LAN validation: PENDING** (requires 4 laptops)
 
-#### Milestone 16 - Application & Process Discovery âœ…
+#### Milestone 16 - Application & Process Discovery [DONE]
 - Cross-platform process enumeration (Windows/Linux/macOS)
 - Application classification with 10+ categories
 - Adapter matching based on executable signatures
@@ -656,7 +651,7 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - Discovery status and configuration APIs
 - Dashboard integration with discovered application list
 
-#### Milestone 17 - Workload Intelligence & Offloading Compatibility âœ…
+#### Milestone 17 - Workload Intelligence & Offloading Compatibility [DONE]
 - **Compatibility Engine**: Validates adapter capabilities, versions (SemVer), trust, resources, security, and runtime compatibility
 - **Worker Capability Reporting**: Workers report actual CPU, memory, disk, GPU (VRAM, compute capability), OS, arch, and adapter capabilities
 - **Decomposition Engine**: 10 strategies (batch, data parallel, tile/frame rendering, chunk, Monte Carlo, map-reduce, pipeline, model/pipeline parallel) with task generation, partitioning schemes, and aggregation methods
@@ -666,7 +661,7 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 - **Frontend Workload Intelligence Page**: Four-tab UI (Compatibility, Decomposition, Benefits, Execution Readiness) with real-time Wails bindings
 - **Documentation**: `docs/M17_WORKLOAD_COMPATIBILITY.md`, `docs/WORKLOAD_BENEFIT_ESTIMATION.md`
 
-#### Milestone 18 - System-wide Automatic, Manual & Hybrid Distribution âœ…
+#### Milestone 18 - System-wide Automatic, Manual & Hybrid Distribution [DONE]
 - **Distribution Modes**: Manual (advisory), Automatic (act when eligible), Hybrid (act automatically unless approval is required), with per-application overrides
 - **Policy Engine**: Persisted policies for compatibility confidence, benefit threshold, adapter/workload allow-lists, resource ceilings, network limits, local preference, priority, and approval
 - **Host Resource Protection**: CPU/memory/GPU reservations, foreground-app detection, adaptive throttle with hysteresis, local-worker-only scheduling throttling
@@ -680,35 +675,35 @@ Wails generates TypeScript bindings in `desktop/frontend/wailsjs/go/`:
 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
-| M1 | Core Infrastructure: gRPC, SQLite, basic scheduler | âœ… Complete |
-| M2 | Worker Agent: Heartbeats, task execution, retries | âœ… Complete |
-| M3 | Monte Carlo Pi: Full implementation with checkpointing | âœ… Complete |
-| M4 | Dashboard API: HTTP + WebSocket API | âœ… Complete |
-| M5 | Stability & Recovery: Core coordinator rewrite, startup recovery, tests | âœ… Complete |
-| M6 | Dashboard & Guided Setup: Welcome, wizards, process mgmt, mDNS | ðŸŸ¡ Partial (physical LAN validation pending) |
-| M7 | Benchmarks: Comprehensive benchmark suite | âœ… Complete |
-| M8 | Distributed Mandelbrot Workload: Tile-based rendering, PNG tile aggregation | âœ… Complete |
-| M9 | Advanced Scheduling: Fair-share, weighted priority, priority aging, resource-aware worker matching | âœ… Complete |
-| M10 | Fault Tolerance: Lease persistence, heartbeat renewal, task checkpointing, partition handling, coordinator restart recovery | âœ… Complete |
-| M11 | Real Host/Worker & Cluster Management: Real process manager, mDNS discovery, host worker identity, readiness checks | âœ… Complete |
-| M12 | Universal Workload Runtime & Adapter SDK: Public SDK, adapter registry, workload runtime, HTTP API, dashboard, example adapter | âœ… Complete |
-| M13 | Security, Permissions & Execution Isolation: TLS/mTLS, mTLS enrollment, dashboard auth/RBAC, adapter trust/permissions, execution isolation, audit logging | âœ… Complete |
-| M14 | Windows Desktop App (Wails): Wails v2.17.2, React 18, NSIS installer, embedded coordinator | âœ… Complete |
-| M15 | Physical LAN Validation & Cluster Reliability: Implementation complete, physical LAN validation pending | ðŸŸ¡ Partial |
-| M16 | Application & Process Discovery: Process discovery, classification, adapter matching, workload intelligence, desktop integration | âœ… Complete |
-| M17 | Workload Intelligence & Offloading Compatibility: Compatibility engine, worker capability reporting, decomposition engine, benefit estimator, scheduler integration, adapter SDK extensions, frontend UI | âœ… Complete |
-| M18 | System-wide Automatic, Manual & Hybrid Distribution: Distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, control centre | âœ… Complete |
+| M1 | Core Infrastructure: gRPC, SQLite, basic scheduler | DONE |
+| M2 | Worker Agent: Heartbeats, task execution, retries | DONE |
+| M3 | Monte Carlo Pi: Full implementation with checkpointing | DONE |
+| M4 | Dashboard API: HTTP + WebSocket API | DONE |
+| M5 | Stability & Recovery: Core coordinator rewrite, startup recovery, tests | DONE |
+| M6 | Dashboard & Guided Setup: Welcome, wizards, process mgmt, mDNS | PARTIAL (physical LAN validation pending) |
+| M7 | Benchmarks: Comprehensive benchmark suite | DONE |
+| M8 | Distributed Mandelbrot Workload: Tile-based rendering, PNG tile aggregation | DONE |
+| M9 | Advanced Scheduling: Fair-share, weighted priority, priority aging, resource-aware worker matching | DONE |
+| M10 | Fault Tolerance: Lease persistence, heartbeat renewal, task checkpointing, partition handling, coordinator restart recovery | DONE |
+| M11 | Real Host/Worker & Cluster Management: Real process manager, mDNS discovery, host worker identity, readiness checks | DONE |
+| M12 | Universal Workload Runtime & Adapter SDK: Public SDK, adapter registry, workload runtime, HTTP API, dashboard, example adapter | DONE |
+| M13 | Security, Permissions & Execution Isolation: TLS/mTLS, mTLS enrollment, dashboard auth/RBAC, adapter trust/permissions, execution isolation, audit logging | DONE |
+| M14 | Windows Desktop App (Wails): Wails v2.17.2, React 18, NSIS installer, embedded coordinator | DONE |
+| M15 | Physical LAN Validation & Cluster Reliability: Implementation complete, physical LAN validation pending | PARTIAL |
+| M16 | Application & Process Discovery: Process discovery, classification, adapter matching, workload intelligence, desktop integration | DONE |
+| M17 | Workload Intelligence & Offloading Compatibility: Compatibility engine, worker capability reporting, decomposition engine, benefit estimator, scheduler integration, adapter SDK extensions, frontend UI | DONE |
+| M18 | System-wide Automatic, Manual & Hybrid Distribution: Distribution modes, policy engine, host protection, network-aware scheduling, rebalancing, control centre | DONE |
 
 ### Upcoming Milestones
 
 | Milestone | Objective | Status |
 |-----------|-----------|--------|
-| M19 | Native Application Integrations and Hybrid Runtime Foundation | âœ… Complete |
-| M20 | Distributed 3D Rendering using Blender | âœ… Complete |
-| M21 | Distributed Video Processing using FFmpeg | âœ… Complete |
-| M22 | Distributed AI Computing | âœ… Complete |
-| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | ðŸŸ¡ In Progress (Phase 8.5 Complete) |
-| M24 | Zero-CLI Desktop Experience | ðŸŸ¡ Planned |
+| M19 | Native Application Integrations and Hybrid Runtime Foundation | DONE |
+| M20 | Distributed 3D Rendering using Blender | DONE |
+| M21 | Distributed Video Processing using FFmpeg | DONE |
+| M22 | Distributed AI Computing | DONE |
+| M23 | Polyglot Runtime, Security & Fault-Tolerant Execution | IN PROGRESS (Phase 8.5 Complete) |
+| M24 | Zero-CLI Desktop Experience | PLANNED |
 
 ### Polyglot Runtime Architecture (M23)
 
@@ -716,12 +711,12 @@ NEURON M23 introduces a polyglot execution architecture that enables the platfor
 
 | Language | Role | Status |
 |----------|------|--------|
-| **Go** | Control plane, coordination, scheduling | âœ… Complete (existing) |
-| **Rust** | Native execution runtime (memory-safe) | âœ… Foundation Complete |
-| **Python** | AI/ML inference, scientific computing | âœ… Complete (M19-M22) |
-| **TypeScript** | Desktop UI, dashboard | âœ… Complete (existing) |
-| **C/C++** | Native performance (evaluated) | â¸ï¸ Not implemented |
-| **WebAssembly** | Plugin isolation (evaluated) | â¸ï¸ Not implemented |
+| **Go** | Control plane, coordination, scheduling | DONE (existing) |
+| **Rust** | Native execution runtime (memory-safe) | FOUNDATION COMPLETE |
+| **Python** | AI/ML inference, scientific computing | DONE (M19-M22) |
+| **TypeScript** | Desktop UI, dashboard | DONE (existing) |
+| **C/C++** | Native performance (evaluated) | NOT IMPLEMENTED |
+| **WebAssembly** | Plugin isolation (evaluated) | NOT IMPLEMENTED |
 
 **M23 Foundation Features**:
 - Rust execution runtime with JSON-lines protocol
@@ -760,7 +755,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.
 
 ## License
 
-MIT License - see LICENSE file for details.
+**License decision pending** — no LICENSE file is currently present in the repository. The license badge has been removed until a formal decision is made and a LICENSE file is added.
 
 ## Contributing
 
@@ -773,4 +768,3 @@ MIT License - see LICENSE file for details.
 ## Support
 
 For issues and questions, please use the issue tracker.
-
