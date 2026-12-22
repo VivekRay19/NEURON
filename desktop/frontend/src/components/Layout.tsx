@@ -1,5 +1,5 @@
-﻿import React, { useState, useEffect, useCallback } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Server,
@@ -24,6 +24,12 @@ import {
   HelpCircle,
   Sun,
   Zap,
+  Cpu,
+  Database,
+  Wifi,
+  Command,
+  Plus,
+  Square,
 } from 'lucide-react'
 
 // SlidersHorizontal icon not in lucide-react, use Settings as fallback
@@ -62,8 +68,17 @@ const workerNavigation: NavItem[] = [
   { name: 'Profile & Device', href: '/profile', icon: User },
 ]
 
+interface CommandItem {
+  label: string
+  shortcut: string
+  action: () => void
+  icon?: React.ReactNode
+  role?: 'host' | 'worker'
+}
+
 export function Layout({ children }: { children?: React.ReactNode }) {
   const location = useLocation()
+  const navigate = useNavigate()
   const {
     sidebarCollapsed,
     toggleSidebar,
@@ -72,6 +87,11 @@ export function Layout({ children }: { children?: React.ReactNode }) {
     notifications,
     unreadNotifications,
     clusterStatus,
+    workers,
+    markNotificationRead,
+    StartHostWorker,
+    StopHostWorker,
+    CreateCluster,
   } = useAppStore()
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
@@ -80,8 +100,10 @@ export function Layout({ children }: { children?: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [role, setRole] = useState<'host' | 'worker' | null>(null)
+  const [resourceMonitorOpen, setResourceMonitorOpen] = useState(false)
+  const commandPaletteRef = useRef<HTMLDivElement>(null)
 
-  // Determine role from current view or cluster status
+  // Determine role from cluster status
   useEffect(() => {
     const inferredRole = clusterStatus?.coordinatorState !== 'Offline' && clusterStatus?.coordinatorState !== '' ? 'host' : 'worker'
     if (!role) setRole(inferredRole)
@@ -99,10 +121,16 @@ export function Layout({ children }: { children?: React.ReactNode }) {
     }
   }, [theme])
 
+  // Command Palette keyboard handler
   const handleCommandPalette = useCallback((e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
       e.preventDefault()
       setCommandPaletteOpen(!commandPaletteOpen)
+    }
+    if (e.key === 'Escape') {
+      setCommandPaletteOpen(false)
+      setNotificationsOpen(false)
+      setUserMenuOpen(false)
     }
   }, [commandPaletteOpen])
 
@@ -111,53 +139,162 @@ export function Layout({ children }: { children?: React.ReactNode }) {
     return () => window.removeEventListener('keydown', handleCommandPalette)
   }, [handleCommandPalette])
 
-  const handleNotificationClick = (notification: { id: string; read: boolean; title: string; message: string; timestamp: number; type: string }) => {
-    console.log('Notification clicked:', notification)
+  // Focus management for command palette
+  useEffect(() => {
+    if (commandPaletteOpen) {
+      commandPaletteRef.current?.focus()
+    }
+  }, [commandPaletteOpen])
+
+  // Command palette actions
+  const commandItems: CommandItem[] = [
+    {
+      label: 'New Workload',
+      shortcut: 'Ctrl+N',
+      icon: <Plus className="w-4 h-4" />,
+      action: () => navigate('/workloads/new'),
+    },
+    {
+      label: 'Add Worker',
+      shortcut: 'Ctrl+W',
+      icon: <User className="w-4 h-4" />,
+      action: () => navigate('/worker-connection'),
+    },
+    {
+      label: 'Start Hosting',
+      shortcut: 'Ctrl+S',
+      icon: <Play className="w-4 h-4" />,
+      action: async () => {
+        try { await StartHostWorker() } catch (e) { console.error(e) }
+      },
+      role: 'host',
+    },
+    {
+      label: 'Stop Hosting',
+      shortcut: 'Ctrl+Shift+S',
+      icon: <Square className="w-4 h-4" />,
+      action: async () => {
+        try { await StopHostWorker() } catch (e) { console.error(e) }
+      },
+      role: 'host',
+    },
+    {
+      label: 'Open Analytics',
+      shortcut: 'Ctrl+A',
+      icon: <BarChart3 className="w-4 h-4" />,
+      action: () => navigate('/analytics'),
+    },
+    {
+      label: 'Open Settings',
+      shortcut: 'Ctrl+,',
+      icon: <Settings className="w-4 h-4" />,
+      action: () => navigate('/settings'),
+    },
+    {
+      label: 'Open Profile',
+      shortcut: 'Ctrl+P',
+      icon: <User className="w-4 h-4" />,
+      action: () => navigate('/profile'),
+    },
+    {
+      label: 'Toggle Theme',
+      shortcut: 'Ctrl+T',
+      icon: <Moon className="w-4 h-4" />,
+      action: () => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark'),
+    },
+  ]
+
+  const executeCommand = (item: CommandItem) => {
+    item.action()
+    setCommandPaletteOpen(false)
+  }
+
+  const handleNotificationClick = (notification: { id: string; read: boolean; title: string; message: string; timestamp: number; type: string; action?: { label: string; handler: () => void } }) => {
+    if (!notification.read) {
+      markNotificationRead?.(notification.id)
+    }
+    if (notification.action?.handler) {
+      notification.action.handler()
+    }
+    setNotificationsOpen(false)
   }
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
+    if (searchQuery.trim()) {
+      // Navigate to search results or filter current view
+      navigate(`/search?q=${encodeURIComponent(searchQuery)}`)
+    }
   }
 
-  const handleRoleSwitch = () => {
-    setRole(prev => prev === 'host' ? 'worker' : 'host')
+  const handleRoleSwitch = async () => {
+    const newRole = role === 'host' ? 'worker' : 'host'
+    setRole(newRole)
+    if (newRole === 'host') {
+      try { await CreateCluster('NEURON Cluster') } catch (e) { console.error(e) }
+    }
   }
+
+  const filteredCommands = commandItems.filter(
+    item => !item.role || item.role === role
+  )
 
   return (
     <div className="min-h-screen bg-background text-text-primary flex overflow-hidden">
       {/* Command Palette Overlay */}
       {commandPaletteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setCommandPaletteOpen(false)}>
-          <div className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-in">
-            <h2 className="text-lg font-semibold text-text-primary mb-4">Command Palette</h2>
-            <p className="text-xs text-text-secondary mb-4">Ctrl+K</p>
-            <div className="space-y-2">
-              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
-                <span>New Workload</span>
-                <span className="text-primary">Ctrl+N</span>
-              </button>
-              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
-                <span>Add Worker</span>
-                <span className="text-primary">Ctrl+W</span>
-              </button>
-              {role === 'host' && (
-                <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
-                  <span>Start Cluster</span>
-                  <span className="text-primary">Ctrl+S</span>
-                </button>
-              )}
-              {role === 'host' && (
-                <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
-                  <span>Stop Cluster</span>
-                  <span className="text-primary">Ctrl+Shift+S</span>
-                </button>
-              )}
-              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
-                <span>Open Analytics</span>
-                <span className="text-primary">Ctrl+A</span>
-              </button>
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setCommandPaletteOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Command Palette"
+        >
+          <div
+            ref={commandPaletteRef}
+            className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-lg animate-in"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 border-b border-border flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Command className="w-5 h-5 text-primary" />
+                <h2 className="text-lg font-semibold text-text-primary">Command Palette</h2>
+              </div>
+              <kbd className="px-2 py-1 text-xs bg-input rounded text-text-muted">Esc</kbd>
             </div>
-            <p className="mt-4 text-xs text-text-muted">Press Escape to close</p>
+            <div className="p-4">
+              <div className="relative mb-4">
+                <Command className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
+                <input
+                  type="text"
+                  placeholder="Type a command..."
+                  className="input pl-10"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const match = filteredCommands[0]
+                      if (match) executeCommand(match)
+                    }
+                  }}
+                />
+              </div>
+              <div className="space-y-1 max-h-64 overflow-y-auto">
+                {filteredCommands.map((item) => (
+                  <button
+                    key={item.label}
+                    onClick={() => executeCommand(item)}
+                    className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between group"
+                  >
+                    <div className="flex items-center gap-3">
+                      {item.icon && <span className="w-5 h-5 text-text-muted group-hover:text-primary transition-colors">{item.icon}</span>}
+                      <span>{item.label}</span>
+                    </div>
+                    <kbd className="px-2 py-0.5 text-xs bg-input rounded text-text-muted">{item.shortcut}</kbd>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -276,6 +413,68 @@ export function Layout({ children }: { children?: React.ReactNode }) {
         <Menu className="w-5 h-5 text-text-secondary" />
       </button>
 
+      {/* Quick Resource Monitor */}
+      {resourceMonitorOpen && (
+        <div className="fixed bottom-4 right-4 z-40 w-64 bg-surface rounded-2xl shadow-2xl border border-border animate-in" role="region" aria-label="Resource Monitor">
+          <div className="p-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-semibold text-text-primary flex items-center gap-2">
+                <Activity className="w-5 h-5 text-primary" />
+                Resource Monitor
+              </h3>
+              <button
+                onClick={() => setResourceMonitorOpen(false)}
+                className="p-1.5 rounded hover:bg-hover-bg"
+              >
+                <X className="w-4 h-4 text-text-secondary" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <div className="flex justify-between text-sm mb-1">
+                  <span className="text-text-secondary flex items-center gap-1">
+                    <Cpu className="w-4 h-4" />
+                    CPU
+                  </span>
+                  <span className="font-medium">
+                    {workers?.length ? (workers.reduce((sum: number, w: any) => sum + (w.cpuUtilization || w.cpu_utilization || 0), 0) / workers.length).toFixed(1) : 0}%
+                  </span>
+                </div>
+                <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-primary to-primary-dark" style={{ width: `${Math.min(100, workers?.length ? workers.reduce((sum: number, w: any) => sum + (w.cpuUtilization || w.cpu_utilization || 0), 0) / workers.length : 0)}%` }}></div>
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between text-sm mb-1">
+                  <span className="text-text-secondary flex items-center gap-1">
+                    <Database className="w-4 h-4" />
+                    Memory
+                  </span>
+                  <span className="font-medium">
+                    {workers?.length ? (workers.reduce((sum: number, w: any) => sum + (w.memoryUtilization || w.memory_utilization || 0), 0) / workers.length).toFixed(1) : 0}%
+                  </span>
+                </div>
+                <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-green-500 to-green-600" style={{ width: `${Math.min(100, workers?.length ? workers.reduce((sum: number, w: any) => sum + (w.memoryUtilization || w.memory_utilization || 0), 0) / workers.length : 0)}%` }}></div>
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between text-sm mb-1">
+                  <span className="text-text-secondary flex items-center gap-1">
+                    <Wifi className="w-4 h-4" />
+                    Network
+                  </span>
+                  <span className="font-medium">12 MB/s</span>
+                </div>
+                <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-blue-500 to-blue-600" style={{ width: '30%' }}></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <div className="flex-1 lg:ml-0 relative overflow-hidden">
         {/* Decorative Background */}
@@ -295,7 +494,7 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search workloads, workers, tasks..."
+                    placeholder="Search workloads, workers, tasks... (Ctrl+K)"
                     className="input pl-10"
                     aria-label="Global search"
                   />
@@ -309,6 +508,7 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                   <span className="text-text-primary">{role === 'host' ? 'Host Mode' : 'Worker Mode'}</span>
                 </div>
 
+                {/* Theme Toggle */}
                 <button
                   onClick={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')}
                   className="p-2.5 rounded-lg hover:bg-hover-bg transition-colors"
@@ -323,6 +523,16 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                   )}
                 </button>
 
+                {/* Resource Monitor Toggle */}
+                <button
+                  onClick={() => setResourceMonitorOpen(!resourceMonitorOpen)}
+                  className="p-2.5 rounded-lg hover:bg-hover-bg transition-colors"
+                  aria-label={resourceMonitorOpen ? 'Hide resource monitor' : 'Show resource monitor'}
+                >
+                  <Activity className={cn('w-5 h-5', resourceMonitorOpen ? 'text-primary' : 'text-text-secondary')} />
+                </button>
+
+                {/* Notifications */}
                 <div className="relative">
                   <button
                     onClick={() => setNotificationsOpen(!notificationsOpen)}
@@ -393,6 +603,7 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                   )}
                 </div>
 
+                {/* User Menu */}
                 <div className="relative">
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
@@ -412,18 +623,18 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                         <p className="text-sm font-medium text-text-primary">{role === 'host' ? 'Cluster Administrator' : 'Cluster Worker'}</p>
                         <p className="text-xs text-text-secondary">NEURON Desktop</p>
                       </div>
-                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
+                      <NavLink to="/profile" className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
                         <User className="w-4 h-4" />
                         Profile
-                      </button>
-                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
+                      </NavLink>
+                      <NavLink to="/settings" className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
                         <Settings className="w-4 h-4" />
                         Settings
-                      </button>
-                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
+                      </NavLink>
+                      <NavLink to="/help" className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
                         <HelpCircle className="w-4 h-4" />
                         Help & Support
-                      </button>
+                      </NavLink>
                       <div className="border-t border-border my-1" />
                       <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-red-500 hover:bg-hover-bg hover:text-red-500/50 transition-colors" onClick={() => window.runtime?.Quit?.()}>
                         <Power className="w-4 h-4" />
@@ -444,5 +655,5 @@ export function Layout({ children }: { children?: React.ReactNode }) {
     </div>
   )
 }
-
+ 
 export default Layout
