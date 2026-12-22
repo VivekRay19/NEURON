@@ -1,0 +1,278 @@
+import { useEffect, useState } from 'react'
+import { NavLink } from 'react-router-dom'
+import {
+  User,
+  Monitor,
+  Settings,
+  Shield,
+  HelpCircle,
+  ArrowRight,
+  Sparkles,
+  Zap,
+  Loader2,
+  ExternalLink,
+} from 'lucide-react'
+import { useAppStore } from '../store/appStore'
+import { cn } from '../lib/utils'
+
+export function Profile() {
+  const {
+    GetSettings,
+    GetPlatform,
+  } = useAppStore()
+
+  const [settings, setSettings] = useState<any>(null)
+  const [platform, setPlatform] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState<'profile' | 'device' | 'utility'>('profile')
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  const loadData = async () => {
+    setLoading(true)
+    try {
+      const [s, p] = await Promise.all([
+        GetSettings(),
+        GetPlatform(),
+      ])
+      setSettings(s)
+      setPlatform(p)
+    } catch (error) {
+      console.error('Failed to load profile data:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary-dark rounded-xl flex items-center justify-center">
+            <Loader2 className="w-6 h-6 text-white animate-spin" />
+          </div>
+          <p className="text-text-secondary">Loading profile...</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6 animate-in">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-text-primary">Profile & Device</h1>
+          <p className="text-text-secondary mt-1">Manage your profile, device info, and utilities</p>
+        </div>
+      </div>
+
+      {/* Tab Navigation */}
+      <div className="card p-2">
+        <div className="flex gap-1">
+          <button
+            onClick={() => setActiveTab('profile')}
+            className={cn(
+              'flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-150',
+              activeTab === 'profile'
+                ? 'bg-primary text-white shadow-lg'
+                : 'text-text-secondary hover:bg-hover-bg hover:text-text-primary'
+            )}
+          >
+            <User className="w-4 h-4" />
+            Profile
+          </button>
+          <button
+            onClick={() => setActiveTab('device')}
+            className={cn(
+              'flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-150',
+              activeTab === 'device'
+                ? 'bg-primary text-white shadow-lg'
+                : 'text-text-secondary hover:bg-hover-bg hover:text-text-primary'
+            )}
+          >
+            <Monitor className="w-4 h-4" />
+            Device
+          </button>
+          <button
+            onClick={() => setActiveTab('utility')}
+            className={cn(
+              'flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-150',
+              activeTab === 'utility'
+                ? 'bg-primary text-white shadow-lg'
+                : 'text-text-secondary hover:bg-hover-bg hover:text-text-primary'
+            )}
+          >
+            <Settings className="w-4 h-4" />
+            Utilities
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'profile' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Profile Card */}
+          <div className="lg:col-span-1 space-y-6">
+            <div className="card p-6 text-center">
+              <div className="w-24 h-24 mx-auto mb-4 bg-primary/20 rounded-2xl flex items-center justify-center">
+                <User className="w-10 h-10 text-primary" />
+              </div>
+              <h2 className="text-xl font-semibold text-text-primary">
+                {settings?.display_name || 'NEURON User'}
+              </h2>
+              <p className="text-text-secondary mt-1">
+                {settings?.role === 'host' ? 'Cluster Host' : 'Cluster Worker'}
+              </p>
+              <div className="flex items-center justify-center gap-2 mt-4">
+                <span className={cn(
+                  'px-3 py-1 rounded-full text-xs font-medium',
+                  settings?.role === 'host'
+                    ? 'bg-primary/20 text-primary'
+                    : 'bg-green-500/20 text-green-500'
+                )}>
+                  {settings?.role === 'host' ? 'Host Coordinator' : 'Worker Node'}
+                </span>
+              </div>
+              <button className="btn-secondary w-full mt-4">
+                <Settings className="w-4 h-4 mr-2" />
+                Edit Profile
+              </button>
+            </div>
+
+            {/* Interactive Tutorial */}
+            <div className="card p-6 bg-gradient-to-br from-primary/10 to-primary-dark/10 border-primary/30">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 bg-primary/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <Sparkles className="w-6 h-6 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-text-primary mb-1">New to NEURON?</h3>
+                  <p className="text-text-secondary text-sm mb-4">
+                    Take an interactive tour to learn the basics of distributed computing with NEURON.
+                  </p>
+                  <button className="btn-primary w-full">
+                    <Zap className="w-4 h-4 mr-2" />
+                    Start Tutorial
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column - Device Info & Utility Navigation */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* This Device Card */}
+            <div className="card p-6">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-4">
+                  <div className="w-14 h-14 bg-primary/20 rounded-xl flex items-center justify-center">
+                    <Monitor className="w-7 h-7 text-primary" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-semibold text-text-primary">This Device</h2>
+                    <p className="text-text-secondary">{platform || 'Loading...'}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-green-500" />
+                  <span className="text-sm font-medium text-green-500">Connected</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 bg-surface rounded-xl border border-border">
+                  <p className="text-sm text-text-secondary mb-1">Device Name</p>
+                  <p className="font-mono text-text-primary">{platform || 'Unknown'}</p>
+                </div>
+                <div className="p-4 bg-surface rounded-xl border border-border">
+                  <p className="text-sm text-text-secondary mb-1">Connection State</p>
+                  <p className="font-mono text-text-primary">Connected</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Device Information */}
+            <div className="card p-6">
+              <h3 className="text-lg font-semibold text-text-primary mb-4">Device Information</h3>
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 bg-surface rounded-xl border border-border">
+                    <p className="text-sm text-text-secondary mb-1">Operating System</p>
+                    <p className="font-mono text-text-primary">{platform || 'Loading...'}</p>
+                  </div>
+                  <div className="p-4 bg-surface rounded-xl border border-border">
+                    <p className="text-sm text-text-secondary mb-1">Processor</p>
+                    <p className="font-mono text-text-primary">Loading...</p>
+                  </div>
+                  <div className="p-4 bg-surface rounded-xl border border-border">
+                    <p className="text-sm text-text-secondary mb-1">Memory</p>
+                    <p className="font-mono text-text-primary">Loading...</p>
+                  </div>
+                  <div className="p-4 bg-surface rounded-xl border border-border">
+                    <p className="text-sm text-text-secondary mb-1">Storage</p>
+                    <p className="font-mono text-text-primary">Loading...</p>
+                  </div>
+                </div>
+                <div className="p-4 bg-surface rounded-xl border border-border">
+                  <p className="text-sm text-text-secondary mb-1">Local IP</p>
+                  <p className="font-mono text-text-primary">Loading...</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Utility Navigation */}
+            <div className="card p-6">
+              <h3 className="text-lg font-semibold text-text-primary mb-4">Utilities</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <NavLink to="/updates" className="card-hover p-4 flex items-center gap-3 group">
+                  <div className="w-10 h-10 bg-primary/20 rounded-xl flex items-center justify-center group-hover:bg-primary/30 transition-colors">
+                    <ArrowRight className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-text-primary">Update Centre</p>
+                    <p className="text-sm text-text-secondary">Check for updates and manage releases</p>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-text-secondary group-hover:text-primary transition-colors" />
+                </NavLink>
+                <NavLink to="/help" className="card-hover p-4 flex items-center gap-3 group">
+                  <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center group-hover:bg-blue-500/30 transition-colors">
+                    <HelpCircle className="w-5 h-5 text-blue-500" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-text-primary">Help & Support</p>
+                    <p className="text-sm text-text-secondary">Documentation and community support</p>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-text-secondary group-hover:text-primary transition-colors" />
+                </NavLink>
+                <NavLink to="/about" className="card-hover p-4 flex items-center gap-3 group">
+                  <div className="w-10 h-10 bg-purple-500/20 rounded-xl flex items-center justify-center group-hover:bg-purple-500/30 transition-colors">
+                    <Shield className="w-5 h-5 text-purple-500" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-text-primary">About NEURON</p>
+                    <p className="text-sm text-text-secondary">Version info and licensing</p>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-text-secondary group-hover:text-primary transition-colors" />
+                </NavLink>
+                <button className="card-hover p-4 flex items-center gap-3 group">
+                  <div className="w-10 h-10 bg-primary/20 rounded-xl flex items-center justify-center group-hover:bg-primary/30 transition-colors">
+                    <Zap className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-text-primary">Interactive Tutorial</p>
+                    <p className="text-sm text-text-secondary">Learn NEURON with guided walkthrough</p>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-text-secondary group-hover:text-primary transition-colors" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default Profile

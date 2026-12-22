@@ -90,7 +90,7 @@ export function Layout({ children }: { children?: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.remove('light', 'dark')
-    document.documentElement.classList.add('bg-[#0B0714]')
+    document.documentElement.classList.add('bg-background')
     if (theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark')
     } else {
@@ -123,40 +123,40 @@ export function Layout({ children }: { children?: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0714] text-white flex overflow-hidden">
+    <div className="min-h-screen bg-background text-text-primary flex overflow-hidden">
       {/* Command Palette Overlay */}
       {commandPaletteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setCommandPaletteOpen(false)}>
-          <div className="bg-[#151021] border border-[#2A1F3F] rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-in">
-            <h2 className="text-lg font-semibold text-white mb-4">Command Palette</h2>
-            <p className="text-xs text-[#A1A1AA] mb-4">Ctrl+K</p>
+          <div className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-in">
+            <h2 className="text-lg font-semibold text-text-primary mb-4">Command Palette</h2>
+            <p className="text-xs text-text-secondary mb-4">Ctrl+K</p>
             <div className="space-y-2">
-              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
                 <span>New Workload</span>
-                <span className="text-[#A855F7]">Ctrl+N</span>
+                <span className="text-primary">Ctrl+N</span>
               </button>
-              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
                 <span>Add Worker</span>
-                <span className="text-[#A855F7]">Ctrl+W</span>
+                <span className="text-primary">Ctrl+W</span>
               </button>
               {role === 'host' && (
-                <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+                <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
                   <span>Start Cluster</span>
-                  <span className="text-[#A855F7]">Ctrl+S</span>
+                  <span className="text-primary">Ctrl+S</span>
                 </button>
               )}
               {role === 'host' && (
-                <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+                <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
                   <span>Stop Cluster</span>
-                  <span className="text-[#A855F7]">Ctrl+Shift+S</span>
+                  <span className="text-primary">Ctrl+Shift+S</span>
                 </button>
               )}
-              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors flex items-center justify-between">
+              <button className="w-full text-left px-4 py-2.5 rounded-xl text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors flex items-center justify-between">
                 <span>Open Analytics</span>
-                <span className="text-[#A855F7]">Ctrl+A</span>
+                <span className="text-primary">Ctrl+A</span>
               </button>
             </div>
-            <p className="mt-4 text-xs text-[#6B6B6B]">Press Escape to close</p>
+            <p className="mt-4 text-xs text-text-muted">Press Escape to close</p>
           </div>
         </div>
       )}
@@ -173,24 +173,24 @@ export function Layout({ children }: { children?: React.ReactNode }) {
       {/* Sidebar */}
       <aside
         className={cn(
-          'fixed lg:static inset-y-0 left-0 z-50 bg-[#151021] border-r border-[#2A1F3F] transition-all duration-300 ease-in-out',
+          'fixed lg:static inset-y-0 left-0 z-50 flex flex-col bg-surface border-r border-border transition-all duration-300 ease-in-out',
           sidebarCollapsed ? 'w-20' : 'w-72',
           mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
         aria-label="Main navigation"
       >
-        <div className={cn('flex items-center justify-between h-16 px-4 border-b border-[#2A1F3F]', sidebarCollapsed && 'justify-center')}>
+        <div className={cn('flex items-center justify-between h-16 px-4 border-b border-border', sidebarCollapsed && 'justify-center')}>
           {!sidebarCollapsed && (
             <NavLink to="/overview" className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-xl flex items-center justify-center shadow-lg">
+              <div className="w-10 h-10 bg-gradient-to-br from-primary to-primary-dark rounded-xl flex items-center justify-center shadow-lg">
                 <Server className="w-5 h-5 text-white" />
               </div>
-              <span className="font-semibold text-lg text-white tracking-tight">NEURON</span>
+              <span className="font-semibold text-lg text-text-primary tracking-tight">NEURON</span>
             </NavLink>
           )}
           {sidebarCollapsed && (
             <NavLink to="/overview" className="p-2.5" aria-label="NEURON Home">
-              <div className="w-8 h-8 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-lg flex items-center justify-center shadow-lg">
+              <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary-dark rounded-lg flex items-center justify-center shadow-lg">
                 <Server className="w-5 h-5 text-white" />
               </div>
             </NavLink>
@@ -198,10 +198,10 @@ export function Layout({ children }: { children?: React.ReactNode }) {
           {!sidebarCollapsed && (
             <button
               onClick={toggleSidebar}
-              className="p-2 rounded-lg hover:bg-[#2A1F3F] transition-colors"
+              className="p-2 rounded-lg hover:bg-hover-bg transition-colors"
               aria-label="Collapse sidebar"
             >
-              <ChevronLeft className="w-5 h-5 text-[#A1A1AA]" />
+              <ChevronLeft className="w-5 h-5 text-text-secondary" />
             </button>
           )}
         </div>
@@ -217,8 +217,8 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                   'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150',
                   sidebarCollapsed ? 'justify-center px-2' : '',
                   isActiveProp
-                    ? 'bg-[#7C3AED] text-white font-semibold shadow-lg'
-                    : 'text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors'
+                    ? 'bg-primary text-text-primary font-semibold shadow-lg'
+                    : 'text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors'
                 )}
                 aria-current={isActive ? 'page' : undefined}
                 title={sidebarCollapsed ? item.name : undefined}
@@ -233,15 +233,15 @@ export function Layout({ children }: { children?: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="p-3 border-t border-[#2A1F3F]">
-          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#2A1F3F]/50">
-            <div className="w-9 h-9 bg-[#A855F7]/20 rounded-lg flex items-center justify-center">
-              <Server className="w-5 h-5 text-[#A855F7]" />
+        <div className="p-3 border-t border-border">
+          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-surface/50">
+            <div className="w-9 h-9 bg-primary/20 rounded-lg flex items-center justify-center">
+              <Server className="w-5 h-5 text-primary" />
             </div>
             {!sidebarCollapsed && (
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-white truncate">{role === 'host' ? 'Cluster Host' : 'Cluster Worker'}</p>
-                <p className="text-xs text-[#6B6B6B] truncate">
+                <p className="text-xs font-medium text-text-primary truncate">{role === 'host' ? 'Cluster Host' : 'Cluster Worker'}</p>
+                <p className="text-xs text-text-muted truncate">
                   {clusterStatus?.onlineWorkers || 0} workers • {clusterStatus?.activeJobs || 0} active
                 </p>
               </div>
@@ -251,10 +251,10 @@ export function Layout({ children }: { children?: React.ReactNode }) {
 
         {/* Role Switcher at bottom of sidebar */}
         {!sidebarCollapsed && (
-          <div className="p-3 mt-3 border-t border-[#2A1F3F]/50">
+          <div className="p-3 mt-3 border-t border-border/50">
             <button
               onClick={handleRoleSwitch}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#2A1F3F] hover:bg-[#3A2E4F] text-sm text-[#A1A1AA] transition-colors"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface hover:bg-hover-bg text-sm text-text-secondary transition-colors"
             >
               <span className="flex items-center gap-2">
                 <User className="w-4 h-4" />
@@ -268,34 +268,34 @@ export function Layout({ children }: { children?: React.ReactNode }) {
 
       {/* Mobile Menu Button */}
       <button
-        className="lg:hidden fixed top-4 left-4 z-50 p-2.5 bg-[#151021] rounded-lg shadow-xl border border-[#2A1F3F]"
+        className="lg:hidden fixed top-4 left-4 z-50 p-2.5 bg-surface rounded-lg shadow-xl border border-border"
         onClick={() => setMobileSidebarOpen(true)}
         aria-label="Open menu"
       >
-        <Menu className="w-5 h-5 text-[#A1A1AA]" />
+        <Menu className="w-5 h-5 text-text-secondary" />
       </button>
 
       {/* Main Content */}
       <div className="flex-1 lg:ml-0 relative overflow-hidden">
         {/* Decorative Background */}
         <div className="absolute inset-0 -z-10 opacity-30 pointer-events-none">
-          <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#A855F7]/20 rounded-full blur-3xl" />
-          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#7C3AED]/20 rounded-full blur-3xl" />
+          <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-primary-dark/20 rounded-full blur-3xl" />
         </div>
 
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">
           {/* Top Header */}
-          <header className="sticky top-0 z-20 bg-[#151021]/80 backdrop-blur-md border-b border-[#2A1F3F] mb-8">
+          <header className="sticky top-0 z-20 bg-surface/80 backdrop-blur-md border-b border-border mb-8">
             <div className="flex items-center justify-between h-16 px-4 lg:px-6">
               <div className="flex-1 lg:flex-none max-w-md">
                 <form onSubmit={handleSearch} className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#6B6B6B]" aria-hidden="true" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" aria-hidden="true" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search workloads, workers, tasks..."
-                    className="w-full pl-10 pr-4 py-2 bg-[#2A1F3F] border border-[#3A2E4F] rounded-lg text-sm text-white placeholder-[#6B6B6B] focus:outline-none focus:ring-2 focus-ring:#A855F7 focus:border-transparent transition-colors"
+                    className="input pl-10"
                     aria-label="Global search"
                   />
                 </form>
@@ -303,54 +303,54 @@ export function Layout({ children }: { children?: React.ReactNode }) {
 
               <div className="flex items-center gap-3 ml-auto">
                 {/* Role Badge */}
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2A1F3F] border border-[#3A2E4F] text-xs font-medium">
-                  <div className={cn('w-2 h-2 rounded-full', role === 'host' ? 'bg-[#A855F7]' : 'bg-[#22C55E]')} style={role === 'host' ? { boxShadow: '0 0 8px #A855F7/40' } : { boxShadow: '0 0 8px #22C55E/40' }} />
-                  <span className="text-white">{role === 'host' ? 'Host Mode' : 'Worker Mode'}</span>
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border border-border/50 text-xs font-medium">
+                  <div className={cn('w-2 h-2 rounded-full', role === 'host' ? 'bg-primary' : 'bg-green-500')} style={role === 'host' ? { boxShadow: '0 0 8px rgba(168, 85, 247, 0.4)' } : { boxShadow: '0 0 8px rgba(34, 197, 94, 0.4)' }} />
+                  <span className="text-text-primary">{role === 'host' ? 'Host Mode' : 'Worker Mode'}</span>
                 </div>
 
                 <button
                   onClick={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')}
-                  className="p-2.5 rounded-lg hover:bg-[#2A1F3F] transition-colors"
+                  className="p-2.5 rounded-lg hover:bg-hover-bg transition-colors"
                   aria-label={theme === 'dark' ? 'Switch to light mode' : theme === 'light' ? 'Switch to system theme' : 'Switch to dark mode'}
                 >
                   {theme === 'dark' ? (
-                    <Moon className="w-5 h-5 text-[#A1A1AA]" />
+                    <Moon className="w-5 h-5 text-text-secondary" />
                   ) : theme === 'light' ? (
-                    <MonitorIcon className="w-5 h-5 text-[#A1A1AA]" />
+                    <MonitorIcon className="w-5 h-5 text-text-secondary" />
                   ) : (
-                    <Sun className="w-5 h-5 text-[#A1A1AA]" />
+                    <Sun className="w-5 h-5 text-text-secondary" />
                   )}
                 </button>
 
                 <div className="relative">
                   <button
                     onClick={() => setNotificationsOpen(!notificationsOpen)}
-                    className="relative p-2.5 rounded-lg hover:bg-[#2A1F3F] transition-colors"
+                    className="relative p-2.5 rounded-lg hover:bg-hover-bg transition-colors"
                     aria-label={`Notifications${unreadNotifications > 0 ? ` (${unreadNotifications} unread)` : ''}`}
                   >
-                    <Bell className="w-5 h-5 text-[#A1A1AA]" />
+                    <Bell className="w-5 h-5 text-text-secondary" />
                     {unreadNotifications > 0 && (
-                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-[#A855F7] text-white text-xs font-bold rounded-full flex items-center justify-center">
+                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-primary text-white text-xs font-bold rounded-full flex items-center justify-center">
                         {unreadNotifications > 9 ? '9+' : unreadNotifications}
                       </span>
                     )}
                   </button>
 
                   {notificationsOpen && (
-                    <div className="absolute right-0 mt-2 w-80 bg-[#151021] rounded-2xl shadow-2xl border border-[#2A1F3F] py-1 z-50">
-                      <div className="px-6 py-4 border-b border-[#2A1F3F] flex items-center justify-between">
-                        <h3 className="font-semibold text-white">Notifications</h3>
+                    <div className="absolute right-0 mt-2 w-96 bg-surface rounded-2xl shadow-2xl border border-border py-1 z-50">
+                      <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+                        <h3 className="font-semibold text-text-primary">Notifications</h3>
                         <button
                           onClick={() => setNotificationsOpen(false)}
-                          className="p-1.5 rounded hover:bg-[#2A1F3F]"
+                          className="p-1.5 rounded hover:bg-hover-bg"
                           aria-label="Close notifications"
                         >
-                          <X className="w-4 h-4 text-[#A1A1AA]" />
+                          <X className="w-4 h-4 text-text-secondary" />
                         </button>
                       </div>
                       <div className="max-h-96 overflow-y-auto">
                         {notifications.length === 0 ? (
-                          <div className="px-6 py-8 text-center text-[#6B6B6B] text-sm">
+                          <div className="px-6 py-8 text-center text-text-secondary text-sm">
                             No notifications
                           </div>
                         ) : (
@@ -359,22 +359,22 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                               key={notification.id}
                               onClick={() => handleNotificationClick(notification)}
                               className={cn(
-                                'w-full px-6 py-3 text-left hover:bg-[#2A1F3F] border-b border-[#2A1F3F]/50',
-                                !notification.read && 'bg-[#A855F7]/10'
+                                'w-full px-6 py-3 text-left hover:bg-hover-bg border-b border-border/50',
+                                !notification.read && 'bg-primary/10'
                               )}
                             >
                               <div className="flex items-start gap-3">
                                 <div className={cn(
                                   'w-2 h-2 rounded-full mt-1 flex-shrink-0',
-                                  notification.type === 'success' && 'bg-[#22C55E]',
-                                  notification.type === 'error' && 'bg-[#EF4444]',
-                                  notification.type === 'warning' && 'bg-[#EAB308]',
-                                  notification.type === 'info' && 'bg-[#3B82F6]'
+                                  notification.type === 'success' && 'bg-green-500',
+                                  notification.type === 'error' && 'bg-red-500',
+                                  notification.type === 'warning' && 'bg-yellow-500',
+                                  notification.type === 'info' && 'bg-blue-500'
                                 )} />
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium text-white">{notification.title}</p>
-                                  <p className="text-sm text-[#6B6B6B] truncate">{notification.message}</p>
-                                  <p className="text-xs text-[#6B6B6B] mt-1">
+                                  <p className="text-sm font-medium text-text-primary">{notification.title}</p>
+                                  <p className="text-sm text-text-secondary truncate">{notification.message}</p>
+                                  <p className="text-xs text-text-muted mt-1">
                                     {new Date(notification.timestamp).toLocaleTimeString()}
                                   </p>
                                 </div>
@@ -383,8 +383,8 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                           ))
                         )}
                       </div>
-                      <div className="px-6 py-3 border-t border-[#2A1F3F]">
-                        <button className="text-sm text-[#A855F7] font-medium w-full text-left hover:text-[#C084FC]">
+                      <div className="px-6 py-3 border-t border-border">
+                        <button className="text-sm text-primary font-medium w-full text-left hover:text-accent">
                           View all notifications
                         </button>
                       </div>
@@ -395,36 +395,36 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                 <div className="relative">
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="flex items-center gap-2 p-2.5 rounded-lg hover:bg-[#2A1F3F] transition-colors"
+                    className="flex items-center gap-2 p-2.5 rounded-lg hover:bg-hover-bg transition-colors"
                     aria-label="User menu"
                   >
-                    <div className="w-8 h-8 bg-gradient-to-br from-[#A855F7] to-[#7C3AED] rounded-full flex items-center justify-center">
+                    <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary-dark rounded-full flex items-center justify-center">
                       <User className="w-4 h-4 text-white" />
                     </div>
-                    <span className="hidden sm:block text-sm font-medium text-[#A1A1AA]">{role === 'host' ? 'Cluster Admin' : 'Worker'}</span>
-                    <ChevronDown className="w-4 h-4 text-[#6B6B6B]" />
+                    <span className="hidden sm:block text-sm font-medium text-text-secondary">{role === 'host' ? 'Cluster Admin' : 'Worker'}</span>
+                    <ChevronDown className="w-4 h-4 text-text-muted" />
                   </button>
 
                   {userMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-56 bg-[#151021] rounded-2xl shadow-2xl border border-[#2A1F3F] py-1 z-50">
-                      <div className="px-6 py-4 border-b border-[#2A1F3F]">
-                        <p className="text-sm font-medium text-white">{role === 'host' ? 'Cluster Administrator' : 'Cluster Worker'}</p>
-                        <p className="text-xs text-[#6B6B6B]">NEURON Desktop</p>
+                    <div className="absolute right-0 mt-2 w-56 bg-surface rounded-2xl shadow-2xl border border-border py-1 z-50">
+                      <div className="px-6 py-4 border-b border-border">
+                        <p className="text-sm font-medium text-text-primary">{role === 'host' ? 'Cluster Administrator' : 'Cluster Worker'}</p>
+                        <p className="text-xs text-text-secondary">NEURON Desktop</p>
                       </div>
-                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors">
+                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
                         <User className="w-4 h-4" />
                         Profile
                       </button>
-                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors">
+                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
                         <Settings className="w-4 h-4" />
                         Settings
                       </button>
-                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-[#A1A1AA] hover:bg-[#2A1F3F] hover:text-white transition-colors">
+                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-text-secondary hover:bg-hover-bg hover:text-text-primary transition-colors">
                         <HelpCircle className="w-4 h-4" />
                         Help & Support
                       </button>
-                      <div className="border-t border-[#2A1F3F] my-1" />
-                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-[#EF4444] hover:bg-[#2A1F3F] hover:text-[#EF4444]/50 transition-colors" onClick={() => window.runtime?.Quit?.()}>
+                      <div className="border-t border-border my-1" />
+                      <button className="w-full flex items-center gap-3 px-6 py-3 text-sm text-red-500 hover:bg-hover-bg hover:text-red-500/50 transition-colors" onClick={() => window.runtime?.Quit?.()}>
                         <Power className="w-4 h-4" />
                         Quit NEURON
                       </button>
@@ -436,8 +436,8 @@ export function Layout({ children }: { children?: React.ReactNode }) {
           </header>
 
           <div className="p-4 lg:p-6">
-          {children}
-        </div>
+            {children}
+          </div>
         </main>
       </div>
     </div>

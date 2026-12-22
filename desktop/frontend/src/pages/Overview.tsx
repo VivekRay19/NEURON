@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAppStore } from '../store/appStore'
-import { cn, getStatusColor, getStatusIcon, formatRelativeTime } from '../lib/utils'
+import { cn } from '../lib/utils'
 
 interface Job {
   job_id: string
@@ -42,6 +42,12 @@ interface Worker {
   memory_utilization: number
   registered_at: number
   is_host_worker: boolean
+  total_memory_bytes?: number
+  available_memory_bytes?: number
+  total_disk_bytes?: number
+  available_disk_bytes?: number
+  os?: string
+  arch?: string
 }
 
 interface CoordinatorState {
@@ -54,6 +60,13 @@ interface CoordinatorState {
   completed_jobs: number
   failed_jobs: number
   queued_tasks: number
+  cluster_name?: string
+  coordinator_hostname?: string
+  coordinator_address?: string
+  grpc_port?: number
+  http_port?: number
+  database_path?: string
+  security_status?: string
 }
 
 export function Overview() {
@@ -69,10 +82,19 @@ export function Overview() {
     jobs: Job[]
   } | null>(null)
   const [loading, setLoading] = useState(true)
+  const [networkAnimation, setNetworkAnimation] = useState(0)
 
   useEffect(() => {
     loadData()
     const interval = setInterval(loadData, 30000)
+    return () => clearInterval(interval)
+  }, [])
+
+  // Network animation
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNetworkAnimation(prev => (prev + 1) % 100)
+    }, 100)
     return () => clearInterval(interval)
   }, [])
 
@@ -101,16 +123,21 @@ export function Overview() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary-dark rounded-xl flex items-center justify-center">
+            <Loader2 className="w-6 h-6 text-white animate-spin" />
+          </div>
+          <p className="text-text-secondary">Loading cluster overview...</p>
+        </div>
       </div>
     )
   }
 
   if (!status) {
     return (
-      <div className="text-center py-12 text-surface-500">
-        <AlertTriangle className="w-12 h-12 mx-auto text-surface-400 mb-4" />
-        <p className="text-surface-600">Failed to load cluster status</p>
+      <div className="text-center py-12 text-text-secondary">
+        <AlertTriangle className="w-12 h-12 mx-auto text-text-muted mb-4" />
+        <p className="text-text-muted">Failed to load cluster status</p>
       </div>
     )
   }
@@ -121,36 +148,36 @@ export function Overview() {
       value: status.coordinator_state?.online_workers || 0,
       total: status.coordinator_state?.total_workers || 0,
       icon: Users,
-      color: 'text-blue-600 bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400',
+      color: 'bg-primary/20 text-primary',
       trend: '+2',
-      trendColor: 'text-green-600',
+      trendColor: 'text-green-500',
     },
     {
       label: 'Available Slots',
       value: status.coordinator_state?.available_slots || 0,
       total: status.coordinator_state?.total_slots || 0,
       icon: Cpu,
-      color: 'text-green-600 bg-green-100 dark:bg-green-900/30 dark:text-green-400',
+      color: 'bg-green-500/20 text-green-500',
       trend: '75%',
-      trendColor: 'text-green-600',
+      trendColor: 'text-green-500',
     },
     {
       label: 'Active Jobs',
       value: status.coordinator_state?.active_jobs || 0,
       total: (status.coordinator_state?.active_jobs || 0) + (status.coordinator_state?.queued_tasks || 0),
       icon: Briefcase,
-      color: 'text-purple-600 bg-purple-100 dark:bg-purple-900/30 dark:text-purple-400',
+      color: 'bg-primary/20 text-primary',
       trend: '+2',
-      trendColor: 'text-green-600',
+      trendColor: 'text-green-500',
     },
     {
       label: 'Completed Today',
       value: status.coordinator_state?.completed_jobs || 0,
       total: (status.coordinator_state?.completed_jobs || 0) + (status.coordinator_state?.failed_jobs || 0),
       icon: CheckCircle,
-      color: 'text-green-600 bg-green-100 dark:bg-green-900/30 dark:text-green-400',
+      color: 'bg-green-500/20 text-green-500',
       trend: '+5',
-      trendColor: 'text-green-600',
+      trendColor: 'text-green-500',
     },
   ]
 
@@ -159,10 +186,11 @@ export function Overview() {
 
   return (
     <div className="space-y-6 animate-in">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-surface-900 dark:text-white">Cluster Overview</h1>
-          <p className="text-surface-500 mt-1">Monitor your distributed computing cluster</p>
+          <h1 className="text-2xl font-bold text-text-primary">Cluster Overview</h1>
+          <p className="text-text-secondary mt-1">Monitor your distributed computing cluster</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -172,17 +200,22 @@ export function Overview() {
             <RefreshCw className="w-4 h-4" />
             Check Updates
           </button>
+          <NavLink to="/workloads/new" className="btn-primary">
+            <Plus className="w-4 h-4" />
+            New Workload
+          </NavLink>
         </div>
       </div>
 
+      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat) => (
           <div key={stat.label} className="card-hover p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-surface-500 dark:text-surface-400">{stat.label}</p>
-                <p className="text-3xl font-bold text-surface-900 dark:text-white mt-1">
-                  {stat.value} <span className="text-sm font-normal text-surface-500">/ {stat.total}</span>
+                <p className="text-sm text-text-secondary">{stat.label}</p>
+                <p className="text-3xl font-bold text-text-primary mt-1">
+                  {stat.value} <span className="text-sm font-normal text-text-secondary">/ {stat.total}</span>
                 </p>
                 <p className="text-xs mt-1 flex items-center gap-1">
                   <TrendingUp className="w-3 h-3" />
@@ -197,261 +230,424 @@ export function Overview() {
         ))}
       </div>
 
+      {/* Main Dashboard Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 card p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-semibold text-surface-900 dark:text-white">Cluster Health</h2>
-            <span className={cn(
-              'px-2 py-1 rounded-full text-xs font-medium',
-              status.coordinator_state?.active_jobs > 0 ? 'bg-green-100 text-green-800' : 'bg-surface-100 text-surface-700'
-            )}>
-              {status.coordinator_state?.active_jobs > 0 ? 'Active' : 'Idle'}
-            </span>
+        {/* Left Column - Cluster Status & Resource Usage */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Cluster Status Panel */}
+          <div className="card p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold text-text-primary">Cluster Status</h2>
+              <span className={cn(
+                'px-2 py-1 rounded-full text-xs font-medium',
+                status.coordinator_state?.active_jobs > 0 ? 'bg-green-500/20 text-green-500' : 'bg-surface text-text-secondary'
+              )}>
+                {status.coordinator_state?.active_jobs > 0 ? 'Active' : 'Idle'}
+              </span>
+            </div>
+
+            {/* Network Topology Visualization */}
+            <div className="relative mb-6">
+              <h3 className="text-sm font-medium text-text-secondary mb-4">Cluster Topology</h3>
+              <div className="relative h-48">
+                {/* Network visualization SVG */}
+                <svg className="w-full h-full" viewBox="0 0 600 192" preserveAspectRatio="xMidYMid meet">
+                  <defs>
+                    <linearGradient id="hostGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#A855F7" stopOpacity="0.8"/>
+                      <stop offset="100%" stopColor="#7C3AED" stopOpacity="0.6"/>
+                    </linearGradient>
+                    <linearGradient id="workerGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#22C55E" stopOpacity="0.8"/>
+                      <stop offset="100%" stopColor="#16A34A" stopOpacity="0.6"/>
+                    </linearGradient>
+                  </defs>
+                    
+                    {/* Connections from host to workers */}
+                    <g stroke="#2A1F3F" strokeWidth="1.5" strokeDasharray="4,4" opacity="0.5">
+                      <line x1="300" y1="96" x2="120" y2="48" />
+                      <line x1="300" y1="96" x2="120" y2="144" />
+                      <line x1="300" y1="96" x2="480" y2="48" />
+                      <line x1="300" y1="96" x2="480" y2="144" />
+                    </g>
+                    
+                    {/* Animated connection pulses */}
+                    <g stroke="url(#hostGlow)" strokeWidth="2" opacity="0.8">
+                      <line x1="300" y1="96" x2="120" y2="48" strokeDasharray="20,20" strokeDashoffset={networkAnimation * 2}>
+                        <animate attributeName="strokeDashoffset" from="0" to="40" dur="2s" repeatCount="indefinite" />
+                      </line>
+                      <line x1="300" y1="96" x2="120" y2="144" strokeDasharray="20,20" strokeDashoffset={networkAnimation * 2 + 100}>
+                        <animate attributeName="strokeDashoffset" from="0" to="40" dur="2s" repeatCount="indefinite" />
+                      </line>
+                      <line x1="300" y1="96" x2="480" y2="48" strokeDasharray="20,20" strokeDashoffset={networkAnimation * 2 + 50}>
+                        <animate attributeName="strokeDashoffset" from="0" to="40" dur="2s" repeatCount="indefinite" />
+                      </line>
+                      <line x1="300" y1="96" x2="480" y2="144" strokeDasharray="20,20" strokeDashoffset={networkAnimation * 2 + 150}>
+                        <animate attributeName="strokeDashoffset" from="0" to="40" dur="2s" repeatCount="indefinite" />
+                      </line>
+                    </g>
+                    
+                    {/* Worker nodes */}
+                    <g>
+                      {/* Worker 1 */}
+                      <circle cx="120" cy="48" r="28" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 8px rgba(34,197,94,0.5))"/>
+                      <circle cx="120" cy="48" r="18" fill="#151021"/>
+                      <text x="120" y="52" textAnchor="middle" fontSize="10" fill="#A1A1AA" fontFamily="Inter">Worker 1</text>
+                      <circle cx="120" cy="48" r="6" fill="#22C55E" />
+                    </g>
+                    <g>
+                      <circle cx="120" cy="144" r="28" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 8px rgba(34,197,94,0.5))"/>
+                      <circle cx="120" cy="144" r="18" fill="#151021"/>
+                      <text x="120" y="148" textAnchor="middle" fontSize="10" fill="#A1A1AA" fontFamily="Inter">Worker 2</text>
+                      <circle cx="120" cy="144" r="6" fill="#22C55E" />
+                    </g>
+                    <g>
+                      <circle cx="480" cy="48" r="28" fill="#151021" stroke="#22C55E" strokeWidth="2" filter="drop-shadow(0 0 8px rgba(34,197,94,0.5))"/>
+                      <circle cx="480" cy="48" r="18" fill="#151021"/>
+                      <text x="480" y="52" textAnchor="middle" fontSize="10" fill="#A1A1AA" fontFamily="Inter">Worker 3</text>
+                      <circle cx="480" cy="48" r="6" fill="#22C55E" />
+                    </g>
+                    <g>
+                      <circle cx="480" cy="144" r="28" fill="#151021" stroke="#A855F7" strokeWidth="2" filter="drop-shadow(0 0 8px rgba(168,85,247,0.5))"/>
+                      <circle cx="480" cy="144" r="18" fill="#151021"/>
+                      <text x="480" y="148" textAnchor="middle" fontSize="10" fill="#A1A1AA" fontFamily="Inter">Host Worker</text>
+                      <circle cx="480" cy="144" r="6" fill="#A855F7" />
+                    </g>
+                    
+                    {/* Central Host Node */}
+                    <g>
+                      <circle cx="300" cy="96" r="40" fill="url(#hostGlow)" stroke="#A855F7" strokeWidth="2" filter="drop-shadow(0 0 20px rgba(168,85,247,0.6))"/>
+                      <circle cx="300" cy="96" r="32" fill="#151021"/>
+                      <circle cx="300" cy="96" r="24" fill="none" stroke="#A855F7" strokeWidth="1" opacity="0.3"/>
+                      <circle cx="300" cy="96" r="16" fill="none" stroke="#C084FC" strokeWidth="1" opacity="0.2"/>
+                      <circle cx="300" cy="96" r="12" fill="#A855F7" />
+                      <text x="300" y="100" textAnchor="middle" fontSize="10" fill="white" fontFamily="Inter" fontWeight="600">HOST</text>
+                      <text x="300" y="112" textAnchor="middle" fontSize="8" fill="#C084FC" fontFamily="Inter">COORDINATOR</text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              {/* Cluster Metrics Grid */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div className="card p-4 text-center">
+                  <div className="text-2xl font-bold text-text-primary">
+                    {status.coordinator_state?.online_workers || 0}/{status.coordinator_state?.total_workers || 0}
+                  </div>
+                  <p className="text-sm text-text-secondary">Workers Online</p>
+                </div>
+                <div className="card p-4 text-center">
+                  <div className="text-2xl font-bold text-green-500">
+                    {status.coordinator_state?.available_slots || 0}/{status.coordinator_state?.total_slots || 0}
+                  </div>
+                  <p className="text-sm text-text-secondary">Slots Available</p>
+                </div>
+                <div className="card p-4 text-center">
+                  <div className="text-2xl font-bold text-primary">
+                    {status.coordinator_state?.active_jobs || 0}
+                  </div>
+                  <p className="text-sm text-text-secondary">Active Jobs</p>
+                </div>
+                <div className="card p-4 text-center">
+                  <div className="text-2xl font-bold text-green-500">
+                    {status.coordinator_state?.completed_jobs || 0}
+                  </div>
+                  <p className="text-sm text-text-secondary">Completed</p>
+                </div>
+              </div>
+
+              {/* Resource Usage */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-medium text-text-secondary">Resource Utilization</h3>
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-text-secondary">CPU</span>
+                      <span className="font-medium">65%</span>
+                    </div>
+                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-primary to-primary-dark transition-all duration-500" style={{ width: '65%' }}></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-text-secondary">Memory</span>
+                      <span className="font-medium">45%</span>
+                    </div>
+                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-green-500 to-green-600 transition-all duration-500" style={{ width: '45%' }}></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-text-secondary">Disk</span>
+                      <span className="font-medium">23%</span>
+                    </div>
+                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-yellow-500 to-yellow-600 transition-all duration-500" style={{ width: '23%' }}></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-text-secondary">Network</span>
+                      <span className="font-medium">12 MB/s</span>
+                    </div>
+                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-500" style={{ width: '30%' }}></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recent Jobs & Workers Tables */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="space-y-6">
+                <div className="card">
+                  <div className="p-4 border-b border-border flex items-center justify-between">
+                    <h3 className="font-semibold text-text-primary">Recent Jobs</h3>
+                    <NavLink to="/jobs" className="text-sm text-primary hover:text-accent">
+                      View all
+                    </NavLink>
+                  </div>
+                  <div className="table-container">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Job ID</th>
+                          <th>Type</th>
+                          <th>Status</th>
+                          <th>Progress</th>
+                          <th>Created</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recentJobs.map((job: Job) => (
+                          <tr key={job.job_id}>
+                            <td className="font-mono text-sm">{job.job_id}</td>
+                            <td>{job.job_type}</td>
+                            <td>
+                              <span className={cn('badge', getStatusColor(job.status))}>
+                                {getStatusIcon(job.status)}
+                                {job.status}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="flex items-center gap-2 w-48">
+                                <div className="h-2 w-full bg-surface rounded-full overflow-hidden flex-1">
+                                  <div className="h-full bg-gradient-to-r from-primary to-accent transition-all duration-300" style={{ width: `${job.total_tasks > 0 ? (job.completed_tasks / job.total_tasks) * 100 : 0}%` }}></div>
+                                </div>
+                                <span className="text-xs text-text-secondary ml-2">{job.completed_tasks}/{job.total_tasks}</span>
+                              </div>
+                            </td>
+                            <td className="text-sm text-text-secondary">{formatRelativeTime(job.created_at)}</td>
+                          </tr>
+                        ))}
+                        {recentJobs.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="text-center py-8 text-text-secondary">No recent jobs</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="card mt-6">
+                  <div className="p-4 border-b border-border flex items-center justify-between">
+                    <h3 className="font-semibold text-text-primary">Connected Workers</h3>
+                    <NavLink to="/computers" className="text-sm text-primary hover:text-accent">
+                      View all
+                    </NavLink>
+                  </div>
+                  <div className="table-container">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Worker</th>
+                          <th>Status</th>
+                          <th>Slots</th>
+                          <th>CPU / Mem</th>
+                          <th>Last Seen</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recentWorkers.map((worker: Worker) => (
+                          <tr key={worker.worker_id}>
+                            <td>
+                              <div className="flex items-center gap-2">
+                                <div className={cn('w-2 h-2 rounded-full', worker.is_host_worker ? 'bg-primary' : 'bg-green-500')} />
+                                <span className="font-mono text-sm">{worker.worker_id}</span>
+                              </div>
+                            </td>
+                            <td>
+                              <span className={cn('badge', getStatusColor(worker.status))}>
+                                {getStatusIcon(worker.status)}
+                                {worker.status}
+                              </span>
+                            </td>
+                            <td>{worker.available_slots}/{worker.max_concurrent_tasks}</td>
+                            <td className="text-sm text-text-secondary">
+                              {worker.cpu_utilization.toFixed(1)}% / {worker.memory_utilization.toFixed(1)}%
+                            </td>
+                            <td className="text-sm text-text-secondary">{formatRelativeTime(worker.last_heartbeat)}</td>
+                          </tr>
+                        ))}
+                        {recentWorkers.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="text-center py-8 text-text-secondary">No workers connected</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <div className="card p-4 text-center">
-              <div className="text-2xl font-bold text-surface-900 dark:text-white">
-                {status.coordinator_state?.online_workers || 0}/{status.coordinator_state?.total_workers || 0}
-              </div>
-              <p className="text-sm text-surface-500">Workers Online</p>
-            </div>
-            <div className="card p-4 text-center">
-              <div className="text-2xl font-bold text-surface-900 dark:text-white">
-                {status.coordinator_state?.available_slots || 0}/{status.coordinator_state?.total_slots || 0}
-              </div>
-              <p className="text-sm text-surface-500">Slots Available</p>
-            </div>
-            <div className="card p-4 text-center">
-              <div className="text-2xl font-bold text-surface-900 dark:text-white">
-                {status.coordinator_state?.active_jobs || 0}
-              </div>
-              <p className="text-sm text-surface-500">Active Jobs</p>
-            </div>
-            <div className="card p-4 text-center">
-              <div className="text-2xl font-bold text-surface-900 dark:text-white">
-                {status.coordinator_state?.completed_jobs || 0}
-              </div>
-              <p className="text-sm text-surface-500">Completed</p>
-            </div>
-
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium text-surface-700">Resource Utilization</h3>
-              <div className="space-y-3">
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-surface-600">CPU</span>
-                    <span className="font-medium">65%</span>
-                  </div>
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: '65%' }}></div>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-surface-600">Memory</span>
-                    <span className="font-medium">45%</span>
-                  </div>
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: '45%' }}></div>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-surface-600">Disk</span>
-                    <span className="font-medium">23%</span>
-                  </div>
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: '23%' }}></div>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-surface-600">Network</span>
-                    <span className="font-medium">12 MB/s</span>
-                  </div>
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: '30%' }}></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
+          {/* Right Column - Quick Actions & Summary */}
           <div className="space-y-6">
-            <div className="card">
-              <div className="p-4 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
-                <h3 className="font-semibold text-surface-900 dark:text-white">Recent Jobs</h3>
-                <NavLink to="/jobs" className="text-sm text-primary-600 hover:text-primary-700">
-                  View all
+            <div className="card p-6">
+              <h3 className="text-lg font-semibold text-text-primary mb-4">Quick Actions</h3>
+              <div className="grid grid-cols-2 gap-3">
+                <NavLink to="/workloads/new" className="card-hover p-4 text-left group">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-primary/20 rounded-lg group-hover:bg-primary/30 transition-colors">
+                      <Briefcase className="w-5 h-5 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-text-primary">Submit Workload</p>
+                      <p className="text-sm text-text-secondary">Run Monte Carlo Pi or Mandelbrot</p>
+                    </div>
+                  </div>
+                </NavLink>
+                <NavLink to="/computers/new" className="card-hover p-4 text-left group">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-green-500/20 rounded-lg group-hover:bg-green-500/30 transition-colors">
+                      <Plus className="w-5 h-5 text-green-500" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-text-primary">Add Worker</p>
+                      <p className="text-sm text-text-secondary">Connect a new computer</p>
+                    </div>
+                  </div>
+                </NavLink>
+                <NavLink to="/adapters" className="card-hover p-4 text-left group">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-primary/20 rounded-lg group-hover:bg-primary/30 transition-colors">
+                      <Shield className="w-5 h-5 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-text-primary">Manage Adapters</p>
+                      <p className="text-sm text-text-secondary">Configure workload integrations</p>
+                    </div>
+                  </div>
+                </NavLink>
+                <NavLink to="/settings" className="card-hover p-4 text-left group">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-orange-500/20 rounded-lg group-hover:bg-orange-500/30 transition-colors">
+                      <Settings className="w-5 h-5 text-orange-500" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-text-primary">Settings</p>
+                      <p className="text-sm text-text-secondary">Configure cluster & security</p>
+                    </div>
+                  </div>
                 </NavLink>
               </div>
-              <div className="table-container">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Job ID</th>
-                      <th>Type</th>
-                      <th>Status</th>
-                      <th>Progress</th>
-                      <th>Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentJobs.map((job: Job) => (
-                      <tr key={job.job_id}>
-                        <td className="font-mono text-sm">{job.job_id}</td>
-                        <td>{job.job_type}</td>
-                        <td>
-                          <span className={cn('badge', getStatusColor(job.status))}>
-                            {getStatusIcon(job.status)}
-                            {job.status}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="flex items-center gap-2 w-48">
-                            <div className="progress-bar flex-1">
-                              <div className="progress-fill" style={{ width: `${job.total_tasks > 0 ? (job.completed_tasks / job.total_tasks) * 100 : 0}%` }}></div>
-                            </div>
-                            <span className="text-xs text-surface-500 ml-2">{job.completed_tasks}/{job.total_tasks}</span>
-                          </div>
-                        </td>
-                        <td className="text-sm text-surface-500">{formatRelativeTime(job.created_at)}</td>
-                      </tr>
-                    ))}
-                    {recentJobs.length === 0 && (
-                      <tr>
-                        <td colSpan={5} className="text-center py-8 text-surface-500">No recent jobs</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+            </div>
 
-              <div className="card mt-6">
-                <div className="p-4 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
-                  <h3 className="font-semibold text-surface-900 dark:text-white">Connected Workers</h3>
-                  <NavLink to="/computers" className="text-sm text-primary-600 hover:text-primary-700">
-                    View all
-                  </NavLink>
+            {/* Summary Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="card p-4 text-center">
+                <div className="text-3xl font-bold text-primary">
+                  {status.coordinator_state?.online_workers || 0}/{status.coordinator_state?.total_workers || 0}
                 </div>
-                <div className="table-container">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Worker</th>
-                        <th>Status</th>
-                        <th>Slots</th>
-                        <th>CPU / Mem</th>
-                        <th>Last Seen</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recentWorkers.map((worker: Worker) => (
-                        <tr key={worker.worker_id}>
-                          <td>
-                            <div className="flex items-center gap-2">
-                              <div className={cn('w-2 h-2 rounded-full', worker.is_host_worker ? 'bg-purple-500' : 'bg-green-500')} />
-                              <span className="font-mono text-sm">{worker.worker_id}</span>
-                            </div>
-                          </td>
-                          <td>
-                            <span className={cn('badge', getStatusColor(worker.status))}>
-                              {getStatusIcon(worker.status)}
-                              {worker.status}
-                            </span>
-                          </td>
-                          <td>{worker.available_slots}/{worker.max_concurrent_tasks}</td>
-                          <td className="text-sm text-surface-600">
-                            {worker.cpu_utilization.toFixed(1)}% / {worker.memory_utilization.toFixed(1)}%
-                          </td>
-                          <td className="text-sm text-surface-500">{formatRelativeTime(worker.last_heartbeat)}</td>
-                        </tr>
-                      ))}
-                      {recentWorkers.length === 0 && (
-                        <tr>
-                          <td colSpan={5} className="text-center py-8 text-surface-500">No workers connected</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                <p className="text-sm text-text-secondary">Workers Online</p>
               </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="card p-6">
-          <h3 className="text-lg font-semibold text-surface-900 dark:text-white mb-4">Quick Actions</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <button className="card-hover p-4 text-left group">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg group-hover:bg-primary-200 dark:group-hover:bg-primary-800/50 transition-colors">
-                  <Briefcase className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+              <div className="card p-4 text-center">
+                <div className="text-3xl font-bold text-green-500">
+                  {status.coordinator_state?.available_slots || 0}/{status.coordinator_state?.total_slots || 0}
                 </div>
-                <div>
-                  <p className="font-medium text-surface-900 dark:text-white">Submit Job</p>
-                  <p className="text-sm text-surface-500">Run Monte Carlo Pi or Mandelbrot</p>
-                </div>
+                <p className="text-sm text-text-secondary">Slots Available</p>
               </div>
-            </button>
-            <button className="card-hover p-4 text-left group">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg group-hover:bg-green-200 dark:group-hover:bg-green-800/50 transition-colors">
-                  <Plus className="w-5 h-5 text-green-600 dark:text-green-400" />
+              <div className="card p-4 text-center">
+                <div className="text-3xl font-bold text-primary">
+                  {status.coordinator_state?.active_jobs || 0}
                 </div>
-                <div>
-                  <p className="font-medium text-surface-900 dark:text-white">Add Worker</p>
-                  <p className="text-sm text-surface-500">Connect a new computer</p>
-                </div>
+                <p className="text-sm text-text-secondary">Active Jobs</p>
               </div>
-            </button>
-            <button className="card-hover p-4 text-left group">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg group-hover:bg-purple-200 dark:group-hover:bg-purple-800/50 transition-colors">
-                  <Shield className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+              <div className="card p-4 text-center">
+                <div className="text-3xl font-bold text-green-500">
+                  {status.coordinator_state?.completed_jobs || 0}
                 </div>
-                <div>
-                  <p className="font-medium text-surface-900 dark:text-white">Manage Adapters</p>
-                  <p className="text-sm text-surface-500">Configure workload integrations</p>
-                </div>
+                <p className="text-sm text-text-secondary">Completed</p>
               </div>
-            </button>
-            <button className="card-hover p-4 text-left group">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg group-hover:bg-orange-200 dark:group-hover:bg-orange-800/50 transition-colors">
-                  <Settings className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-                </div>
-                <div>
-                  <p className="font-medium text-surface-900 dark:text-white">Settings</p>
-                  <p className="text-sm text-surface-500">Configure cluster & security</p>
-                </div>
-              </div>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-            <div className="card p-4 text-center">
-              <div className="text-3xl font-bold text-primary-600 dark:text-primary-400">{status.coordinator_state?.online_workers || 0}/{status.coordinator_state?.total_workers || 0}</div>
-              <p className="text-sm text-surface-500">Workers Online</p>
-            </div>
-            <div className="card p-4 text-center">
-              <div className="text-3xl font-bold text-green-600 dark:text-green-400">{status.coordinator_state?.available_slots || 0}/{status.coordinator_state?.total_slots || 0}</div>
-              <p className="text-sm text-surface-500">Slots Available</p>
-            </div>
-            <div className="card p-4 text-center">
-              <div className="text-3xl font-bold text-purple-600 dark:text-purple-400">{status.coordinator_state?.active_jobs || 0}</div>
-              <p className="text-sm text-surface-500">Active Jobs</p>
-            </div>
-            <div className="card p-4 text-center">
-              <div className="text-3xl font-bold text-green-600 dark:text-green-400">{status.coordinator_state?.completed_jobs || 0}</div>
-              <p className="text-sm text-surface-500">Completed</p>
             </div>
           </div>
         </div>
       </div>
-    </div>
   )
+}
+
+function getStatusColor(status: string): string {
+  switch (status.toUpperCase()) {
+    case 'ONLINE':
+    case 'RUNNING':
+    case 'COMPLETED':
+    case 'HEALTHY':
+      return 'bg-green-500/20 text-green-500'
+    case 'OFFLINE':
+    case 'FAILED':
+    case 'ERROR':
+    case 'UNHEALTHY':
+      return 'bg-red-500/20 text-red-500'
+    case 'SUSPECT':
+    case 'PENDING':
+    case 'QUEUED':
+    case 'WARNING':
+      return 'bg-yellow-500/20 text-yellow-500'
+    case 'STARTING':
+    case 'STOPPING':
+      return 'bg-blue-500/20 text-blue-500'
+    default:
+      return 'bg-surface text-text-secondary'
+  }
+}
+
+function getStatusIcon(status: string) {
+  switch (status.toUpperCase()) {
+    case 'ONLINE':
+    case 'RUNNING':
+    case 'COMPLETED':
+    case 'HEALTHY':
+      return '✓'
+    case 'OFFLINE':
+    case 'FAILED':
+    case 'ERROR':
+    case 'UNHEALTHY':
+      return '✗'
+    case 'SUSPECT':
+    case 'PENDING':
+    case 'QUEUED':
+    case 'WARNING':
+      return '⚠'
+    case 'STARTING':
+    case 'STOPPING':
+      return '⟳'
+    default:
+      return '?'
+  }
+}
+
+function formatRelativeTime(timestamp: number): string {
+  const now = Date.now()
+  const diff = now - timestamp
+  if (diff < 60000) return 'Just now'
+  if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`
+  return `${Math.floor(diff / 86400000)}d ago`
 }
 
 export default Overview

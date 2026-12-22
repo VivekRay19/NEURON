@@ -14,6 +14,7 @@ import { Onboarding } from './pages/Onboarding'
 import { WorkloadIntelligence } from './pages/WorkloadIntelligence'
 import { DistributionControl } from './pages/DistributionControl'
 import { Runtimes } from './pages/Runtimes'
+import { Profile } from './pages/Profile'
 import { useAppStore } from './store/appStore'
 
 export function App() {
@@ -58,6 +59,7 @@ export function App() {
         <Route path="/activity" element={<Activity />} />
         <Route path="/security" element={<Security />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/profile" element={<Profile />} />
         <Route path="/runtimes" element={<Runtimes />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </Routes>
