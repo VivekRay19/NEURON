@@ -222,7 +222,7 @@ export function Layout({ children }: { children?: React.ReactNode }) {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
     if (searchQuery.trim()) {
-      // Navigate to search results or filter current view
+      // Navigate to search results page
       navigate(`/search?q=${encodeURIComponent(searchQuery)}`)
     }
   }

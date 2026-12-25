@@ -9,6 +9,7 @@ import {
   Users,
   Play,
   Square,
+  Plus,
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
@@ -18,6 +19,7 @@ export function HostSetup() {
     GetClusterStatus,
     StartHostWorker,
     StopHostWorker,
+    CreateCluster,
     addNotification,
   } = useAppStore()
 
@@ -28,7 +30,8 @@ export function HostSetup() {
   const [stopping, setStopping] = useState(false)
   const [copied, setCopied] = useState(false)
   const [showPairingCode, setShowPairingCode] = useState(false)
-  const [pairingCode, setPairingCode] = useState('')
+  const [clusterName, setClusterName] = useState('')
+  const [showCreateDialog, setShowCreateDialog] = useState(false)
 
   useEffect(() => {
     loadData()
@@ -43,9 +46,6 @@ export function HostSetup() {
     try {
       const clusterStatus = await GetClusterStatus()
       setStatus(clusterStatus || null)
-      if (clusterStatus?.pairing_code) {
-        setPairingCode(clusterStatus.pairing_code)
-      }
     } catch (error) {
       console.error('Failed to load cluster data:', error)
       setStatus(null)
@@ -56,6 +56,36 @@ export function HostSetup() {
   }
 
   const handleRefresh = () => loadData(true)
+
+  const handleCreateCluster = async () => {
+    if (!clusterName.trim()) {
+      addNotification({
+        type: 'error',
+        title: 'Invalid Name',
+        message: 'Please enter a cluster name',
+      })
+      return
+    }
+    setStarting(true)
+    try {
+      await CreateCluster(clusterName)
+      addNotification({
+        type: 'success',
+        title: 'Cluster Created',
+        message: `Cluster "${clusterName}" has been created`,
+      })
+      setShowCreateDialog(false)
+      setClusterName('')
+      loadData()
+    } catch (error: any) {
+      setStarting(false)
+      addNotification({
+        type: 'error',
+        title: 'Create Cluster Failed',
+        message: error?.message || 'Unknown error',
+      })
+    }
+  }
 
   const handleStartHosting = async () => {
     setStarting(true)
@@ -109,14 +139,10 @@ export function HostSetup() {
     }
   }
 
-  const getLocalIP = () => {
-    // This would come from the backend in reality
-    return '192.168.1.10'
-  }
-
-  const hostAddress = `${getLocalIP()}:50051`
+  const hostAddress = status?.coordinator_address || '192.168.1.10:50051'
   const isHostActive = status?.coordinatorState === 'Running'
   const workerCount = status?.onlineWorkers || 0
+  const pairingCode = status?.pairing_code || ''
 
   if (loading) {
     return (
@@ -144,6 +170,12 @@ export function HostSetup() {
             <Loader2 className={cn('w-4 h-4', refreshing && 'animate-spin')} />
             Refresh
           </button>
+          {!status?.coordinator_name && (
+            <button onClick={() => setShowCreateDialog(true)} className="btn-primary">
+              <Plus className="w-4 h-4" />
+              Create Cluster
+            </button>
+          )}
         </div>
       </div>
 
@@ -193,7 +225,7 @@ export function HostSetup() {
               </div>
               {showPairingCode && pairingCode ? (
                 <div className="flex items-center gap-3">
-                  <div className="flex-1 font-mono text-lg text-text-primary bg-input rounded-lg p-4 letter-spacing-wide select-all">
+                  <div className="flex-1 font-mono text-lg text-text-primary bg-input rounded-lg p-4 break-word select-all">
                     {pairingCode}
                   </div>
                   <button
@@ -235,7 +267,7 @@ export function HostSetup() {
             </div>
 
             {/* Network Discovery */}
-            <div className="bg-surface rounded-xl border border-border p-6">
+            <div className="bg-surface rounded-xl border border-border p-6 mb-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-medium text-text-primary">Network Discovery</h3>
                 <span className="text-xs text-text-muted">mDNS enabled</span>
@@ -282,31 +314,31 @@ export function HostSetup() {
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="p-4 bg-surface rounded-xl border border-border">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-green-500/20 rounded-lg flex items-center justify-center">
-                        <Shield className="w-5 h-5 text-green-500" />
-                      </div>
-                      <div>
-                        <p className="text-sm text-text-secondary">Security</p>
-                        <p className="text-lg font-bold text-green-500">TLS/mTLS Enabled</p>
+                  <div className="p-4 bg-surface rounded-xl border border-border">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-green-500/20 rounded-lg flex items-center justify-center">
+                          <Shield className="w-5 h-5 text-green-500" />
+                        </div>
+                        <div>
+                          <p className="text-sm text-text-secondary">Security</p>
+                          <p className="text-lg font-bold text-green-500">TLS/mTLS Enabled</p>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="p-4 bg-surface rounded-xl border border-border">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center">
-                        <Globe className="w-5 h-5 text-blue-500" />
-                      </div>
-                      <div>
-                        <p className="text-sm text-text-secondary">Port</p>
-                        <p className="text-lg font-bold text-text-primary">50051 (gRPC)</p>
+                  <div className="p-4 bg-surface rounded-xl border border-border">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                          <Globe className="w-5 h-5 text-blue-500" />
+                        </div>
+                        <div>
+                          <p className="text-sm text-text-secondary">Port</p>
+                          <p className="text-lg font-bold text-text-primary">50051 (gRPC)</p>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -334,14 +366,18 @@ export function HostSetup() {
                 ) : (
                   <button
                     onClick={handleStartHosting}
-                    disabled={starting}
+                    disabled={starting || !status?.coordinator_name}
                     className="btn-primary w-full py-3"
                   >
                     <Play className="w-4 h-4 mr-2" />
                     {starting ? 'Starting...' : 'Start Hosting'}
                   </button>
                 )}
-
+                {!isHostActive && !status?.coordinator_name && (
+                  <div className="p-3 bg-surface rounded-lg border border-border text-sm text-text-secondary">
+                    <p>Create a cluster first, then start hosting.</p>
+                  </div>
+                )}
                 <div className="p-3 bg-surface rounded-lg border border-border text-sm text-text-secondary">
                   <p>When active, this machine will execute tasks alongside connected workers.</p>
                 </div>
@@ -351,48 +387,37 @@ export function HostSetup() {
         </div>
       </div>
 
-      {/* Connected Workers Section */}
-      {workerCount > 0 && (
-        <div className="card">
-          <div className="p-6 border-b border-border flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-text-primary">Connected Workers</h2>
-            <span className="text-sm text-text-secondary">{workerCount} worker{workerCount !== 1 ? 's' : ''} connected</span>
-          </div>
-          <div className="p-6">
-            <div className="table-container">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Worker</th>
-                    <th>Status</th>
-                    <th>Hostname</th>
-                    <th>Slots</th>
-                    <th>CPU / Memory</th>
-                    <th>Last Seen</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {status?.workers?.map((worker: any) => (
-                    <tr key={worker.worker_id}>
-                      <td>
-                        <div className="flex items-center gap-2">
-                          <div className={cn('w-2 h-2 rounded-full', worker.is_host_worker ? 'bg-primary' : 'bg-green-500')} />
-                          <span className="font-mono text-sm">{worker.worker_id}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="badge bg-green-500/20 text-green-500">Online</span>
-                      </td>
-                      <td className="text-text-secondary">{worker.hostname}</td>
-                      <td>{worker.available_slots}/{worker.max_concurrent_tasks}</td>
-                      <td className="text-sm text-text-secondary">
-                        {worker.cpu_utilization?.toFixed(1)}% / {worker.memory_utilization?.toFixed(1)}%
-                      </td>
-                      <td className="text-sm text-text-secondary">Just now</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      {/* Cluster Creation Dialog */}
+      {showCreateDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-surface rounded-2xl shadow-2xl p-6 md:p-8 max-w-md w-full mx-4">
+            <h2 className="text-xl font-semibold text-text-primary">Create New Cluster</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="label">Cluster Name</label>
+                <input
+                  type="text"
+                  value={clusterName}
+                  onChange={(e) => setClusterName(e.target.value)}
+                  className="input"
+                  placeholder="My NEURON Cluster"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowCreateDialog(false)}
+                  className="btn-secondary flex-1"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCreateCluster}
+                  disabled={starting}
+                  className="btn-primary flex-1"
+                >
+                  {starting ? 'Creating...' : 'Create'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
