@@ -251,7 +251,7 @@ Write-Success "Wails application built"
 Set-Location $ProjectRoot
 
 # Verify executable exists
-$exePath = "$ProjectRoot\build\bin\nexus-desktop.exe"
+$exePath = "$ProjectRoot\build\bin\neuron-desktop.exe"
 if (-not (Test-Path $exePath)) {
     Write-Error "Executable not found at $exePath"
     exit 1
@@ -261,7 +261,7 @@ $exeSize = (Get-Item $exePath).Length / 1MB
 Write-Success "Desktop executable: $exePath ($([math]::Round($exeSize, 2)) MB)"
 
 # Copy to results directory
-Copy-Item -Path $exePath -Destination "$OutputDir\nexus-desktop.exe" -Force
+Copy-Item -Path $exePath -Destination "$OutputDir\neuron-desktop.exe" -Force
 Write-Success "Executable copied to results directory"
 
 # Generate test configuration
@@ -302,7 +302,7 @@ Test Configuration:
 - Worker Count: $WorkerCount
 - Workload: $WorkloadType
 - Samples: $SampleCount
-- Executable: nexus-desktop.exe ($([math]::Round($exeSize, 2)) MB)
+- Executable: neuron-desktop.exe ($([math]::Round($exeSize, 2)) MB)
 
 Coordinator Machine (Laptop 1):
 -------------------------------
@@ -311,7 +311,7 @@ Coordinator Machine (Laptop 1):
 
 2. Start Coordinator:
    `$env:NEXUS_AUTH_TOKEN = "$AuthToken"`
-   .\nexus-desktop.exe
+   .\neuron-desktop.exe
 
    Or run headless:
    .\nexus-coordinator.exe --grpc-listen=0.0.0.0:50051 --http-listen=0.0.0.0:8080 `
@@ -380,7 +380,7 @@ Troubleshooting:
 
 Results Location:
 -----------------
-Test executable: .\build\bin\nexus-desktop.exe
+Test executable: .\build\bin\neuron-desktop.exe
 Test results: $OutputDir
 Logs: Check console output and nexus.log (if configured)
 
@@ -397,7 +397,7 @@ $quickTest = @"
 
 # Coordinator (Laptop 1):
 `$env:NEXUS_AUTH_TOKEN = "$AuthToken"`
-.\nexus-desktop.exe
+.\neuron-desktop.exe
 
 # Worker 1 (Laptop 2):
 `$env:NEXUS_AUTH_TOKEN = "$AuthToken"`

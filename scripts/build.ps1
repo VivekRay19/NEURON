@@ -28,11 +28,17 @@ if ($Clean) {
     if (Test-Path $OutputDir) {
         Remove-Item -Recurse -Force $OutputDir
     }
-    if (Test-Path "api\nexus\v1\cluster.pb.go") {
-        Remove-Item "api\nexus\v1\cluster.pb.go"
+    if (Test-Path "api\neuron\v1\cluster.pb.go") {
+        Remove-Item "api\neuron\v1\cluster.pb.go"
     }
-    if (Test-Path "api\nexus\v1\cluster_grpc.pb.go") {
-        Remove-Item "api\nexus\v1\cluster_grpc.pb.go"
+    if (Test-Path "api\neuron\v1\cluster_grpc.pb.go") {
+        Remove-Item "api\neuron\v1\cluster_grpc.pb.go"
+    }
+    if (Test-Path "api\neuron\v1\workload.pb.go") {
+        Remove-Item "api\neuron\v1\workload.pb.go"
+    }
+    if (Test-Path "api\neuron\v1\workload_grpc.pb.go") {
+        Remove-Item "api\neuron\v1\workload_grpc.pb.go"
     }
 }
 
@@ -43,19 +49,13 @@ if (-not (Test-Path $OutputDir)) {
 
 # Generate gRPC code from Protocol Buffers
 if (-not $SkipProto) {
-    $protoFile = "api\nexus\v1\cluster.proto"
-    $generatedGo = "api\nexus\v1\cluster.pb.go"
-    $generatedGrpc = "api\nexus\v1\cluster_grpc.pb.go"
+    $protoFiles = @("api\neuron\v1\cluster.proto", "api\neuron\v1\workload.proto")
+    $goOut = "api\neuron\v1"
 
     # Check if protoc is available
     $protocPath = Get-Command protoc -ErrorAction SilentlyContinue
     if (-not $protocPath) {
-        if ((Test-Path $generatedGo) -and (Test-Path $generatedGrpc)) {
-            Write-Host "protoc not found; using committed generated code (pass -SkipProto to silence)." -ForegroundColor Yellow
-        } else {
-            Write-Error "protoc not found in PATH and generated code is missing. Install Protocol Buffers compiler."
-            exit 1
-        }
+        Write-Host "protoc not found; using committed generated code (pass -SkipProto to silence)." -ForegroundColor Yellow
     } else {
         Write-Host "Generating gRPC code from Protocol Buffers..." -ForegroundColor Yellow
 
@@ -78,18 +78,18 @@ if (-not $SkipProto) {
             }
         }
 
-        # Generate code
-        $goOut = "api\nexus\v1"
+        # Generate code for each proto file
+        foreach ($protoFile in $protoFiles) {
+            & protoc `
+                --proto_path=api `
+                --go_out=$goOut --go_opt=paths=source_relative `
+                --go-grpc_out=$goOut --go-grpc_opt=paths=source_relative `
+                $protoFile
 
-        & protoc `
-            --proto_path=api `
-            --go_out=$goOut --go_opt=paths=source_relative `
-            --go-grpc_out=$goOut --go-grpc_opt=paths=source_relative `
-            $protoFile
-
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error "Protocol Buffer code generation failed."
-            exit 1
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "Protocol Buffer code generation failed for $protoFile."
+                exit 1
+            }
         }
 
         Write-Host "gRPC code generated successfully." -ForegroundColor Green
@@ -124,7 +124,7 @@ Write-Host "Web assets copied to cmd\coordinator\web" -ForegroundColor Green
 
 # Build coordinator
 Write-Host "Building coordinator..." -ForegroundColor Yellow
-go build -o "$OutputDir\nexus-coordinator.exe" ./cmd/coordinator
+go build -o "$OutputDir\NEURON-coordinator.exe" ./cmd/coordinator
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Coordinator build failed."
     exit 1
@@ -132,20 +132,20 @@ if ($LASTEXITCODE -ne 0) {
 
 # Build worker
 Write-Host "Building worker..." -ForegroundColor Yellow
-go build -o "$OutputDir\nexus-worker.exe" ./cmd/worker
+go build -o "$OutputDir\NEURON-worker.exe" ./cmd/worker
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Worker build failed."
     exit 1
 }
 
-# Build nexusctl
-Write-Host "Building nexusctl..." -ForegroundColor Yellow
-go build -o "$OutputDir\nexusctl.exe" ./cmd/nexusctl
+# Build NEURONctl
+Write-Host "Building NEURONctl..." -ForegroundColor Yellow
+go build -o "$OutputDir\NEURONctl.exe" ./cmd/nexusctl
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "nexusctl build failed."
+    Write-Error "NEURONctl build failed."
     exit 1
 }
 
 Write-Host "`n=== Build Complete ===" -ForegroundColor Cyan
-Write-Host "Binaries created in $OutputDir:" -ForegroundColor Green
+Write-Host "Binaries created in ${OutputDir}:" -ForegroundColor Green
 Get-ChildItem $OutputDir | ForEach-Object { Write-Host "  $($_.Name)" }

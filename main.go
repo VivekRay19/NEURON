@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"context"
@@ -29,6 +29,50 @@ func main() {
 	// Configure logging
 	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
 	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.RFC3339})
+
+	// Build mode detection: skip all background services during binding generation
+	if BuildMode == "bindings" {
+		// Minimal initialization for binding generation mode
+		config, err := desktop.LoadConfig()
+		if err != nil {
+			log.Fatal().Err(err).Msg("Failed to load config")
+		}
+		dbPath := config.DatabasePath
+		if dbPath == "" {
+			dataDir := desktop.GetDataDir()
+			dbPath = filepath.Join(dataDir, "neuron.db")
+		}
+		if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
+			log.Fatal().Err(err).Str("path", dbPath).Msg("Failed to create database directory")
+		}
+		db, err := storage.Open(dbPath)
+		if err != nil {
+			log.Fatal().Err(err).Str("path", dbPath).Msg("Failed to open database")
+		}
+		defer db.Close()
+
+		coord := coordinator.NewServer(coordinator.Config{
+			AuthToken:              "bindings-mode-token",
+			HeartbeatInterval:      5 * time.Second,
+			LeaseDuration:          20 * time.Second,
+			MaxRetries:             3,
+			WorkerSuspectThreshold: 10 * time.Second,
+			WorkerOfflineThreshold: 15 * time.Second,
+		}, db)
+		defer coord.Shutdown()
+
+		// Register adapters for bindings (no startup)
+		_ = coord.RegisterAdapter(batchtext.NewAdapter())
+		_ = coord.RegisterAdapter(blender.NewAdapter())
+		_ = coord.RegisterAdapter(ffmpeg.NewAdapter())
+		_ = coord.RegisterAdapter(python.NewAdapter())
+
+		// Run desktop with minimal startup
+		if err := desktop.RunDesktop(nil); err != nil {
+			log.Fatal().Err(err).Msg("Application failed")
+		}
+		return
+	}
 
 	// Create application context
 	ctx, cancel := context.WithCancel(context.Background())
