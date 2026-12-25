@@ -85,7 +85,7 @@ NEURON enables a network of computers to work together as a unified compute fabr
 ### Build
 
 ```powershell
-cd D:\Projects\NEURON
+cd D:\Projects\nexus
 .\scripts\build.ps1
 ```
 
@@ -469,7 +469,7 @@ desktop/
 
 **Windows Build (with bindings):**
 ```powershell
-cd D:\Projects\NEURON
+cd D:\Projects\nexus
 wails build -platform windows -clean
 ```
 

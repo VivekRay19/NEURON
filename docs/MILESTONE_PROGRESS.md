@@ -33,7 +33,7 @@
 | **M21** | **Distributed Video Processing using FFmpeg** | **[DONE]** | **2026-12-18** | **FFmpeg adapter with transcode, segment, audio, probe, concat; FFmpeg executor with asset pipeline; Mathematically correct segment decomposition; Actual video assembly via concat demuxer; FFprobe verification** |
 | **M22** | **Distributed AI Computing** | **[DONE]** | **2026-12-18** | **Python adapter with distributed inference (python_ai_inference_distributed), static inference runner, ONNX/PyTorch/TensorFlow backends, asset pipeline integration, model caching, batch decomposition** |
 | **M23** | **Polyglot Runtime, Security & Fault-Tolerant Execution** | **[IN PROGRESS]** | - | **Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 6 + Phase 7 + Phase 8 + Phase 8.5 complete: Rust runtime, execution contract, error classification, runtime registry, security hardening, circuit breakers, dashboard monitoring, durable telemetry, coordinator failover with atomic reassignment, project rebranding, CI repair, deadlock-free job persistence, concurrency tests (Phase 6/8.5). Failover lifecycle verified with 10 end-to-end integration tests. NOT complete: C++ runtime, WebAssembly, ML selection, physical multi-machine validation** |
-| M24 | Zero-CLI Desktop Experience | [IN PROGRESS] | - | Guided setup, secure pairing, process supervision, desktop cluster management, installer |
+| M24 | Zero-CLI Desktop Experience | [PLANNED] | - | Guided setup, secure pairing, process supervision, desktop cluster management, installer |
 
 ---
 
