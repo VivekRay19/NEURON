@@ -768,4 +768,3 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed milestone breakdown.
 ## Support
 
 For issues and questions, please use the issue tracker.
-
