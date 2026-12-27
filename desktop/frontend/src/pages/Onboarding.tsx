@@ -17,7 +17,7 @@ import { cn } from '../lib/utils'
 import neuronLogo from '../../../../assets/branding/neuron-icon.png'
 
 const steps = [
-  { id: 0, title: 'Welcome', description: 'Welcome to NEURON' },
+  { id: 0, title: 'Welcome', description: 'Get started with your cluster' },
   { id: 1, title: 'Role', description: 'Choose your role' },
   { id: 2, title: 'Setup', description: 'Configure your setup' },
   { id: 3, title: 'Complete', description: 'You\'re ready to start' },
@@ -244,9 +244,11 @@ export function Onboarding() {
 
           <div className="bg-surface rounded-2xl shadow-2xl p-6 md:p-8 max-w-2xl w-full border border-border">
             <div className="text-center mb-8">
-              <h1 className="text-2xl md:text-3xl font-bold text-text-primary">
-                {steps[currentStep].title}
-              </h1>
+              {currentStep !== 0 && (
+                <h1 className="text-2xl md:text-3xl font-bold text-text-primary">
+                  {steps[currentStep].title}
+                </h1>
+              )}
               <p className="text-text-secondary mt-2">
                 {steps[currentStep].description}
               </p>
