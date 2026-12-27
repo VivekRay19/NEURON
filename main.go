@@ -30,6 +30,8 @@ func main() {
 	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
 	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.RFC3339})
 
+	log.Info().Msg("1. Process started")
+
 	// Build mode detection: skip all background services during binding generation
 	if BuildMode == "bindings" {
 		// Minimal initialization for binding generation mode
@@ -92,6 +94,7 @@ func main() {
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to load config")
 	}
+	log.Info().Msg("2. Configuration loaded")
 
 	// Open database
 	dbPath := config.DatabasePath
@@ -111,6 +114,7 @@ func main() {
 	defer db.Close()
 
 	log.Info().Str("path", dbPath).Msg("Database opened successfully")
+	log.Info().Msg("3. Backend initialized")
 
 	// Create setup manager
 	setupManager := setup.NewSetupManager()
@@ -157,23 +161,30 @@ func main() {
 		log.Fatal().Err(err).Msg("Failed to start coordinator")
 	}
 	defer coord.Shutdown()
+	log.Info().Msg("Coordinator server started")
 
 	// Create mDNS discovery service
 	mdnsDiscoverySvc := discovery.NewMDNSDiscoveryService("neuron-coordinator", 50051)
+	log.Info().Msg("Created mDNS discovery service")
 
-	// Start mDNS announcement
+	// Start mDNS announcement (non-blocking, runs in background)
 	announceInfo := map[string]string{
 		"version":   "0.16.0",
 		"grpc_port": fmt.Sprintf("%d", 50051),
 	}
-	if err := mdnsDiscoverySvc.StartAnnouncing(announceInfo); err != nil {
-		log.Warn().Err(err).Msg("Failed to start mDNS announcement")
-	}
+	go func() {
+		if err := mdnsDiscoverySvc.StartAnnouncing(announceInfo); err != nil {
+			log.Warn().Err(err).Msg("Failed to start mDNS announcement")
+		}
+	}()
 
-	// Start mDNS discovery
-	if err := mdnsDiscoverySvc.StartDiscovering(ctx); err != nil {
-		log.Warn().Err(err).Msg("Failed to start mDNS discovery")
-	}
+	// Start mDNS discovery (non-blocking, runs in background)
+	go func() {
+		if err := mdnsDiscoverySvc.StartDiscovering(ctx); err != nil {
+			log.Warn().Err(err).Msg("Failed to start mDNS discovery")
+		}
+	}()
+	log.Info().Msg("mDNS announcement and discovery started in background")
 
 	// Create application discovery service
 	appDiscoveryConfig := &discovery.DiscoveryConfig{
@@ -190,15 +201,19 @@ func main() {
 	}
 
 	// Start application discovery
+	log.Info().Msg("Starting application discovery")
 	if err := appDiscoverySvc.Start(ctx); err != nil {
 		log.Fatal().Err(err).Msg("Failed to start application discovery service")
 	}
 	defer appDiscoverySvc.Shutdown()
 
 	// Create session manager for dashboard
+	log.Info().Msg("Creating session manager")
 	sessionMgr := security.NewSessionManager(24*time.Hour, coord.GetTLSConfig() != nil)
+	log.Info().Msg("Session manager created")
 
 	// Create desktop service
+	log.Info().Msg("Creating desktop service")
 	desktopService := desktop.NewService(
 		coord,
 		setupManager,
@@ -208,8 +223,10 @@ func main() {
 		sessionMgr,
 		config,
 	)
+	log.Info().Msg("Desktop service created")
 
 	// Run the Wails application
+	log.Info().Msg("5. Wails window creation started")
 	if err := desktop.RunDesktop(desktopService); err != nil {
 		log.Fatal().Err(err).Msg("Application failed")
 	}

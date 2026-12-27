@@ -165,11 +165,8 @@ func main() {
 		config,
 	)
 
-	// Create Wails app
-	app := desktop.NewApp(desktopService)
-
-	// Run the application
-	if err := app.Run(ctx); err != nil {
+	// Run the Wails application (this calls wails.Run() internally and blocks)
+	if err := desktop.RunDesktop(desktopService); err != nil {
 		log.Fatal().Err(err).Msg("Application failed")
 	}
 }

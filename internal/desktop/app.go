@@ -72,6 +72,7 @@ func (a *App) Run(ctx context.Context) error {
 
 // Startup is called when the app starts
 func (a *App) Startup(ctx context.Context) {
+	log.Info().Msg("4. Backend started, Wails startup callback invoked")
 	a.ctx = ctx
 
 	// Create menu
@@ -93,8 +94,10 @@ func (a *App) Startup(ctx context.Context) {
 
 	// Check if first run
 	if a.isFirstRun() {
+		log.Info().Msg("First run detected, showing onboarding")
 		wailsRuntime.EventsEmit(ctx, "onboarding:show", nil)
 	} else {
+		log.Info().Msg("Not first run, checking host worker setting")
 		// Auto-start coordinator if configured
 		if a.service.config.HostWorkerEnabled {
 			go func() {
@@ -103,6 +106,7 @@ func (a *App) Startup(ctx context.Context) {
 			}()
 		}
 	}
+	log.Info().Msg("Wails startup callback complete")
 }
 
 // Shutdown gracefully shuts down the application
@@ -300,9 +304,11 @@ func (a *App) sendPeriodicUpdate() {
 
 // OnDomReady is called when the frontend DOM is ready
 func (a *App) OnDomReady(ctx context.Context) {
+	log.Info().Msg("6. Frontend DOM ready")
 	// Initial state
 	status := a.service.GetApplicationStatus()
 	wailsRuntime.EventsEmit(ctx, "state:initial", status)
+	log.Info().Msg("7. Application ready - initial state emitted")
 }
 
 // OnWindowClose is called when the window is about to close
@@ -1580,6 +1586,7 @@ func (a *App) ShowNotification(title, message string) {
 
 // RunDesktop runs the NEURON desktop application
 func RunDesktop(service *Service) error {
+	log.Info().Msg("Initializing Wails application")
 	app := NewApp(service)
 
 	// Use minimal startup/shutdown for binding generation mode
@@ -1612,7 +1619,15 @@ func RunDesktop(service *Service) error {
 		Fullscreen:    false,
 		Frameless:     false,
 	}
-	return wails.Run(opts)
+
+	log.Info().Msg("Calling wails.Run() - window creation starting")
+	err := wails.Run(opts)
+	if err != nil {
+		log.Error().Err(err).Msg("wails.Run() returned error")
+	} else {
+		log.Info().Msg("wails.Run() returned - application exited")
+	}
+	return err
 }
 
 // StartupBindings is a minimal startup for binding generation mode
