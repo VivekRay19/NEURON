@@ -5,6 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -21,7 +24,26 @@ type AppRegistry struct {
 // NewAppRegistry creates a new application registry
 func NewAppRegistry(dbPath string) (*AppRegistry, error) {
 	if dbPath == "" {
-		dbPath = "data/discovery.db"
+		// Use per-user application data directory so the database is
+		// accessible regardless of the working directory (e.g. when
+		// launched by double-clicking from File Explorer).
+		if runtime.GOOS == "windows" {
+			appData := os.Getenv("APPDATA")
+			if appData != "" {
+				dbPath = filepath.Join(appData, "NEURON", "discovery.db")
+			} else {
+				dbPath = filepath.Join(os.Getenv("USERPROFILE"), "AppData", "Roaming", "NEURON", "discovery.db")
+			}
+		} else {
+			dbPath = "data/discovery.db"
+		}
+	}
+
+	// Ensure the parent directory exists
+	if dir := filepath.Dir(dbPath); dir != "" {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return nil, fmt.Errorf("failed to create data directory: %w", err)
+		}
 	}
 
 	db, err := sql.Open("sqlite", dbPath)
