@@ -23,19 +23,18 @@ type AppRegistry struct {
 
 // NewAppRegistry creates a new application registry
 func NewAppRegistry(dbPath string) (*AppRegistry, error) {
-	if dbPath == "" {
-		// Use per-user application data directory so the database is
-		// accessible regardless of the working directory (e.g. when
-		// launched by double-clicking from File Explorer).
+	// Resolve relative paths to an absolute location under the per-user
+	// application data directory so the database is accessible regardless
+	// of the working directory (e.g. when launched by double-clicking
+	// from File Explorer, where the working directory is build\bin\).
+	if !filepath.IsAbs(dbPath) {
 		if runtime.GOOS == "windows" {
 			appData := os.Getenv("APPDATA")
 			if appData != "" {
-				dbPath = filepath.Join(appData, "NEURON", "discovery.db")
+				dbPath = filepath.Join(appData, "NEURON", filepath.Base(dbPath))
 			} else {
-				dbPath = filepath.Join(os.Getenv("USERPROFILE"), "AppData", "Roaming", "NEURON", "discovery.db")
+				dbPath = filepath.Join(os.Getenv("USERPROFILE"), "AppData", "Roaming", "NEURON", filepath.Base(dbPath))
 			}
-		} else {
-			dbPath = "data/discovery.db"
 		}
 	}
 
