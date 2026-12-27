@@ -15,7 +15,7 @@
 | M3 | Monte Carlo Pi | [DONE] | Pre-existing | Full implementation |
 | M4 | Dashboard API | [DONE] | Pre-existing | HTTP + WebSocket API |
 | M5 | Stability & Recovery | [DONE] | 2026-12-09 | Core rewrite, startup recovery, tests |
-| M6 | Dashboard & Guided Setup | [PARTIAL] | 2026-12-09 | Welcome, wizards, process mgmt, mDNS; physical LAN validation pending |
+| M6 | Dashboard & Guided Setup | [COMPLETE] | 2026-12-09 | Welcome, wizards, process mgmt, mDNS; physical LAN validation is part of M15 |
 | M7 | Benchmarks | [DONE] | 2026-12-09 | Comprehensive benchmark suite |
 | **M8** | **Mandelbrot Workload** | **[DONE]** | **2026-12-11** | **Tile-based rendering, PNG tile aggregation** |
 | M9 | Advanced Scheduling | [DONE] | 2026-12-11 | Fair-share, weighted priority, priority aging, resource-aware worker matching |
@@ -34,6 +34,22 @@
 | **M22** | **Distributed AI Computing** | **[DONE]** | **2026-12-18** | **Python adapter with distributed inference (python_ai_inference_distributed), static inference runner, ONNX/PyTorch/TensorFlow backends, asset pipeline integration, model caching, batch decomposition** |
 | **M23** | **Polyglot Runtime, Security & Fault-Tolerant Execution** | **[IN PROGRESS]** | - | **Foundation + Phase 2 + Phase 3 + Phase 4 + Phase 6 + Phase 7 + Phase 8 + Phase 8.5 complete: Rust runtime, execution contract, error classification, runtime registry, security hardening, circuit breakers, dashboard monitoring, durable telemetry, coordinator failover with atomic reassignment, project rebranding, CI repair, deadlock-free job persistence, concurrency tests (Phase 6/8.5). Failover lifecycle verified with 10 end-to-end integration tests. NOT complete: C++ runtime, WebAssembly, ML selection, physical multi-machine validation** |
 | M24 | Zero-CLI Desktop Experience | [PLANNED] | - | Guided setup, secure pairing, process supervision, desktop cluster management, installer |
+| M25 | Lightweight Core & Resource Efficiency | [PLANNED] | - | Core runtime efficiency, reduced resource footprint, resource budgeting |
+| M26 | System-Wide Process Discovery | [PLANNED] | - | OS-level process enumeration, classification, and monitoring across the cluster |
+| M27 | Workload Intelligence Engine | [PLANNED] | - | Offloadability assessment, decomposition, benefit estimation for discovered workloads |
+| M28 | Universal Workload Interface | [PLANNED] | - | Language-independent portable task contracts and cross-runtime execution interface |
+| M29 | Intelligent Scheduling | [PLANNED] | - | Compatibility-aware, network-aware, cost-optimized task scheduling and placement |
+| M30 | Application Integration | [PLANNED] | - | Dedicated adapters for VS Code, JetBrains, browsers, video/image editors, CLI tools |
+| M31 | Automatic Distribution | [PLANNED] | - | System-wide automatic distribution mode with policy-driven approval workflows |
+| M32 | Distributed Resource Management | [PLANNED] | - | Cluster-wide CPU/memory/GPU reservations, host protection, adaptive throttling |
+| M33 | Advanced Recovery & Execution Isolation | [PLANNED] | - | Checkpoint-safe recovery, process isolation, sandboxing and security hardening research |
+| M34 | Operating-System Integration | [PLANNED] | - | Native OS integration, startup, tray, notifications, auto-update, firewall management |
+| M35 | Process Distribution Research | [PLANNED] | - | Cross-machine process migration and distribution research (evaluated, not implemented) |
+| M36 | Process-Distribution Reliability | [PLANNED] | - | Fault tolerance, lease fencing, and reliability for distributed process execution |
+| M37 | Predictive Computing | [PLANNED] | - | ML-based runtime selection, performance prediction, and workload placement |
+| M38 | Distributed Storage | [PLANNED] | - | Distributed asset/model storage, content-addressed caching, replication |
+| M39 | Large-Scale Cluster Management and Scaling | [PLANNED] | - | Multi-cluster management, auto-scaling, federation and observability at scale |
+| M40 | NEURON Ecosystem | [PLANNED] | - | Application integration ecosystem, community adapters, marketplace and extensions |
 
 ---
 
@@ -559,7 +575,7 @@ wails build -platform windows -clean
 
 ---
 
-## M19: Native Application Integrations and Hybrid Runtime Foundation - IN DEVELOPMENT
+## M19: Native Application Integrations and Hybrid Runtime Foundation - COMPLETE (2026-12-16)
 
 ### Completed Tasks (19.1-19.4):
 
@@ -648,10 +664,11 @@ wails build -platform windows -clean
 
 ### Honest Limitations:
 
-- Tasks 19.5-19.9 (native application adapters) remain pending
-- Actual Rust worker implementation scheduled for M20
-- Python/C++ runtime support planned for M23
+- All tasks 19.1-19.9 (native application adapters: Blender, FFmpeg, Python) are complete
+- Actual Rust worker implementation scheduled for M23 (M20 was repurposed to Blender)
+- Python/C++ runtime support planned for M23 (C++ not implemented)
 - Actual offload execution depends on adapters; M19 provides policy/scheduling foundation
+- Adapter execution tests skip gracefully when Blender/FFmpeg/Python executables are not installed
 
 ### Verification:
 
@@ -1454,7 +1471,187 @@ New-NetFirewallRule -DisplayName "NEURON Coordinator gRPC" -Direction Inbound -P
 
 ---
 
+## M24: Zero-CLI Desktop Experience - PLANNED
+
+### Objective
+Make NEURON accessible to non-technical users through a fully guided desktop experience. Everyday Host and Worker management should not require manual PowerShell commands, command-line tokens, or manual background-process management.
+
+### Scope
+- **First-Launch Experience**: Welcome screen with role selection (Host / Worker / Both), guided initial setup, clear role explanations
+- **Host Setup**: Guided coordinator setup, network interface selection, automatic configuration, cluster initialization, secure worker pairing
+- **Worker Setup**: Automatic coordinator discovery (mDNS), manual fallback entry, secure pairing and mTLS enrollment, host approval workflow, runtime capability discovery, resource configuration
+- **Background Process Management**: Automatic coordinator/worker launch, health monitoring, safe termination, crash recovery with auto-restart, optional Windows startup integration
+- **Cluster Management**: Host/Worker dashboards, resource limits, pause/resume, connection recovery, network troubleshooting
+- **Installation & Packaging**: Single NSIS installer, WebView2 bootstrapper, VC++ redistributable handling, upgrade/uninstall support, firewall rule guidance
+- **Security & Recovery**: Secure pairing (128-bit codes, 10-min TTL), host approval, DPAPI-encrypted credentials, network error recovery, diagnostic export without secrets
+
+### Existing Foundation (M6, M11, M14, M19)
+- Welcome screen and role selection (M14 Onboarding.tsx)
+- Coordinator/Worker setup wizards (M6)
+- mDNS discovery (M11)
+- Host/Worker process management (M11 ProcessManager)
+- Host Worker local participation (M11)
+- Runtime capability discovery (M19 AppDiscoveryService)
+- Adapter registration (M12/M19)
+- Secure pairing/mTLS (M13)
+- Runtime UI for Blender/FFmpeg/Python (M19.8 Runtimes.tsx)
+
+### Architecture
+- Process supervision model with health monitoring (5s interval), crash detection, auto-restart (max 3 retries, exponential backoff)
+- State persistence: Config (%APPDATA%\NEURON\config.json), Certs (%APPDATA%\NEURON\certs\ DPAPI-encrypted), Logs (%LOCALAPPDATA%\NEURON\logs\), DB (%APPDATA%\NEURON\neuron.db)
+- Windows startup integration via Run key (optional, minimized to tray)
+- Firewall handling: detection, one-click rule creation (Admin), connection test
+- Recovery: network disconnect → exponential backoff reconnect → queue flush; process crash → auto-restart → worker reconnect; coordinator restart → DB reconcile → resume scheduling
+
+### Acceptance Criteria
+- Non-technical user chooses Host/Worker/Both on first launch
+- Host setup completes through GUI (no CLI)
+- Worker discovers or manually connects to Host through GUI
+- Pairing code + QR works; manual entry fallback works
+- Host approval workflow works (approve/deny)
+- Coordinator/Worker processes managed by app (start/stop/restart)
+- Process health shown; crash → auto-restart → workers reconnect
+- Normal daily operations require zero PowerShell
+- Installer creates shortcuts, uninstalls cleanly, preserves data
+- Firewall rule creation works (Admin)
+- Network error → auto-reconnect → queue flush
+- Diagnostic export contains no secrets
+
+### Dependencies
+M6, M11, M13, M14, M19 (all complete)
+
+### Risk
+Medium (WebView2 bootstrapper, code signing, firewall Admin requirement)
+
+### Estimated Effort
+~8 weeks (5 phases)
+
+### Status
+**PLANNED** — Not yet implemented. M14 (Windows Desktop Application) is complete and functional, but M24's specific Zero-CLI goals (guided setup, secure pairing with QR codes, process supervision, NSIS installer, firewall rule creation) remain future work.
+
+---
+
+## Future Roadmap (M25–M40)
+
+The following milestones are planned future work. They are **not** completed milestones and are described here at the title level only, because no detailed authoritative implementation record exists for them in the repository history. They are marked **PLANNED** unless verified implementation evidence establishes otherwise.
+
+### M25: Lightweight Core & Resource Efficiency — PLANNED
+- Core runtime efficiency, reduced resource footprint, resource budgeting.
+- No detailed historical record; specifications to be defined when work begins.
+
+### M26: System-Wide Process Discovery — PLANNED
+- OS-level process enumeration, classification, and monitoring across the cluster.
+- No detailed historical record; specifications to be defined when work begins.
+
+### M27: Workload Intelligence Engine — PLANNED
+- Offloadability assessment, decomposition, benefit estimation for discovered workloads.
+- Builds on M17 foundations; no detailed historical record beyond the title.
+
+### M28: Universal Workload Interface — PLANNED
+- Language-independent portable task contracts and cross-runtime execution interface.
+- Builds on M19/M23 foundations; no detailed historical record beyond the title.
+
+### M29: Intelligent Scheduling — PLANNED
+- Compatibility-aware, network-aware, cost-optimized task scheduling and placement.
+- Builds on M9/M17/M18 foundations; no detailed historical record beyond the title.
+
+### M30: Application Integration — PLANNED
+- Dedicated adapters for VS Code, JetBrains, browsers, video/image editors, CLI tools.
+- No detailed historical record; specifications to be defined when work begins.
+
+### M31: Automatic Distribution — PLANNED
+- System-wide automatic distribution mode with policy-driven approval workflows.
+- Builds on M18 foundations; no detailed historical record beyond the title.
+
+### M32: Distributed Resource Management — PLANNED
+- Cluster-wide CPU/memory/GPU reservations, host protection, adaptive throttling.
+- Builds on M18 host protection; no detailed historical record beyond the title.
+
+### M33: Advanced Recovery & Execution Isolation — PLANNED
+- Checkpoint-safe recovery, process isolation, sandboxing and security hardening research.
+- No detailed historical record; specifications to be defined when work begins.
+
+### M34: Operating-System Integration — PLANNED
+- Native OS integration, startup, tray, notifications, auto-update, firewall management.
+- Builds on M14/M24 foundations; no detailed historical record beyond the title.
+
+### M35: Process Distribution Research — PLANNED
+- Cross-machine process migration and distribution research (evaluated, not implemented).
+- No detailed historical record; specifications to be defined when work begins.
+
+### M36: Process-Distribution Reliability — PLANNED
+- Fault tolerance, lease fencing, and reliability for distributed process execution.
+- Builds on M10/M18 foundations; no detailed historical record beyond the title.
+
+### M37: Predictive Computing — PLANNED
+- ML-based runtime selection, performance prediction, and workload placement.
+- No detailed historical record; specifications to be defined when work begins.
+
+### M38: Distributed Storage — PLANNED
+- Distributed asset/model storage, content-addressed caching, replication.
+- Builds on M12/M13 asset cache; no detailed historical record beyond the title.
+
+### M39: Large-Scale Cluster Management and Scaling — PLANNED
+- Multi-cluster management, auto-scaling, federation and observability at scale.
+- No detailed historical record; specifications to be defined when work begins.
+
+### M40: NEURON Ecosystem — PLANNED
+- Application integration ecosystem, community adapters, marketplace and extensions.
+- No detailed historical record; specifications to be defined when work begins.
+
+---
 *This document is updated automatically as milestones are completed.*
+
+## Documentation Recovery Record
+
+**Recovery date**: December 27, 2026  
+**Repository**: https://github.com/VivekRay19/NEURON.git  
+**Branch**: master  
+**Local directory**: D:\Projects\nexus\
+
+### Purpose
+The detailed NEURON milestone history (M1–M40) was recovered and reconciled so that `docs/MILESTONE_PROGRESS.md` remains the single authoritative implementation and verification record. No development history was shortened, discarded, or replaced with a generic summary.
+
+### Source documents inspected
+- `docs/MILESTONE_PROGRESS.md` (current working tree and Git history)
+- `docs/ROADMAP.md` (current working tree and Git history)
+- `CHANGELOG.md` (current working tree and Git history)
+- `README.md` (current working tree)
+- `M15_PLAN.md`, `M17_PLAN.md`, `M17_TODO.md`, `M18_COMPLETION_REPORT.md` (current working tree)
+- `docs/NEXUS_VISION.md`, `docs/PRODUCT_VISION.md` (current working tree)
+- Individual milestone reports: `docs/M15_LAN_VALIDATION.md`, `docs/M16_APPLICATION_DISCOVERY.md`, `docs/M17_WORKLOAD_COMPATIBILITY.md`, `docs/M18_SYSTEM_WIDE_DISTRIBUTION.md`, `docs/HOST_RESOURCE_PROTECTION.md`, `docs/NETWORK_AWARE_SCHEDULING.md`, `docs/FAULT_TOLERANCE.md`, `docs/BENCHMARKS.md`
+- Audit reports: `docs/audits/M23_PHASE7_FAILOVER_VERIFICATION.md`, `docs/audits/M23_PHASE8_CORRECTNESS_AND_CI_AUDIT.md`, `docs/audits/M23_PHASE4_VERIFICATION_REPORT.md`
+
+### Historical commit range inspected
+- `043a2cb docs: restore complete M1-M18 milestone history` — inspected `docs/MILESTONE_PROGRESS.md` at this commit; recovered the original detailed M1–M18 entries (originally authored under the NEXUS project name, later rebranded to NEURON in commit `4eebe77`)
+- `975c5e8 docs(neuron): align milestone progress with implementation` — inspected for M1–M24 alignment
+- M23 phase commits: `a2200b0` (Foundation), `f3429d5` (Hardening), `800d0f8` (Telemetry), `48195d4` (Failover), `3432e0a` (Production Hardening), `82f5485` (Failover Repair), `bd533de` (Deep Correctness Audit), `cb66a7f` (CI audit), `e519c39` (Phase 6/8.5), `a640d89` (Phase 8 concurrency), `7b674ab`/`76a734b` (M23 doc reconciliation)
+- M18 completion: `6a5d680 feat(m18): complete system-wide distribution and rebalancing`
+- Branding: `cceea1a feat(desktop): integrate official NEURON branding and Windows icon`, `9410059 fix(desktop): remove duplicate Welcome to NEURON heading`, `d5d8048 docs: simplify README with desktop application quick start`
+
+### Missing sections recovered
+- M1–M18 detailed entries were recovered from commit `043a2cb` and cross-checked against the current working tree. The current tree preserves this detail (rebranded from NEXUS to NEURON).
+- M19–M22 detailed entries were already present in the working tree and verified against CHANGELOG releases `0.20.0`, `0.21.0`, `0.22.0`, `0.23.0`.
+- M23 detailed phase entries (Foundation, Phases 2–4, 6–8, 8.5) were already present and verified against the M23 phase commits listed above.
+- M24 detailed scope was already present in `docs/ROADMAP.md` and summarized here.
+- M25–M40 were **not** found anywhere in the Git history or vision documents. They are added as titled PLANNED entries only; no detailed objectives were invented.
+
+### Status conflicts reconciled
+- **M6**: Overview table said [PARTIAL] but the M6 section is fully COMPLETE. Physical LAN validation belongs to M15, not M6. Authoritative status: **COMPLETE**.
+- **M15**: Implementation is complete but physical multi-machine LAN validation (requires 4 physical laptops) is pending. Authoritative status: **PARTIAL** (honestly distinguishes local verification from physical validation).
+- **M16**: `docs/ROADMAP.md` previously placed M16's "Application & Process Discovery" content under an M15 detail heading. Corrected so M15 = Physical LAN Validation and M16 = Application & Process Discovery.
+- **M19**: Overview table said [DONE] but the section header said IN DEVELOPMENT. All tasks 19.1–19.9 are complete (CHANGELOG `0.20.0`). Authoritative status: **COMPLETE**.
+- **M23**: Remains IN PROGRESS — Foundation, Phases 2–4, 6–8, and 8.5 are complete; C++ runtime, WebAssembly, ML-based selection, and physical multi-machine validation are not.
+- **M24**: Remains PLANNED — the desktop application (M14) is functional, but M24's Zero-CLI goals (guided setup, QR pairing, process supervision, NSIS installer) are not yet implemented.
+
+### Information that remains unverified
+- No GitHub Release or downloadable installer artifact exists (`makensis` not installed; NSIS installer not built/executed).
+- Physical multi-machine LAN validation (LAN-01 through LAN-10) not performed; requires 4 Windows laptops.
+- Real Rust binary execution tests not performed (Cargo not available in the development environment).
+- Race detector not available on Windows (no 64-bit GCC); race validation via GitHub Actions Linux CI only.
+- Full GUI smoke testing not performed in the headless environment.
+- M25–M40 have no authoritative detailed record beyond their titles.
+
 
 
 
