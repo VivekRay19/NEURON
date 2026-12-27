@@ -43,6 +43,7 @@ interface NavItem {
 
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
+import neuronLogo from '../../../../assets/branding/neuron-icon.png'
 
 const hostNavigation: NavItem[] = [
   { name: 'Overview', href: '/overview', icon: LayoutDashboard },
@@ -320,17 +321,21 @@ export function Layout({ children }: { children?: React.ReactNode }) {
         <div className={cn('flex items-center justify-between h-16 px-4 border-b border-border', sidebarCollapsed && 'justify-center')}>
           {!sidebarCollapsed && (
             <NavLink to="/overview" className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-primary to-primary-dark rounded-xl flex items-center justify-center shadow-lg">
-                <Server className="w-5 h-5 text-white" />
-              </div>
+              <img
+                src={neuronLogo}
+                alt=""
+                className="w-10 h-10 rounded-xl object-cover shadow-lg ring-1 ring-border"
+              />
               <span className="font-semibold text-lg text-text-primary tracking-tight">NEURON</span>
             </NavLink>
           )}
           {sidebarCollapsed && (
             <NavLink to="/overview" className="p-2.5" aria-label="NEURON Home">
-              <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary-dark rounded-lg flex items-center justify-center shadow-lg">
-                <Server className="w-5 h-5 text-white" />
-              </div>
+              <img
+                src={neuronLogo}
+                alt=""
+                className="w-8 h-8 rounded-lg object-cover shadow-lg ring-1 ring-border"
+              />
             </NavLink>
           )}
           {!sidebarCollapsed && (

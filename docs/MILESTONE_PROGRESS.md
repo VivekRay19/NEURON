@@ -1,6 +1,6 @@
 ﻿# NEURON Milestone Progress Tracking
 
-**Last Updated**: December 20, 2026  
+**Last Updated**: December 27, 2026<br>
 **Current Milestone**: M23 - Polyglot Runtime, Security & Fault-Tolerant Execution [IN PROGRESS]  
 **Previous Milestone**: M22 - Distributed AI Computing [COMPLETE]
 
@@ -391,6 +391,32 @@
 ```powershell
 wails build -platform windows -clean
 ```
+
+### M14 Branding Follow-up: Official NEURON Logo Integration (2026-12-27)
+
+**Status:** Completed (M14 remains DONE; no new milestone created)
+
+#### Completed Work
+- **Canonical Branding Assets** (`assets/branding/`): Preserved the uploaded logo byte-for-byte as `neuron-logo-original.png` (SHA-256 `91429d20...e31d329`, 1048x894 opaque RGBA); generated centered 1024x1024 `neuron-icon.png` and 7-frame `neuron.ico` (16, 24, 32, 48, 64, 128, 256 px) via proportional Lanczos resampling without redrawing, recoloring, or adding transparency
+- **Reproducible Generator** (`scripts/generate-branding-icons.py`): Crops around the measured logo center, exports the PNG master and all ICO frames, verifies frame sizes/signatures, and syncs `build/appicon.png` and `build/windows/icon.ico`
+- **Executable & Window Identity**: Wails embeds `build/windows/icon.ico` into `build/bin/neuron-desktop.exe`; official logo appears in the Windows executable icon resource, window title/taskbar icon, and Wails appicon source. Executable name remains `neuron-desktop.exe` (no `nexus-desktop.exe` produced)
+- **Desktop UI** (`desktop/frontend/`): Official logo integrated into expanded/collapsed sidebar brand area, onboarding Welcome step, initialization screen, and HTML favicon; removed old placeholder SVG favicons; Vite dev-server filesystem allow-list updated for the repository-level branding asset while preserving the existing design system
+- **Packaging Config** (`wails.json`): NSIS icon references point to `build/windows/icon.ico`; removed stale references to non-existent installer bitmap files; shortcut name remains `NEURON`
+- **Documentation**: Updated `README.md`, `CHANGELOG.md`, and this progress record with branding workflow, build outputs, and Windows icon-cache guidance
+
+#### Verification
+- Branding generator run: PASS (original source hash unchanged; PNG 1024x1024; ICO frames 16/24/32/48/64/128/256)
+- PE resource inspection of `build/bin/neuron-desktop.exe`: PASS — all 7 embedded `RT_ICON` frames byte-for-byte match canonical `assets/branding/neuron.ico`; `RT_GROUP_ICON` lists all 7 sizes
+- Window icon probe at runtime (`WM_GETICON` on the live window): PASS — 64x64 icon extracted and visually confirmed as the official NEURON logo
+- Launch from non-application working directory (temp folder): PASS — main window visible/responding, title `NEURON Desktop`, startup logs reached `Frontend DOM ready` and `Application ready - initial state emitted`, clean shutdown via window close
+- Go build/vet/test: PASS (`go build ./...`, `go vet ./...`, `go test ./... -count=1`)
+- Frontend TypeScript/Vite build: PASS
+- Wails production build: PASS (`wails build -platform windows -clean`)
+
+#### Honest Limitations
+- NSIS installer was not built or executed because `makensis` is not installed in this environment; installer/shortcut icon configuration is wired to `build/windows/icon.ico` but an actual installer artifact was not verified
+- Screenshot verification covered the live window title/taskbar icon and onboarding Welcome rendering; every other page/state was verified by TypeScript/Vite production build and code integration rather than individual manual clicks
+- Windows Explorer icon caching may delay icon refresh; documented refresh guidance in `README.md`
 
 ---
 

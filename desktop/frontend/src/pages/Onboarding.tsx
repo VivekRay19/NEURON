@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { cn } from '../lib/utils'
+import neuronLogo from '../../../../assets/branding/neuron-icon.png'
 
 const steps = [
   { id: 0, title: 'Welcome', description: 'Welcome to NEURON' },
@@ -273,9 +274,11 @@ export function Onboarding() {
             {currentStep === 0 && (
               <div className="space-y-8">
                 <div className="text-center">
-                  <div className="w-28 h-28 mx-auto mb-8 bg-gradient-to-br from-primary to-primary-dark rounded-2xl flex items-center justify-center shadow-2xl">
-                    <Server className="w-14 h-14 text-white" />
-                  </div>
+                  <img
+                    src={neuronLogo}
+                    alt="NEURON logo"
+                    className="w-28 h-28 mx-auto mb-8 rounded-2xl object-cover shadow-2xl"
+                  />
                   <h2 className="text-3xl font-bold text-text-primary tracking-tight">Welcome to NEURON</h2>
                   <p className="text-text-secondary mt-4 max-w-xl mx-auto text-lg leading-relaxed">
                     NEURON connects multiple computers into a unified compute cluster.

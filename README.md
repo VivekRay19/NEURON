@@ -483,6 +483,36 @@ wails build -platform windows -clean -skipbindings
 wails dev -platform windows
 ```
 
+**Build output:** `build/bin/neuron-desktop.exe` (the executable name remains `neuron-desktop.exe`).
+
+### Application Branding & Windows Icons
+
+The official NEURON logo is stored under `assets/branding/`:
+
+| Asset | Purpose |
+|-------|---------|
+| `assets/branding/neuron-logo-original.png` | Unchanged official source artwork (1048x894 RGBA, opaque dark background preserved) |
+| `assets/branding/neuron-icon.png` | Centered square master (1024x1024 RGBA) used by the React UI and favicon |
+| `assets/branding/neuron.ico` | Multi-resolution Windows icon with 16, 24, 32, 48, 64, 128, and 256 px frames |
+
+To regenerate the derived PNG/ICO assets and sync Wails' build inputs from the original source (requires Python 3 and Pillow):
+
+```powershell
+python scripts/generate-branding-icons.py
+```
+
+The script performs a proportional LANCZOS resize of a centered crop, preserves the source artwork, and updates both tracked Wails inputs:
+- `build/appicon.png` (1024x1024 Wails application icon)
+- `build/windows/icon.ico` (embedded into `neuron-desktop.exe` and loaded as the window/taskbar icon)
+
+The logo is also used in the desktop sidebar (expanded and collapsed), the onboarding Welcome step, the initialization screen, and the embedded HTML favicon. No placeholder or redrawn logo is used.
+
+**Windows installer/packaging notes:**
+- `wails.json` points its NSIS icon references (`installerIcon`, `uninstallerIcon`, `installerHeaderIcon`, `uninstallDisplayIcon`) at `build/windows/icon.ico` and keeps the shortcut name `NEURON`.
+- Wails v2.17.2's NSIS template uses `build/windows/icon.ico` for installer/uninstaller icons; Start Menu and Desktop shortcuts target `neuron-desktop.exe` and inherit its embedded icon.
+- A full NSIS installer was not generated or verified in this environment because `makensis` is not installed; the Wails application executable itself was built and verified.
+- If Windows Explorer still shows a stale icon after rebuilding, refresh the shell icon cache (for example `ie4uinit.exe -show`, or restart Explorer/sign out and back in). Icon caching is independent of the executable resource.
+
 ### Binding Generation Fix (Wails v2.17.2)
 
 **Problem:** Wails v2.17.2 binding generation hangs indefinitely at `Generating bindings:` when the application starts background services (mDNS, application discovery, coordinator, database) during the binding generation phase. The binding generator builds the app with `-tags bindings` and runs it, but the normal `main()` initialization starts long-running goroutines that prevent clean exit.

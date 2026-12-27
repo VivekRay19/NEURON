@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Official NEURON Logo Integration** (`assets/branding/`): Added the unchanged uploaded logo source (`neuron-logo-original.png`), a centered 1024x1024 high-resolution PNG master (`neuron-icon.png`), and a 7-frame Windows ICO (`neuron.ico`) containing 16, 24, 32, 48, 64, 128, and 256 px frames
+- **Branding Asset Generator** (`scripts/generate-branding-icons.py`): Reproducible Pillow-based workflow that crops/resizes proportionally without redrawing or altering the artwork, packs the multiresolution ICO, verifies all frames, and syncs `build/appicon.png` and `build/windows/icon.ico`
+- **Desktop Branding Integration**: Official logo applied to the executable icon resource, Wails window/taskbar icon, expanded and collapsed sidebar, onboarding Welcome step, initialization screen, and embedded favicon; replaced the previous placeholder SVG favicons
+
+### Changed
+
+- **Windows Build/Packaging Icon Configuration** (`wails.json`): Pointed NSIS installer/uninstaller/shortcut icon references to the existing `build/windows/icon.ico` and removed stale references to non-existent installer bitmap files; preserved the `neuron-desktop.exe` executable name
+- **Desktop Branding Documentation**: Documented the canonical branding assets, regeneration workflow, Wails icon inputs, installer limitations, and Windows icon-cache refresh guidance in `README.md`
+
+### Fixed
+
+- **Desktop Startup Reliability**: Preserved background mDNS startup, structured startup logging, and resolution of relative discovery database paths under `%APPDATA%\NEURON` so the desktop app launches when started from File Explorer or other working directories
+
 ## [0.24.0] - 2026-12-20
 
 ### Added - Milestone 23: Polyglot Runtime, Security & Fault-Tolerant Execution (Foundation)
